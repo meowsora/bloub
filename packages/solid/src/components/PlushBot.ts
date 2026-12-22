@@ -1,6 +1,7 @@
 import { createMemo, createUniqueId, untrack } from 'solid-js'
 import { definedOptions } from '@meowsora/bloub-core/runtime'
 import type { InputProps } from '@meowsora/bloub-core/runtime'
+import type { PlushBotRef } from '@meowsora/bloub-plush'
 import { createPlushDom } from '@meowsora/bloub-plush/dom'
 import type { PlushOptions } from '@meowsora/bloub-plush/dom'
 import { ASSET_URLS } from '#textures'
@@ -11,8 +12,8 @@ type PlushBotProps = InputProps<
   Omit<PlushOptions, 'className'> & {
     /** CSS classes on the root SVG. */
     class?: string
-    /** Receives the mounted SVG. */
-    ref?: (svg: SVGSVGElement) => void
+    /** Receives the SVG and texture controls after mounting. */
+    ref?: (avatar: PlushBotRef) => void
   }
 >
 
@@ -25,8 +26,8 @@ function PlushBot(props: PlushBotProps) {
 
   const avatar = createPlushDom(untrack(options), ASSET_URLS, 'solid-' + createUniqueId())
 
-  return renderSvg(avatar, options, (svg) => props.ref?.(svg))
+  return renderSvg(avatar, options, (svg) => props.ref?.({ svg, retry: avatar.retry }))
 }
 
 export { PlushBot }
-export type { PlushBotProps }
+export type { PlushBotProps, PlushBotRef }

@@ -3,38 +3,25 @@ import { renderRoot } from '#svg-root'
 
 interface Avatar<Props> {
   renderToString(): string
-  disconnect?(): void
-  mount(root: { svg: SVGSVGElement }): { update(props: Props): void; destroy(): void }
+  mount(root: { svg: SVGSVGElement }): { start(): void; update(props: Props): void; destroy(): void }
 }
 
 function renderSvg<Props>(avatar: Avatar<Props>, initial: Props) {
   let svg: SVGSVGElement
   let mounted: ReturnType<typeof avatar.mount> | undefined
-  let destroyed = false
 
   const root = createRawSnippet(() => ({
     render: () => renderRoot(avatar),
     setup(element) {
       svg = element as SVGSVGElement
-      return destroy
+      return () => mounted?.destroy()
     },
   }))
 
-  // The snippet can be removed before onMount runs or while the first callback runs.
-  function destroy() {
-    destroyed = true
-    if (mounted) {
-      mounted.destroy()
-    } else {
-      avatar.disconnect?.()
-    }
-  }
-
   onMount(() => {
     mounted = avatar.mount({ svg })
-    if (destroyed) {
-      mounted.destroy()
-    }
+    // The first frame runs a custom layer, which can remove the component.
+    mounted.start()
   })
 
   function update(next: Props) {

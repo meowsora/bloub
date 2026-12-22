@@ -21,7 +21,6 @@
   "exports": {
     ".": "./dist/index.js",
     "./presets": "./dist/presets.js",
-    "./runtime": "./dist/runtime.js",
     "./dom": "./dist/dom.js"
   },
   "publishConfig": {

@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+### Breaking playback changes
+
+Avatars that only set an appearance and a `state` keep working. Cycles and refs have a smaller API with one way to do each thing. See the [migration guide](./docs/migration.md#3-update-playback-code) for replacements.
+
+- `state` and `cycle` exclude each other in TypeScript, and `state` takes priority in JavaScript. `playing` needs a `cycle`, such as `defaultCycle().blocks`.
+- `block`, `elapsed`, and `renderAt()` are gone. Use `initialPhase`, `seek()`, and `frozenAt`.
+- `frozenAt` now measures time from the start of the whole cycle.
+- `onBlockChange` receives `{ index, offset, state }` and replaces `onStateChange` and `onElapsedChange`. It does not run on mount. Read the progress with the new `position()` method.
+- Replacing the `gaze` function continues the script. Change `gazeKey` to restart it.
+- `@meowsora/bloub-core` replaces the `BotEngine` class with immutable motions: `createMotion`, `enterState`, `restartState`, `setShape`, `setExpression`, `setLook`, `sampleMotion`, and `isSettled`. Each rendered eye now has `x`, `y`, and `axes` in place of `coefficients`.
+- In Solid, the `ref` callback of `PlushBot` receives `{ svg, retry }`.
+
+### Texture retries
+
+- `PlushBot` has a `retry()` method in every package to load the current selection again after an error. React and Vue now support a ref on `PlushBot`.
+
 ### Framework compatibility
 
 - `@meowsora/bloub-react` now accepts React `^19.0.0` (previously `^19.3.1`). React 19.2 apps can keep their existing versions of `react` and `react-dom`.
@@ -14,17 +30,25 @@
 - Plush eye slices now overlap at their inner edges to prevent seams on tilted eyes. Mounted avatars adjust the overlap when CSS resizes the SVG, including frozen previews.
 - Animated plush eyes reuse their last texture layout while the gaze moves. Sleeping avatars skip open-eye layout.
 - Avatars tracking the pointer at the same frame rate now measure their positions together before drawing.
-- The playground fits both previews to the narrower panel and shows the requested and displayed sizes. It adjusts background contrast for light and dark colors and uses the new optional `onTextureStatus` callback to restore the last working selection and offer a retry for presets and custom shapes.
+- The playground fits both previews to the narrower panel and shows the requested and displayed sizes. It adjusts background contrast for light and dark colors and uses the new optional `onTextureStatus` callback and `retry()` to restore the last working selection and load a failed one again for presets and custom shapes.
 - Selecting another plush character mid-transition starts the new effect from the visible character as soon as its textures are ready. Interrupted warp and dissolve effects keep the character with the larger share of the blend.
 - Rapid color changes share one tint in progress even during initial loading. The latest color stays visible on the flat placeholder, and cached colors bypass pending encodes.
 
 ### Playback fixes
 
-- Frozen redraws now use the active playback state even when the `state` option is unchanged. While frozen, `seek()` selects a playback position and sends callbacks. Use [`renderAt()`](./docs/animations.md#select-or-draw-a-frozen-frame) to draw a preview immediately.
-- Frozen frames and `renderAt()` previews now preserve expression changes made inside `gaze`. When a script removes itself, the avatar returns to its natural gaze.
-- Paused avatars now show the new pose when a `gaze` script replaces itself or a `layer` calls `seek()` on the last frame. To avoid continuous redraws, call `seek()` only when the target position changes.
+- A still frame, a starting offset, and live playback now draw the same pose for the same time in a cycle, including poses interrupted under a `gaze` script.
+- Resuming a stopped cycle no longer makes the animation jump back. If the block ended in the meantime, playback moves on to the next one.
+- An inline `gaze` function no longer restarts on every render.
+- When a script removes itself, the avatar returns to its natural gaze.
 - In React and Vue, passing zero or a negative duration to `hold()` from a custom layer no longer restarts rendering after the avatar pauses.
 - After you turn `follow` back on or unfreeze the avatar, pointer tracking resumes on the next pointer movement.
+- Changes made while frozen are complete when playback resumes.
+
+### Texture fixes
+
+- If WebGL is unavailable or another origin blocks its images, `warp` switches immediately and stays on the new character while the next one loads.
+- Changing `initialPhase` after mount no longer affects textures.
+- Frames repeat only when something visible has changed, which avoids redundant renders while textures load.
 
 ## 3.0.0-rc.2
 

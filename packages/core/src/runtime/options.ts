@@ -1,6 +1,14 @@
+import type { Block } from '../engine/cycles.js'
+import { EXPRESSION_BY_ID } from '../engine/expressions.js'
+import type { BotExpression } from '../engine/expressions.js'
+import { equalContent } from './equal.js'
+
 /** Clock settings shared by flat and plush avatars. */
 interface PlaybackOptions {
-  /** Freeze at a time in seconds. Use zero for the first frame or omit for live playback. */
+  /**
+   * Freeze at a time in seconds, measured from the start of the state or cycle.
+   * Use zero for the first frame or omit for live playback.
+   */
   frozenAt?: number
   /** Maximum frames per second. Omit or pass zero to use the browser's refresh rate. */
   fps?: number
@@ -32,5 +40,38 @@ function definedOptions<Props extends object>(values: InputProps<Props>): Partia
   return options
 }
 
-export { definedOptions }
+/**
+ * Copy the playback fields of each block. Adapters call this inside their reactive scope to track
+ * nested edits, and the player keeps the copy to compare against the next one.
+ */
+function snapshotCycle(cycle: readonly Block[] | undefined) {
+  return cycle?.map(({ state, duration }) => ({ state, duration }))
+}
+
+const faces = new WeakMap<BotExpression, BotExpression>()
+
+/**
+ * Copy a custom face. Eye placement is cached by identity, so avatars share one copy per object
+ * and an object edited in place gets a new one.
+ */
+function snapshotExpression(face: BotExpression): BotExpression {
+  if (EXPRESSION_BY_ID.get(face.id) === face) {
+    return face
+  }
+
+  let copy = faces.get(face)
+
+  if (!copy || !equalContent(copy, face)) {
+    copy = {
+      ...face,
+      gaze: { ...face.gaze },
+      eyes: [{ ...face.eyes[0] }, { ...face.eyes[1] }],
+    }
+    faces.set(face, copy)
+  }
+
+  return copy
+}
+
+export { definedOptions, snapshotCycle, snapshotExpression }
 export type { InputProps, PlaybackOptions }

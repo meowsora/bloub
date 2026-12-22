@@ -1,8 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
-import { BloubBot, BotEngine, createAvatars } from './index.js'
+import { BloubBot, createAvatars, createMotion, makeBlock, sampleMotion } from './index.js'
 import { PlushBot } from './plush/index.js'
-import * as warp from '../../plush/src/warp.js'
 import * as tint from '../../plush/src/tintImage.js'
 import { manualClock } from '../../../tests/helpers/clock.js'
 import { stubImages } from '../../../tests/helpers/images.js'
@@ -21,17 +20,17 @@ it('rejects a missing mount target before scheduling a frame', () => {
   expect(clock.running).toBe(false)
 })
 
-it('rolls back the SVG and pointer listener when the initial callback throws', () => {
+it('rolls back the SVG and its listeners when the first custom layer throws', () => {
   const clock = manualClock()
   const target = document.createElement('div')
-  const detach = vi.spyOn(window, 'removeEventListener')
-  const error = new Error('Initial playback failed')
+  const listen = vi.spyOn(window, 'addEventListener')
+  const error = new Error('Initial drawing failed')
 
   function mount() {
     return new BloubBot({
       target,
       follow: true,
-      onStateChange() {
+      layer() {
         throw error
       },
     })
@@ -39,24 +38,7 @@ it('rolls back the SVG and pointer listener when the initial callback throws', (
 
   expect(mount).toThrow(error)
   expect(target.children).toHaveLength(0)
-  expect(detach).toHaveBeenCalledWith('pointermove', expect.any(Function))
-  expect(clock.running).toBe(false)
-})
-
-it('does not start observing an avatar destroyed while unfreezing', () => {
-  const clock = manualClock()
-  const listen = vi.spyOn(document, 'addEventListener')
-  const bot = new BloubBot({
-    target: document.createElement('div'),
-    frozenAt: 0,
-    onStateChange() {
-      bot.destroy()
-    },
-  })
-
-  bot.update({ frozenAt: undefined, cycle: [] })
-  expect(bot.svg.parentNode).toBeNull()
-  expect(listen).not.toHaveBeenCalledWith('visibilitychange', expect.any(Function))
+  expect(listen).not.toHaveBeenCalledWith('pointermove', expect.any(Function))
   expect(clock.running).toBe(false)
 })
 
@@ -82,7 +64,7 @@ it('patches a stable SVG in place and removes only its own nodes and listeners',
 
   bot.update({ frozenAt: 0.25, className: 'assistant', style: 'display:block' })
   expect(clock.running).toBe(false)
-  expect(path.getAttribute('d')).toBe(new BotEngine(100, 'thinking').sample(0.25).bodyPath)
+  expect(path.getAttribute('d')).toBe(sampleMotion(createMotion({ state: 'thinking' }), 0.25).bodyPath)
   bot.update({ ariaLabel: 'New label', className: undefined })
   expect(svg.getAttribute('aria-label')).toBe('New label')
   expect(svg.hasAttribute('class')).toBe(false)
@@ -101,15 +83,11 @@ it('patches a stable SVG in place and removes only its own nodes and listeners',
   expect(detach).toHaveBeenCalledWith('pointermove', expect.any(Function))
 })
 
-it('supports cycle methods and a persistent browser layer', () => {
+it('keeps a persistent group for a custom layer', () => {
   const target = document.createElement('div')
-  const onBlockChange = vi.fn()
-  const onStateChange = vi.fn()
   const bot = new BloubBot({
     target,
     frozenAt: 0,
-    onBlockChange,
-    onStateChange,
     layer(context, group) {
       group.setAttribute('data-time', String(context.time()))
       group.setAttribute('fill', context.ink())
@@ -117,18 +95,23 @@ it('supports cycle methods and a persistent browser layer', () => {
   })
   onTestFinished(bot.destroy)
   const layer = target.querySelector('[data-time]')!
-  bot.seek(1)
-  expect(onBlockChange).toHaveBeenCalledWith(1)
-  bot.renderAt(0.5)
-  expect(onStateChange).toHaveBeenLastCalledWith('idle')
+  bot.update({ frozenAt: 0.5 })
   expect(target.querySelector('[data-time]')).toBe(layer)
   expect(layer.getAttribute('data-time')).toBe('0.5')
   expect(target.querySelector('mask')).toBeNull()
   bot.update({ layer: undefined })
   expect(target.querySelector('mask')).toBeTruthy()
-  bot.destroy()
-  bot.seek(2)
-  expect(onBlockChange).toHaveBeenCalledOnce()
+})
+
+it('lets the latest update choose between a state and a cycle', () => {
+  const bot = new BloubBot({ target: document.createElement('div'), state: 'thinking', frozenAt: 0 })
+  onTestFinished(bot.destroy)
+  bot.update({ cycle: [makeBlock('wink')] })
+  expect(bot.position()?.state).toBe('wink')
+  bot.update({ state: 'notify' })
+  expect(bot.position()).toBeNull()
+  bot.update({ state: undefined })
+  expect(bot.position()?.state).toBe('wink')
 })
 
 it.each([false, true])('restores a single mask when a layer removes itself (existing: %s)', (existing) => {
@@ -174,110 +157,17 @@ it('keeps a frame frozen inside a live playback callback', () => {
   const bot = new BloubBot({
     target: document.createElement('div'),
     playing: true,
-    cycle: [{ state: 'thinking', duration: 3 }],
-    onElapsedChange(seconds) {
-      if (seconds > 0) {
-        bot.update({ frozenAt: 1 })
-      }
+    cycle: [{ state: 'idle', duration: 0.02 }, makeBlock('thinking')],
+    onBlockChange() {
+      bot.update({ cycle: undefined, state: 'thinking', frozenAt: 1 })
     },
   })
   onTestFinished(bot.destroy)
 
   clock.tick(2)
   const path = bot.svg.querySelector('mask path')!
-  expect(path.getAttribute('d')).toBe(new BotEngine(100, 'thinking').sample(1).bodyPath)
+  expect(path.getAttribute('d')).toBe(sampleMotion(createMotion({ state: 'thinking' }), 1).bodyPath)
   expect(clock.running).toBe(false)
-})
-
-it('stops reporting a superseded block after a nested seek or destroy', () => {
-  const events: (number | string)[] = []
-  const bot = new BloubBot({
-    target: document.createElement('div'),
-    frozenAt: 0,
-    onBlockChange(index) {
-      events.push(index)
-      if (index === 1) {
-        bot.seek(0, 0.25)
-      }
-    },
-
-    onElapsedChange(seconds) {
-      events.push(seconds)
-      if (seconds === 0.5) {
-        bot.destroy()
-      }
-    },
-
-    onStateChange(state) {
-      events.push(state)
-    },
-  })
-  onTestFinished(bot.destroy)
-
-  bot.seek(1)
-  expect(events).toEqual([1, 0, 0.25, 'idle'])
-  bot.seek(0, 0.5)
-  expect(events).toEqual([1, 0, 0.25, 'idle', 0.5])
-})
-
-it.each([
-  ['seek', [2, 0.25, 'notify']],
-  ['update', [0, 'notify']],
-  ['destroy', []],
-  ['resize', [0, 'thinking']],
-] as const)(
-  'reports only the active block after a layer calls %s during a frozen update',
-  (action, expected) => {
-    const events: (number | string)[] = []
-    const bot = new BloubBot({
-      target: document.createElement('div'),
-      frozenAt: 0,
-      cycle: [
-        { state: 'idle', duration: 1 },
-        { state: 'thinking', duration: 1 },
-        { state: 'notify', duration: 1 },
-      ],
-      onBlockChange: (index) => events.push(index),
-      onElapsedChange: (seconds) => events.push(seconds),
-      onStateChange: (state) => events.push(state),
-    })
-    onTestFinished(bot.destroy)
-
-    const actions = {
-      seek: () => bot.seek(2, 0.25),
-      update: () => bot.update({ block: 2 }),
-      destroy: bot.destroy,
-      resize: () => bot.update({ size: 64 }),
-    }
-
-    bot.update({
-      block: 1,
-      layer: vi.fn().mockImplementationOnce(actions[action]),
-    })
-    expect(events).toEqual(expected)
-  },
-)
-
-it('keeps a nested preview requested by a state callback', () => {
-  const bot = new BloubBot({
-    target: document.createElement('div'),
-    frozenAt: 0,
-    onStateChange(state) {
-      if (state === 'thinking') {
-        bot.renderAt(0.5)
-      }
-    },
-
-    layer(context, group) {
-      group.setAttribute('data-time', String(context.time()))
-    },
-  })
-  onTestFinished(bot.destroy)
-
-  bot.renderAt(3)
-  expect(bot.svg.querySelector('[data-time]')?.getAttribute('data-time')).toBe('0.5')
-  bot.update({ block: 1 })
-  expect(bot.svg.querySelector('[data-time]')?.getAttribute('data-time')).toBe('0.5')
 })
 
 it('initializes marked descendants once with separate masks and allows remounting', () => {
@@ -337,45 +227,4 @@ it('preserves hosted images across ticks and falls back on load failure', async 
   image.dispatchEvent(new Event('error'))
   expect(bot.svg.querySelector('mask path')).toBeTruthy()
   expect(bot.svg.querySelector('image')).toBeNull()
-})
-
-it.each(['complete', 'unmount', 'fallback'])('handles WebGL warp lifecycle on %s', async (mode) => {
-  const clock = manualClock()
-  stubImages()
-  const gl = { draw: vi.fn(), dispose: vi.fn() }
-  const create = vi.spyOn(warp, 'createWarp').mockReturnValue(mode === 'fallback' ? null : gl)
-  const bot = new PlushBot({
-    target: document.createElement('div'),
-    character: 'vita',
-    transition: 'warp',
-    paused: true,
-  })
-  onTestFinished(bot.destroy)
-  await vi.waitFor(() => expect(bot.svg.querySelector('image')).toBeTruthy())
-  clock.tick(80)
-  bot.update({ character: 'nexo' })
-  await vi.waitFor(() => expect(create).toHaveBeenCalledOnce())
-  const canvas = bot.svg.querySelector('canvas')
-  clock.tick(4)
-  expect(create).toHaveBeenCalledOnce()
-
-  if (mode === 'fallback') {
-    expect(canvas).toBeNull()
-    expect(bot.svg.querySelector('image')?.getAttribute('href')).toContain('nexo-body')
-    return
-  }
-
-  expect(canvas).toBeInstanceOf(HTMLCanvasElement)
-  expect(bot.svg.querySelector('canvas')).toBe(canvas)
-  expect(gl.draw.mock.calls.length).toBeGreaterThan(1)
-
-  if (mode === 'complete') {
-    clock.tick(80)
-    expect(bot.svg.querySelector('canvas')).toBeNull()
-    expect(clock.running).toBe(false)
-  }
-
-  bot.destroy()
-  expect(gl.dispose).toHaveBeenCalledOnce()
-  expect(clock.running).toBe(false)
 })

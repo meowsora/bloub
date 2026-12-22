@@ -1,5 +1,10 @@
-import { BotEngine } from '@meowsora/bloub-core'
-import { clamp, easings, NOTIF_TIME as POP, popCurve } from '@meowsora/bloub-core/internal'
+import {
+  SHAPE_MORPH as MORPH,
+  clamp,
+  easings,
+  NOTIF_TIME as POP,
+  popCurve,
+} from '@meowsora/bloub-core/internal'
 
 /** Transition used when the plush body changes. Choose `cut` to switch immediately. */
 type PlushTransition = (typeof PLUSH_TRANSITIONS)[number]
@@ -18,8 +23,6 @@ const PLUSH_TRANSITIONS = ['flip', 'pop', 'warp', 'dissolve', 'cut'] as const
 
 /** Default plush body transition (`flip`). */
 const DEFAULT_TRANSITION: PlushTransition = 'flip'
-
-const MORPH = BotEngine.SHAPE_MORPH
 
 const SHRINK_TIME = MORPH / 2
 

@@ -1,14 +1,19 @@
 // @vitest-environment happy-dom
 import { setImmediate } from 'node:timers/promises'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { node, serialize } from '../../core/src/dom/svg.js'
+import type { Child, SvgNode } from '../../core/src/dom/svg.js'
 import { manualClock } from '../../../tests/helpers/clock.js'
 import { stubImages } from '../../../tests/helpers/images.js'
 import { ASSET_URLS } from './assets.js'
 import { PLUSH_CHARACTER_BY_ID, PLUSH_STATES } from './catalogue.js'
 import { createPlushDom } from './dom.js'
-import type { PlushProps } from './player.js'
+import { renderPlush } from './render.js'
+import { createPlushPlayer } from './session.js'
+import type { PlushProps } from './appearance.js'
 import { PLUSH_TRANSITIONS } from './transition.js'
 import * as tint from './tintImage.js'
+import * as warp from './warp.js'
 
 function bodyGeometry(host: HTMLElement) {
   const image = host.querySelector('svg image')!
@@ -45,6 +50,7 @@ function mountPlush(loadTexture?: Parameters<typeof stubImages>[0]) {
   const images = stubImages(loadTexture)
   const load = vi.spyOn(tint, 'tinted').mockImplementation(async (url, hex) => url + hex)
   let avatar: { update(props: PlushProps): void; destroy(): void } | undefined
+  let retry: (() => void) | undefined
 
   onTestFinished(() => {
     avatar?.destroy()
@@ -57,7 +63,11 @@ function mountPlush(loadTexture?: Parameters<typeof stubImages>[0]) {
     if (avatar) {
       avatar.update(options)
     } else {
-      avatar = createPlushDom(options, ASSET_URLS).mount({ svg })
+      const dom = createPlushDom(options, ASSET_URLS)
+      const mounted = dom.mount({ svg })
+      avatar = mounted
+      retry = dom.retry
+      mounted.start()
     }
 
     // Finish queued image and tint callbacks without advancing the animation clock.
@@ -67,6 +77,12 @@ function mountPlush(loadTexture?: Parameters<typeof stubImages>[0]) {
   return {
     render,
     destroy: () => avatar?.destroy(),
+
+    async retry() {
+      retry?.()
+      await setImmediate()
+    },
+
     images,
     host,
     load,
@@ -199,40 +215,6 @@ describe('plush body', () => {
     expect(onTextureStatus).toHaveBeenLastCalledWith('ready')
   })
 
-  it('cancels pending decodes and stops the clock if the initial texture listener throws', async () => {
-    const clock = manualClock()
-    stubImages()
-    const target = document.createElement('div')
-    const onTextureStatus = vi.fn().mockImplementationOnce(() => {
-      throw new Error('listener failed')
-    })
-    const avatar = createPlushDom(
-      { character: 'nexo', assetBase: '/avatars/', onTextureStatus },
-      ASSET_URLS,
-    )
-    expect(() => avatar.mount({ target })).toThrow('listener failed')
-    await setImmediate()
-    expect(target.childElementCount).toBe(0)
-    expect(onTextureStatus).toHaveBeenCalledOnce()
-    expect(clock.running).toBe(false)
-  })
-
-  it('releases the player when the first texture callback removes the owner', async () => {
-    const clock = manualClock()
-    stubImages()
-    const target = document.createElement('div')
-    const onTextureStatus = vi.fn((): void => avatar.disconnect())
-    const avatar = createPlushDom(
-      { character: 'vita', assetBase: '/avatars/', onTextureStatus },
-      ASSET_URLS,
-    )
-    avatar.mount({ target })
-    await setImmediate()
-    expect(target.childElementCount).toBe(0)
-    expect(onTextureStatus).toHaveBeenCalledOnce()
-    expect(clock.running).toBe(false)
-  })
-
   it('ignores both successful and failed texture completions after teardown', async () => {
     const delayed = pendingImage()
     const onTextureStatus = vi.fn()
@@ -250,21 +232,6 @@ describe('plush body', () => {
     await setImmediate()
     expect(onTextureStatus).toHaveBeenCalledOnce()
     expect(bot.clock.running).toBe(false)
-  })
-
-  it('ignores the first decode when the selection changes before it finishes', async () => {
-    const delayed = pendingImage()
-    const bot = mountPlush(async (url) => {
-      if (url.includes('nexo-body')) {
-        await delayed.promise
-      }
-    })
-    await bot.render({ character: 'nexo' })
-    await bot.render({ character: 'vita' })
-    delayed.resolve()
-    await setImmediate()
-    expect(bot.body()?.getAttribute('href')).toContain('vita-body')
-    expect(bot.host.querySelector('image[href*="nexo"]')).toBeNull()
   })
 
   it('reveals the eyes only when the tinted body is ready', async () => {
@@ -466,23 +433,6 @@ describe('plush asset changes', () => {
     }
   })
 
-  it('uses ordinary SVG requests for frozen previews and recovers from a blocked warp', async () => {
-    const bot = mountPlush(async (_, crossOrigin) => {
-      if (crossOrigin) {
-        throw new Error('CORS denied')
-      }
-    })
-
-    await bot.render({ character: 'nexo', transition: 'warp', frozenAt: 0 })
-    expect(bot.body()?.hasAttribute('crossorigin')).toBe(false)
-    await bot.render({ character: 'vita', transition: 'warp' })
-    bot.clock.tick(80)
-    expect(bot.body()?.getAttribute('href')).toContain('nexo-body')
-    await bot.render({ character: 'vita', transition: 'flip' })
-    bot.clock.tick(80)
-    expect(bot.body()?.getAttribute('href')).toContain('vita-body')
-  })
-
   it.each(PLUSH_TRANSITIONS)('reaches the latest %s selection within one effect', async (transition) => {
     const bot = mountPlush()
     await bot.render({ character: 'nexo', transition })
@@ -498,38 +448,62 @@ describe('plush asset changes', () => {
     expect(bot.clock.running).toBe(false)
   })
 
-  it.each(['dissolve', 'warp'] as const)(
-    'retains the dominant body when interrupting a %s before or after the blend crosses halfway',
-    async (transition) => {
-      const delayed = pendingImage()
-      const bot = mountPlush(async (url) => {
-        if (url.includes('cloe-body')) {
-          await delayed.promise
-        }
-      })
-      const start = { character: 'nexo', transition } as const
-      const next = { character: 'vita', transition } as const
-      const pending = { character: 'cloe', transition } as const
-      await bot.render(start)
-      await bot.render(next)
-      await bot.render(pending)
-      expect(bot.body()?.getAttribute('href')).toContain('nexo-body')
-      expect(bot.host.querySelector('image[href*="vita"], filter, canvas')).toBeNull()
-      bot.clock.tick(80)
-      expect(bot.body()?.getAttribute('href')).toContain('nexo-body')
+  it.each([
+    { transition: 'dissolve', webgl: true },
+    { transition: 'warp', webgl: true },
+    { transition: 'warp', webgl: false },
+  ] as const)('interrupts $transition on the body it really shows (WebGL: $webgl)', async (options) => {
+    const { transition, webgl } = options
+    const blended = transition === 'dissolve' || webgl
+    const gl = { draw: vi.fn(), dispose: vi.fn() }
+    vi.spyOn(warp, 'createWarp').mockReturnValue(webgl ? gl : null)
+    onTestFinished(() => void vi.restoreAllMocks())
+    const delayed = pendingImage()
+    const bot = mountPlush(async (url) => {
+      if (url.includes('cloe-body')) {
+        await delayed.promise
+      }
+    })
+    const effect = () => bot.host.querySelector('filter, canvas')
+    await bot.render({ character: 'nexo', transition })
+    await bot.render({ character: 'vita', transition })
+    expect(effect() !== null).toBe(blended)
 
-      await bot.render(next)
-      bot.clock.tick(8)
-      await bot.render(pending)
-      expect(bot.body()?.getAttribute('href')).toContain('vita-body')
-      expect(bot.host.querySelector('image[href*="nexo"], filter, canvas')).toBeNull()
-      delayed.resolve()
-      await setImmediate()
-      bot.clock.tick(80)
-      expect(bot.body()?.getAttribute('href')).toContain('cloe-body')
-      expect(bot.clock.running).toBe(false)
-    },
-  )
+    // A blend has barely begun. Without WebGL, the avatar has already cut to Vita.
+    await bot.render({ character: 'cloe', transition })
+    const early = blended ? 'nexo-body' : 'vita-body'
+    expect(bot.body()?.getAttribute('href')).toContain(early)
+    expect(effect()).toBeNull()
+    bot.clock.tick(80)
+    expect(bot.body()?.getAttribute('href')).toContain(early)
+
+    await bot.render({ character: 'vita', transition })
+    bot.clock.tick(8)
+    await bot.render({ character: 'cloe', transition })
+    expect(bot.body()?.getAttribute('href')).toContain('vita-body')
+    delayed.resolve()
+    await setImmediate()
+    bot.clock.tick(80)
+    expect(bot.body()?.getAttribute('href')).toContain('cloe-body')
+    expect(gl.dispose.mock.calls.length).toBe(vi.mocked(warp.createWarp).mock.calls.length * Number(webgl))
+    expect(bot.clock.running).toBe(false)
+  })
+
+  it('cuts to an ordinary image when another origin blocks the pixels for a warp', async () => {
+    const bot = mountPlush(async (_, crossOrigin) => {
+      if (crossOrigin) {
+        throw new Error('CORS denied')
+      }
+    })
+    const onTextureStatus = vi.fn()
+    await bot.render({ character: 'nexo', transition: 'warp', onTextureStatus })
+    bot.clock.tick(80)
+    await bot.render({ character: 'vita', transition: 'warp', onTextureStatus })
+    expect(bot.body()?.getAttribute('href')).toContain('vita-body')
+    expect(bot.body()?.hasAttribute('crossorigin')).toBe(false)
+    expect(onTextureStatus).toHaveBeenLastCalledWith('ready')
+    expect(bot.clock.running).toBe(false)
+  })
 
   it.each([5, 28])('keeps the visible side when a flip is interrupted after %i ticks', async (ticks) => {
     const pending = pendingImage()
@@ -663,6 +637,31 @@ describe('plush asset changes', () => {
     expect(bot.clock.running).toBe(false)
   })
 
+  it('stands in with the requested shape and color while tints are pending or failed', async () => {
+    const bot = mountPlush()
+    const pending = pendingImage<string>()
+    const outline = () => bot.host.querySelector('mask path')?.getAttribute('d')
+    bot.load.mockRejectedValueOnce(new Error('no canvas')).mockReturnValueOnce(pending.promise)
+    await bot.render({ shape: 'circle', color: 'purple', frozenAt: 0 })
+    expect(bot.host.querySelector('rect')?.getAttribute('fill')).toBe('#8b5cf6')
+    const circle = outline()
+
+    await bot.render({ shape: 'ghost', color: 'red', frozenAt: 0 })
+    expect(bot.host.querySelector('rect')?.getAttribute('fill')).toBe('#e8483f')
+    expect(outline()).not.toBe(circle)
+    pending.resolve('/ghost.webp')
+    await setImmediate()
+    expect(bot.body()?.getAttribute('href')).toBe('/ghost.webp')
+  })
+
+  it('uses the flat thinking animation without textures', async () => {
+    const bot = mountPlush(async () => {
+      throw new Error('missing textures')
+    })
+    await bot.render({ character: 'vita', state: 'thinking', frozenAt: 1 })
+    expect(bot.host.querySelectorAll('circle')).toHaveLength(2)
+  })
+
   it('hides the eyes at zero scale without fetching the pads', async () => {
     const bot = mountPlush()
     await bot.render({ character: 'nexo', eyeScale: 0, frozenAt: 1 })
@@ -716,36 +715,6 @@ describe('plush asset changes', () => {
     expect(bot.body()?.getAttribute('href')).toContain('#123456')
   })
 
-  it('cancels the slow preview deadline on teardown', async () => {
-    const bot = mountPlush()
-    bot.load.mockReturnValueOnce(pendingImage<string>().promise)
-    await bot.render({ color: 'purple', frozenAt: 1 })
-    await bot.render({ color: 'red', frozenAt: 1 })
-    bot.destroy()
-    vi.runAllTimers()
-    expect(bot.load).toHaveBeenCalledOnce()
-    expect(vi.getTimerCount()).toBe(0)
-  })
-
-  it('returns to a cached tint immediately and ignores the old preview when encoding finishes', async () => {
-    const bot = mountPlush()
-    const base = { shape: 'ghost', frozenAt: 1 } as const
-    await bot.render({ ...base, color: 'blue' })
-    const cached = bot.body()?.getAttribute('href')
-    await bot.render({ ...base, color: 'red' })
-    const delayed = pendingImage<string>()
-    bot.load.mockReturnValueOnce(delayed.promise)
-    await bot.render({ ...base, color: 'green' })
-    const ready = vi.spyOn(tint, 'hasBodyTint').mockReturnValue(true)
-    onTestFinished(() => ready.mockRestore())
-    await bot.render({ ...base, color: 'blue' })
-    expect(bot.body()?.getAttribute('href')).toBe(cached)
-    delayed.resolve('/obsolete.webp')
-    await setImmediate()
-    expect(bot.body()?.getAttribute('href')).toBe(cached)
-    expect(bot.images).not.toContain('/obsolete.webp')
-  })
-
   it('shows completed drag previews and only tints the latest queued color', async () => {
     const bot = mountPlush()
     const base = { shape: 'ghost', frozenAt: 1 } as const
@@ -769,73 +738,6 @@ describe('plush asset changes', () => {
     await setImmediate()
     expect(bot.body()?.getAttribute('href')).toBe('/last.webp')
     expect(bot.clock.running).toBe(false)
-  })
-
-  it('continues to the latest color when a drag preview fails', async () => {
-    const bot = mountPlush()
-    const base = { shape: 'ghost', frozenAt: 1 } as const
-    await bot.render(base)
-    const pending = pendingImage()
-    bot.load.mockImplementationOnce(async () => {
-      await pending.promise
-      throw new Error('encoding failed')
-    })
-    await bot.render({ ...base, color: 'red' })
-    await bot.render({ ...base, color: 'blue' })
-    pending.resolve()
-    await setImmediate()
-    expect(bot.body()?.getAttribute('href')).toContain('#3b93f0')
-  })
-
-  it('drops pending drag previews when the texture source changes', async () => {
-    const bot = mountPlush()
-    const base = { shape: 'ghost', frozenAt: 1 } as const
-    await bot.render(base)
-    const delayed = pendingImage<string>()
-    bot.load.mockReturnValueOnce(delayed.promise)
-    await bot.render({ ...base, color: 'blue' })
-    await bot.render({ ...base, color: 'red' })
-    await bot.render({ ...base, shape: 'circle' })
-    delayed.resolve('/stale.webp')
-    await setImmediate()
-    expect(bot.body()?.getAttribute('href')).toContain('shape-circle')
-    expect(bot.load).toHaveBeenCalledTimes(3)
-  })
-
-  it('retries a failed tint when the user returns to the same custom shape', async () => {
-    const bot = mountPlush()
-    const preset = { character: 'nexo', frozenAt: 0 } as const
-    const custom = { shape: 'ghost', color: 'red', frozenAt: 0 } as const
-    await bot.render(preset)
-    bot.load.mockRejectedValueOnce(new Error('image unavailable'))
-    await bot.render(custom)
-    await bot.render({ ...custom, size: 64 })
-    expect(bot.load).toHaveBeenCalledOnce()
-    expect(bot.body()?.getAttribute('href')).toContain('nexo-body')
-
-    await bot.render(preset)
-    await bot.render(custom)
-    expect(bot.load).toHaveBeenCalledTimes(2)
-    expect(bot.body()?.getAttribute('href')).toContain('shape-ghost')
-  })
-
-  it('retries eye textures after they were hidden during a failed replacement', async () => {
-    let fail = true
-    const bot = mountPlush(async (url) => {
-      if (fail && url.endsWith('vita-eye0-y.webp')) {
-        throw new Error('missing eye')
-      }
-    })
-    const preset = { character: 'nexo', frozenAt: 0 } as const
-    const replacement = { character: 'vita', frozenAt: 0 } as const
-    await bot.render(preset)
-    await bot.render(replacement)
-    expect(bot.body()?.getAttribute('href')).toContain('nexo-body')
-
-    await bot.render({ ...preset, eyeScale: 0 })
-    fail = false
-    await bot.render(replacement)
-    expect(bot.body()?.getAttribute('href')).toContain('vita-body')
   })
 
   it('retries failed shared eyes when selecting another custom shape', async () => {
@@ -878,100 +780,6 @@ describe('plush asset changes', () => {
     expect(bot.images.filter((url) => url.endsWith('fred-eye0-y.webp'))).toHaveLength(1)
   })
 
-  it('retries the original body on re-entry even when its replacement also failed', async () => {
-    const bot = mountPlush(async (url) => {
-      if (url.endsWith('vita-body.webp')) {
-        throw new Error('missing body')
-      }
-    })
-    const original = { character: 'nexo' } as const
-    await bot.render(original)
-    bot.images.length = 0
-    bot.body()!.dispatchEvent(new Event('error'))
-    await bot.render({ ...original, size: 64 })
-    expect(bot.body()).toBeNull()
-    expect(bot.images).not.toContain('/avatars/nexo-body.webp')
-
-    await bot.render({ character: 'vita' })
-    expect(bot.images).toContain('/avatars/vita-body.webp')
-    expect(bot.body()).toBeNull()
-
-    await bot.render(original)
-    expect(bot.images.filter((url) => url.endsWith('nexo-body.webp'))).toHaveLength(1)
-    expect(bot.body()?.getAttribute('href')).toBe('/avatars/nexo-body.webp')
-  })
-
-  it('retries a failed body after switching to a pending tint', async () => {
-    let fail = true
-    const bot = mountPlush(async (url) => {
-      if (fail && url.endsWith('vita-body.webp')) {
-        throw new Error('missing body')
-      }
-    })
-    const replacement = { character: 'vita', frozenAt: 0 } as const
-    await bot.render({ character: 'nexo', frozenAt: 0 })
-    await bot.render(replacement)
-    expect(bot.body()?.getAttribute('href')).toContain('nexo-body')
-
-    const pending = pendingImage<string>()
-    bot.load.mockReturnValueOnce(pending.promise)
-    await bot.render({ shape: 'ghost', frozenAt: 0 })
-    fail = false
-    await bot.render(replacement)
-    pending.resolve('/outdated.webp')
-    await setImmediate()
-    expect(bot.body()?.getAttribute('href')).toContain('vita-body')
-  })
-
-  it.each(['thinking', 'notify'] as const)('retries a failed %s decoration on re-entry', async (state) => {
-    const bot = mountPlush()
-    const preset = { character: 'vita', frozenAt: 1 } as const
-    bot.load.mockRejectedValueOnce(new Error('missing decoration'))
-    await bot.render({ ...preset, state })
-    expect(bot.host.querySelector('image[href*="ball.webp"]')).toBeNull()
-
-    await bot.render(preset)
-    await bot.render({ ...preset, state })
-    expect(bot.load).toHaveBeenCalledTimes(2)
-    expect(bot.host.querySelector('image[href*="ball.webp"]')).toBeTruthy()
-  })
-
-  it('falls back to the flat silhouette on initial tint failure', async () => {
-    const bot = mountPlush()
-    bot.load.mockRejectedValueOnce(new Error('no canvas'))
-    await bot.render({
-      color: 'purple',
-      frozenAt: 0,
-    })
-    expect(bot.host.querySelector('mask path')).toBeTruthy()
-    expect(bot.host.querySelector('rect')?.getAttribute('fill')).toBe('#8b5cf6')
-  })
-
-  it('updates a flat fallback when another custom tint fails', async () => {
-    const bot = mountPlush()
-    bot.load.mockRejectedValue(new Error('no canvas'))
-    await bot.render({ shape: 'circle', color: 'purple', frozenAt: 0 })
-    const circle = bot.host.querySelector('mask path')!.getAttribute('d')
-
-    await bot.render({ shape: 'ghost', color: 'red', frozenAt: 0 })
-    expect(bot.host.querySelector('rect')?.getAttribute('fill')).toBe('#e8483f')
-    expect(bot.host.querySelector('mask path')!.getAttribute('d')).not.toBe(circle)
-  })
-
-  it('keeps a flat fallback visible while the next tint is pending', async () => {
-    const bot = mountPlush()
-    bot.load.mockRejectedValueOnce(new Error('missing texture'))
-    await bot.render({ shape: 'circle', frozenAt: 0 })
-    const pending = pendingImage<string>()
-    bot.load.mockReturnValueOnce(pending.promise)
-    await bot.render({ shape: 'ghost', color: 'red', frozenAt: 0 })
-    expect(bot.host.querySelector('rect')?.getAttribute('fill')).toBe('#e8483f')
-
-    pending.resolve('/ghost.webp')
-    await setImmediate()
-    expect(bot.body()?.getAttribute('href')).toBe('/ghost.webp')
-  })
-
   it.each(['image[href$="nexo-body.webp"]', 'svg svg image'])(
     'falls back on %s failure and recovers',
     async (selector) => {
@@ -992,14 +800,6 @@ describe('plush asset changes', () => {
       expect(bot.clock.running).toBe(false)
     },
   )
-
-  it('keeps the thinking animation when all textures fail', async () => {
-    const bot = mountPlush()
-    bot.load.mockRejectedValue(new Error('missing textures'))
-    await bot.render({ character: 'vita', state: 'thinking', frozenAt: 1 })
-    bot.body()!.dispatchEvent(new Event('error'))
-    expect(bot.host.querySelectorAll('circle')).toHaveLength(2)
-  })
 
   it.each([
     ['thinking', 3, '#22c377'],
@@ -1039,6 +839,108 @@ describe('plush asset changes', () => {
     expect(dots()).toBe(3)
     bot.clock.tick(80)
     expect(dots()).toBe(0)
+  })
+})
+
+describe('plush status', () => {
+  it('starts reporting after the app has its avatar and stops when it is removed', async () => {
+    manualClock()
+    stubImages()
+    const onTextureStatus = vi.fn()
+    const options = { character: 'nexo', assetBase: '/avatars/', onTextureStatus } as const
+    const removed = createPlushDom(options, ASSET_URLS).mount({ target: document.createElement('div') })
+    removed.start()
+    expect(onTextureStatus).not.toHaveBeenCalled()
+    removed.destroy()
+    await setImmediate()
+    expect(onTextureStatus).not.toHaveBeenCalled()
+
+    const target = document.createElement('div')
+    const avatar = createPlushDom(options, ASSET_URLS).mount({ target })
+    onTextureStatus.mockImplementation(() => avatar.destroy())
+    avatar.start()
+    await setImmediate()
+    expect(onTextureStatus).toHaveBeenCalledExactlyOnceWith('loading')
+    expect(target.childElementCount).toBe(0)
+  })
+
+  it('loads the same selection again on request', async () => {
+    let fail = true
+    const load = vi.fn(async (url: string) => {
+      if (fail && url.includes('vita-eye0-y')) {
+        throw new Error('offline')
+      }
+    })
+    const bot = mountPlush(load)
+    const onTextureStatus = vi.fn()
+    await bot.render({ character: 'vita', onTextureStatus })
+    expect(onTextureStatus).toHaveBeenLastCalledWith('error')
+    fail = false
+    await bot.render({ character: 'vita', onTextureStatus, size: 64 })
+    expect(bot.body()).toBeNull()
+
+    await bot.retry()
+    expect(onTextureStatus.mock.calls.flat()).toEqual(['loading', 'error', 'loading', 'ready'])
+    expect(bot.body()?.getAttribute('href')).toContain('vita-body')
+  })
+
+  it('does not depend on the initial phase after mounting', async () => {
+    const { face } = PLUSH_CHARACTER_BY_ID.get('nexo')!
+    const expression = { ...face, gaze: { yaw: 72, pitch: 0, roll: 0 } }
+    const bot = mountPlush(async (url) => {
+      if (url.includes('nexo-eye1-y')) {
+        throw new Error('unused prefetch')
+      }
+    })
+    const onTextureStatus = vi.fn()
+
+    for (const initialPhase of [0, 0.8, 0]) {
+      await bot.render({ character: 'nexo', expression, initialPhase, onTextureStatus })
+      bot.clock.tick(80)
+      expect(bot.body()).toBeTruthy()
+    }
+
+    expect(onTextureStatus.mock.calls.flat()).toEqual(['loading', 'ready'])
+  })
+})
+
+describe('plush frames', () => {
+  async function mountPlayer() {
+    const clock = manualClock()
+    stubImages()
+    const player = createPlushPlayer({ character: 'nexo', assetBase: '/avatars/' }, ASSET_URLS)
+    const notify = vi.fn()
+    player.subscribe(notify)
+    const { start, dispose } = player.bind(document.createElementNS('http://www.w3.org/2000/svg', 'svg'))
+    onTestFinished(dispose)
+    start()
+    await setImmediate()
+    return { player, clock, notify }
+  }
+
+  it('publishes only visible changes while textures load', async () => {
+    const { player, notify } = await mountPlayer()
+    expect(notify).toHaveBeenCalledTimes(2)
+    expect(player.frame().scene.kind).toBe('textured')
+  })
+
+  it('describes one instant that later playback cannot change', async () => {
+    const { player, clock } = await mountPlayer()
+    clock.tick(20)
+    player.update({ character: 'vita', assetBase: '/avatars/' })
+    await setImmediate()
+    clock.tick(3)
+    const frame = player.frame()
+
+    function draw() {
+      return serialize(renderPlush<Child, SvgNode>(node, frame, 'id', {}, vi.fn()))
+    }
+
+    const markup = draw()
+    expect(markup).toContain('nexo-body')
+    clock.tick(60)
+    expect(player.frame().scene).toMatchObject({ body: { image: { url: '/avatars/vita-body.webp' } } })
+    expect(draw()).toBe(markup)
   })
 })
 
@@ -1138,6 +1040,21 @@ describe('plush texture changes', () => {
     expect(bot.host.querySelector('image[href^="/two/vita-eye"]')).toBeTruthy()
   })
 
+  it('falls asleep after a still frame without flashing the flat avatar', async () => {
+    const bot = mountPlush()
+    await bot.render({ character: 'cloe', state: 'failed', frozenAt: 0.8 })
+    await bot.render({ character: 'malu', state: 'asleep' })
+
+    for (let i = 0; i < 80; i++) {
+      expect(bot.body(), `frame ${i}`).toBeTruthy()
+      expect(bot.host.querySelectorAll('g[transform*="matrix"] > path')).toHaveLength(2)
+      bot.clock.tick()
+      await setImmediate()
+    }
+
+    expect(bot.body()?.getAttribute('href')).toContain('malu-body')
+  })
+
   it('fades the current eyes when the same character falls asleep', async () => {
     const bot = mountPlush()
     await bot.render({ character: 'nexo' })
@@ -1169,38 +1086,4 @@ describe('plush texture changes', () => {
     expect(bot.host.querySelector('image[href^="/two/vita-eye"]')).toBeTruthy()
     expect(bot.host.querySelector('image[href^="/two/nexo-eye"]')).toBeNull()
   })
-
-  it.each([
-    { pendingFile: 'vita-body.webp', eyeScale: 0 },
-    { pendingFile: 'vita-eye0-y.webp', eyeScale: 1 },
-  ])(
-    'keeps the fallback after a tint failure while $pendingFile loads',
-    async ({ pendingFile, eyeScale }) => {
-      const pending = pendingImage()
-      const bot = mountPlush(async (url) => {
-        if (url.endsWith(pendingFile)) {
-          await pending.promise
-        }
-      })
-      bot.load.mockRejectedValueOnce(new Error('missing tint'))
-      await bot.render({
-        shape: 'ghost',
-        frozenAt: 0,
-        eyeScale,
-      })
-      expect(bot.host.querySelector('mask path')).toBeTruthy()
-
-      await bot.render({
-        character: 'vita',
-        frozenAt: 0,
-        eyeScale,
-      })
-      expect(bot.host.querySelector('mask path')).toBeTruthy()
-
-      pending.resolve()
-      await setImmediate()
-      expect(bot.body()?.getAttribute('href')).toBe('/avatars/vita-body.webp')
-      expect(bot.host.querySelector('mask path')).toBeNull()
-    },
-  )
 })

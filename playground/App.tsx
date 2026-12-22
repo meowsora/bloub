@@ -9,6 +9,7 @@ import {
   PlushBot,
 } from '@meowsora/bloub-react/plush'
 import type {
+  PlushBotRef,
   PlushCharacterId,
   PlushShapeId,
   PlushState,
@@ -63,7 +64,7 @@ function useSelection() {
   const previous = useRef<Selection | null>(null)
   const [failed, setFailed] = useState<Selection | null>(null)
   const [loading, setLoading] = useState(false)
-  const [attempt, setAttempt] = useState(0)
+  const plush = useRef<PlushBotRef>(null)
 
   // The player checks the actual tint, decode and visible eye variants.
   const onTextureStatus = useCallback(
@@ -85,15 +86,15 @@ function useSelection() {
 
   function choose(patch: Partial<Selection>) {
     if (failed && selection === failed) {
-      // No other pose has loaded yet. A fresh player retries this same request.
-      setAttempt((n) => n + 1)
+      // No other pose has loaded yet, so the selection stays the same.
+      plush.current?.retry()
     }
 
     setFailed(null)
     setSelection({ ...selection, character: '', ...patch })
   }
 
-  return { selection, choose, failed, loading, attempt, onTextureStatus }
+  return { selection, choose, failed, loading, plush, onTextureStatus }
 }
 
 function Icon({ name }: { name: keyof typeof icons }) {
@@ -154,7 +155,7 @@ function App() {
 }
 
 function Preview({ dark }: { dark: boolean }) {
-  const { selection, choose, failed, loading, attempt, onTextureStatus } = useSelection()
+  const { selection, choose, failed, loading, plush: avatar, onTextureStatus } = useSelection()
   const { shape, expression, character } = selection
   const autoColor = inkColor(dark ? 'cream' : 'ink')
   const color = selection.color ?? autoColor
@@ -246,7 +247,8 @@ function Preview({ dark }: { dark: boolean }) {
               <Icon name="arrow" />
             </label>
             <PlushBot
-              key={`plush-${replay}-${still}-${attempt}`}
+              key={`plush-${replay}-${still}`}
+              ref={avatar}
               onTextureStatus={onTextureStatus}
               {...plushAppearance}
               {...common}

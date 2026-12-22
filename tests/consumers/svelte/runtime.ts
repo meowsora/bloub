@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { render } from 'svelte/server'
-import { BloubBot, BotEngine, POSES, STATES } from '@meowsora/bloub-svelte'
+import { BloubBot, POSES, STATES, createMotion, sampleMotion } from '@meowsora/bloub-svelte'
 import { PlushBot, PLUSH_STATES } from '@meowsora/bloub-svelte/plush'
 
 for (const { id } of STATES) {
@@ -9,7 +9,10 @@ for (const { id } of STATES) {
   const { body } = render(BloubBot, { props })
 
   assert(body.includes('<svg'))
-  assert(body.includes(new BotEngine(100, id).sample(frozenAt).bodyPath), `Incorrect pose for ${id}`)
+  assert(
+    body.includes(sampleMotion(createMotion({ state: id }), frozenAt).bodyPath),
+    `Incorrect pose for ${id}`,
+  )
   assert(!body.includes('<script>'))
 }
 

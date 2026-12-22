@@ -55,21 +55,23 @@ export { PlushAvatars }
 
 ## Control playback with a ref
 
-Set `playing` on `BloubBot` to loop the built-in sequence. The first block is `idle` and the second is `thinking`. Use `seek` to change the playback position or `renderAt(seconds)` to preview a frame.
+Pass `cycle` and `playing` to `BloubBot` to loop a sequence. In the built-in one, the first block is `idle` and the second is `thinking`. Use `seek` to change the playback position and `position` to read it. To preview a frame, set `frozenAt` to a time in the cycle.
 
 ```tsx
 'use client'
 
 import { useRef } from 'react'
-import { BloubBot } from '@meowsora/bloub-react'
+import { BloubBot, defaultCycle } from '@meowsora/bloub-react'
 import type { BloubBotRef } from '@meowsora/bloub-react'
+
+const { blocks } = defaultCycle()
 
 function Timeline() {
   const avatar = useRef<BloubBotRef>(null)
 
   return (
     <>
-      <BloubBot ref={avatar} size={96} playing />
+      <BloubBot ref={avatar} size={96} cycle={blocks} playing />
       <button type="button" onClick={() => avatar.current?.seek(1)}>
         Jump to thinking
       </button>
@@ -80,6 +82,6 @@ function Timeline() {
 export { Timeline }
 ```
 
-Both avatars work in Server Components. Use a Client Component for refs and function props such as `onStateChange`, `gaze`, or `layer`. A custom `layer` receives a `BotLayerContext`. Call `context.frame()` to read the current geometry and return your own SVG elements.
+Both avatars work in Server Components. Use a Client Component for refs and function props such as `onBlockChange`, `gaze`, or `layer`. A custom `layer` receives a `BotLayerContext`. Call `context.frame()` to read the current geometry and return your own SVG elements.
 
 Explore [shapes and expressions](https://github.com/meowsora/bloub/blob/main/docs/api.md), [animation states and cycles](https://github.com/meowsora/bloub/blob/main/docs/animations.md), and [plush characters](https://github.com/meowsora/bloub/blob/main/docs/plush.md).

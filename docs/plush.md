@@ -25,13 +25,13 @@ export { PlushExamples }
 
 Change `character`, `shape`, or `color` to trigger a transition. When switching from a character to a custom shape, clear `character` in the same update.
 
-| `transition` | Effect                                                                                           |
-| ------------ | ------------------------------------------------------------------------------------------------ |
-| `flip`       | Flip to the new body. This is the default.                                                       |
-| `pop`        | Shrink the current body and pop the new one into view.                                           |
-| `dissolve`   | Fade between the two bodies.                                                                     |
-| `warp`       | Morph one texture into the other with WebGL 2. If initialization fails, the change is immediate. |
-| `cut`        | Switch as soon as the new textures are ready.                                                    |
+| `transition` | Effect                                                                                   |
+| ------------ | ---------------------------------------------------------------------------------------- |
+| `flip`       | Flip to the new body. This is the default.                                               |
+| `pop`        | Shrink the current body and pop the new one into view.                                   |
+| `dissolve`   | Fade between the two bodies.                                                             |
+| `warp`       | Morph one texture into the other with WebGL 2. Without WebGL 2, the change is immediate. |
+| `cut`        | Switch as soon as the new textures are ready.                                            |
 
 If you change the target during a transition, the visible character stays in place while the new textures load. For `warp` and `dissolve`, the player keeps the original character until the blend reaches 50%, then keeps the destination. The next transition starts from that character and skips the superseded target.
 
@@ -54,8 +54,39 @@ Set `eyeScale` to override automatic sizing. Use `1` for the original proportion
 
 ## Texture loading
 
-The current avatar stays visible until the replacement body and eyes are ready. If a texture fails to load, select another avatar and switch back to retry. If the first tint fails, a flat silhouette shows the requested shape and color until a texture loads.
+The current avatar stays visible until the replacement body and eyes are ready. If a texture fails to load, call `retry()` or select another avatar. If the first tint fails, a flat silhouette shows the requested shape and color until a texture loads.
 
-Use `onTextureStatus` to show loading or retry controls. It reports changes to `'loading'`, `'ready'` or `'error'` for the requested body and visible eyes. Readiness means the transition can begin. Optional decorations and prefetched orientations do not block it.
+Use `onTextureStatus` to show loading or retry controls. It reports changes to `'loading'`, `'ready'` or `'error'` for the requested body and visible eyes, starting shortly after mount. Readiness means the transition can begin. Optional decorations and prefetched orientations do not block it.
+
+After an error, `retry()` loads the same selection again. Call it on the vanilla instance, through a ref in React, Vue, or Solid, or through `bind:this` in Svelte. The ref also provides the root `svg`.
+
+```tsx
+import { useRef, useState } from 'react'
+import { PlushBot } from '@meowsora/bloub-react/plush'
+import type { PlushBotRef } from '@meowsora/bloub-react/plush'
+
+function ReliableAvatar() {
+  const avatar = useRef<PlushBotRef>(null)
+  const [failed, setFailed] = useState(false)
+
+  return (
+    <>
+      <PlushBot
+        ref={avatar}
+        character="nexo"
+        size={96}
+        onTextureStatus={(status) => setFailed(status === 'error')}
+      />
+      {failed && (
+        <button type="button" onClick={() => avatar.current?.retry()}>
+          Retry
+        </button>
+      )}
+    </>
+  )
+}
+
+export { ReliableAvatar }
+```
 
 For a character that appears in the initial HTML, [host the textures](./ssr.md#hosting-textures) and pass `assetBase`. For motion controls and supported states, see [animation and playback](./animations.md).

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { BotEngine, BODY_RADIUS } from '@meowsora/bloub-core'
 import { radiusAtAngle } from '../../core/src/engine/contour.js'
+import { shapeAt } from '../../core/src/engine/motion.js'
 import { lerp, TAU, SHAPE_BY_ID } from '@meowsora/bloub-core/internal'
 import { DURATION, POP, SHRINK_TIME, PLUSH_TRANSITIONS, popCurve, transitionFrame } from './transition'
+import { Animator } from '../../../tests/helpers/animator.js'
 
 const STEP_SIZE = 1 / 240
 
@@ -83,13 +84,12 @@ describe('body transitions', () => {
   it('warp the plush image to follow the engine outline', () => {
     const before = SHAPE_BY_ID.get('circle')!.radii
     const after = SHAPE_BY_ID.get('diamond')!.radii
-    const engine = new BotEngine(BODY_RADIUS, 'idle', before, null)
+    const engine = new Animator('idle', before, null)
     const t0 = 3.2
     engine.setShape(after, t0)
-    const bodyShape = engine as unknown as { shapeAtTime(t: number): number[] }
 
     for (let s = 0; s <= DURATION.warp + 0.05; s += STEP_SIZE * 7) {
-      const engineUnderTest = bodyShape.shapeAtTime(t0 + s)
+      const engineUnderTest = shapeAt(engine.motion, t0 + s)
       const { blend } = transitionFrame('warp', s)
 
       // The fragment shader interpolates two sampled radii, including between profile points.

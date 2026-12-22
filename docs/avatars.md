@@ -32,7 +32,7 @@ Omit `frozenAt` for live animation. See [all shapes, colors, and expressions](./
 
 ## Flat animation cycles
 
-Use `playing` on `BloubBot` to loop the built-in sequence. [Build a custom cycle](./animations.md#flat-animation-cycles) to set the order and timing, or [control playback](./animations.md#playback-controls) to jump to a particular gesture.
+Pass `cycle` and `playing` to `BloubBot` to loop a sequence. [Build a custom cycle](./animations.md#flat-animation-cycles) to set the order and timing, or [control playback](./animations.md#playback-controls) to jump to a particular gesture.
 
 ## Small plush avatars
 

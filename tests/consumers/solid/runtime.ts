@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createComponent } from 'solid-js'
 import { renderToString } from '@solidjs/web'
-import { BloubBot, BotEngine, POSES, STATES } from '@meowsora/bloub-solid'
+import { BloubBot, POSES, STATES, createMotion, sampleMotion } from '@meowsora/bloub-solid'
 import { PlushBot, PLUSH_STATES } from '@meowsora/bloub-solid/plush'
 
 for (const { id } of STATES) {
@@ -10,7 +10,10 @@ for (const { id } of STATES) {
   const svg = renderToString(() => createComponent(BloubBot, props))
 
   assert(svg.startsWith('<svg'))
-  assert(svg.includes(new BotEngine(100, id).sample(frozenAt).bodyPath), `Incorrect pose for ${id}`)
+  assert(
+    svg.includes(sampleMotion(createMotion({ state: id }), frozenAt).bodyPath),
+    `Incorrect pose for ${id}`,
+  )
   assert(!svg.includes('<script>'))
 }
 

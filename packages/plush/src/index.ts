@@ -1,3 +1,6 @@
 export * from './presets.js'
-export { createPlushPlayer } from './player.js'
-export type { PlushFrame, PlushProps, PlushView } from './player.js'
+export { createPlushPlayer } from './session.js'
+export { renderPlush } from './render.js'
+export type { PlushProps } from './appearance.js'
+export type { PlushBotRef } from './session.js'
+export type { PlushFrame } from './scene.js'

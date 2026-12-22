@@ -1,4 +1,4 @@
-import type { BotFrame } from '../engine/engine.js'
+import type { BotFrame } from '../engine/sample.js'
 import type { GazeScript } from '../engine/gaze.js'
 import type { BotExpression, ExpressionId } from '../engine/expressions.js'
 import type { ShapeId } from '../engine/shapes.js'
@@ -6,41 +6,67 @@ import type { Block } from '../engine/cycles.js'
 import type { StateId } from '../engine/states.js'
 import type { PlaybackOptions } from './options.js'
 
-/** Common playback lifecycle used by both flat and textured avatars. */
-interface Player<Props, Frame> {
-  frame(): Frame
-  subscribe(notify: () => void): () => void
-  update(props: Props): void
-  mount(element: SVGSVGElement): () => void
-  /** Stop callbacks and disable controls if the avatar unmounts before `mount` returns. */
-  disconnect?(): void
-  observe(element: SVGSVGElement): () => void
+/** A root SVG taken over by a player. Register `dispose` before calling `start`. */
+interface Mounting {
+  /** Connect the player to the browser. This can call app code, which may dispose of the avatar. */
+  start(): void
+  /** Disconnect every listener and stop callbacks. Safe to call at any time and more than once. */
+  dispose(): void
 }
 
-/** Imperative controls available through the `BloubBot` ref. Calls after unmount have no effect. */
+/** Common playback lifecycle used by both flat and textured avatars. */
+interface Player<Props, Frame> {
+  /** The latest frame. It stays the same object until something visible changes. */
+  frame(): Frame
+  subscribe(notify: () => void): () => void
+  /** Apply a complete set of props. */
+  update(props: Props): void
+  bind(element: SVGSVGElement): Mounting
+}
+
+/** One sample of a flat avatar and the times it was drawn at. */
+interface AvatarFrame {
+  readonly pose: BotFrame
+  /** Displayed time in seconds. This is `frozenAt` for a still frame. */
+  readonly time: number
+  /** Live playback clock in seconds. */
+  readonly clock: number
+}
+
+/** A position within a cycle. */
+interface BlockPosition {
+  /** Zero-based block index. */
+  index: number
+  /** Seconds since the block started, up to its duration. */
+  offset: number
+  /** State displayed by the block. */
+  state: StateId
+}
+
+/** Imperative controls available through the `BloubBot` ref. `seek` has no effect after unmount. */
 interface BloubBotRef {
   /** The mounted root SVG element. */
   readonly svg: SVGSVGElement
 
   /**
-   * Select a cycle block for playback. Use `renderAt` to draw a frame while frozen.
+   * Select a cycle block for playback. While frozen, this only changes where playback resumes.
    *
    * @param index - Zero-based block index.
    * @param offset - Elapsed seconds within the block. Defaults to zero.
    */
   seek(index: number, offset?: number): void
 
-  /** Draw a frame at the given cycle time in seconds without advancing the playback clock. */
-  renderAt(seconds: number): void
+  /** Read the playback position, or `null` when the avatar is not playing a cycle. */
+  position(): BlockPosition | null
 }
 
 /** Frame data and timing controls for a custom SVG layer. */
 interface BotLayerContext {
   /** Read the frame for the current render. */
   frame: () => BotFrame
-  /** Read the sampled time in seconds, including a frozen or manually rendered time. */
+  /** Read the displayed time in seconds. This is `frozenAt` for a still frame. */
   time: () => number
-  /** Read the live playback clock in seconds. Manual renders do not advance it. */
+  /** Read the live playback clock in seconds. Freezing the avatar stops it. */
   clock: () => number
   /**
    * Delay pausing by this many seconds of playback time so a layer can finish its transition.
@@ -54,7 +80,7 @@ interface BotLayerContext {
 }
 
 /** Appearance, playback controls and event handlers for `BloubBot`. */
-interface AvatarProps extends PlaybackOptions {
+interface AvatarOptions extends PlaybackOptions {
   /** Width and height of the SVG in CSS pixels. Defaults to 320. */
   size?: number
   /** Resting body shape for states that use the base body. Defaults to `circle`. */
@@ -67,28 +93,39 @@ interface AvatarProps extends PlaybackOptions {
   paper?: string
   /** Accessible name for the SVG. Defaults to "Animated Bloub avatar". */
   ariaLabel?: string
-  /** Ordered playback blocks. Defaults to `defaultCycle().blocks`. An empty cycle uses `state` or `idle`. */
-  cycle?: readonly Block[]
   /** Track a non-touch pointer in `idle` and `swirl`. Enabling this takes priority over `gaze`. */
   follow?: boolean
-  /** Compute a look from seconds since the script started. Pass `null` to clear it. */
+  /**
+   * Compute a look from seconds since the script started. The function should only return a look.
+   * Replacing it continues at the same time. Change `gazeKey` to start over or pass `null` to clear it.
+   */
   gaze?: GazeScript | null
-  /** Zero-based cycle index. Changing it selects the new block from its start. */
-  block?: number
-  /** Animation to display independently of a cycle. Defaults to `idle` when used on its own. */
+  /** Restart `gaze` from zero when this value changes. */
+  gazeKey?: string | number
+  /** Animation to display on its own. Takes priority over `cycle` and defaults to `idle`. */
   state?: StateId
-  /** Advance through the cycle on repeat. Defaults to `false`, which still animates the current state. */
+  /** Ordered playback blocks. An empty cycle displays `idle`. */
+  cycle?: readonly Block[]
+  /** Advance through `cycle` on repeat. Defaults to `false`, which keeps animating the current block. */
   playing?: boolean
-  /** Seconds into the block on mount or when playback resumes. Changing this alone does not seek. */
-  elapsed?: number
-  /** Reports index changes from seeking, advancing playback or shortening the cycle. */
-  onBlockChange?: (value: number) => void
-  /** Receives the state on block entry and when `renderAt` first previews a block or changes blocks. */
-  onStateChange?: (value: StateId) => void
-  /** Receives elapsed seconds on block entry and on each tick while the cycle advances. */
-  onElapsedChange?: (value: number) => void
-  /** Texture key for an immediate face change. A new key skips the shape and expression morph. */
-  cut?: string
+  /** Reports every block entered by playback, a seek or an edited cycle. Not called on mount. */
+  onBlockChange?: (position: BlockPosition) => void
 }
 
-export type { Player, AvatarProps, BloubBotRef, BotLayerContext }
+/** Choose between one animation and a cycle. */
+type PlaybackChoice = { state?: undefined } | { cycle?: undefined }
+
+/** Appearance and playback of `BloubBot`. Pass either `state` or `cycle`. */
+type AvatarProps = AvatarOptions & PlaybackChoice
+
+export type {
+  AvatarFrame,
+  AvatarOptions,
+  AvatarProps,
+  BlockPosition,
+  BloubBotRef,
+  BotLayerContext,
+  Mounting,
+  PlaybackChoice,
+  Player,
+}

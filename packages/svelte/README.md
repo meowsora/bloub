@@ -40,18 +40,25 @@ Bind the checkbox to `thinking` to drive both avatars. When you check it, the gh
 
 ## Control playback
 
-Set `playing` to loop the built-in sequence. Pass `onStateChange` as a callback prop to display the current animation. With `bind:this`, a flat avatar exposes `svg`, `seek`, and `renderAt`. A plush avatar exposes `svg`.
+Pass `cycle` and `playing` to loop a sequence. Pass `onBlockChange` as a callback prop to display the current animation. With `bind:this`, a flat avatar exposes `svg`, `seek`, and `position`. A plush avatar exposes `svg` and `retry`.
 
 ```svelte
 <script lang="ts">
-  import { BloubBot } from '@meowsora/bloub-svelte'
+  import { BloubBot, defaultCycle } from '@meowsora/bloub-svelte'
   import type { BloubBotRef, StateId } from '@meowsora/bloub-svelte'
 
+  const { blocks } = defaultCycle()
   let avatar: BloubBotRef
   let state = $state<StateId>('idle')
 </script>
 
-<BloubBot bind:this={avatar} size={96} playing onStateChange={(next) => state = next} />
+<BloubBot
+  bind:this={avatar}
+  size={96}
+  cycle={blocks}
+  playing
+  onBlockChange={(position) => state = position.state}
+/>
 <button type="button" onclick={() => avatar.seek(1)}>Jump to thinking</button>
 <output>{state}</output>
 ```

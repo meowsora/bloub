@@ -7,3 +7,4 @@ const PlushBot: PlushComponent = Plush
 export { PlushBot }
 export * from '@meowsora/bloub-plush/presets'
 export type { PlushBotProps } from '../props.js'
+export type { PlushBotRef } from '@meowsora/bloub-plush'

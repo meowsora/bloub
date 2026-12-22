@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createSSRApp, h } from 'vue'
 import { renderToString } from 'vue/server-renderer'
-import { BloubBot, BotEngine, defaultCycle } from '@meowsora/bloub-vue'
+import { BloubBot, createMotion, defaultCycle, sampleMotion } from '@meowsora/bloub-vue'
 import type { BloubBotProps } from '@meowsora/bloub-vue'
 import { PLUSH_CHARACTERS, PlushBot } from '@meowsora/bloub-vue/plush'
 import type { PlushBotProps } from '@meowsora/bloub-vue/plush'
@@ -22,7 +22,10 @@ const html = await renderToString(
   ),
 )
 
-assert(html.includes(new BotEngine(100, 'thinking').sample(1).bodyPath), 'Missing thinking pose')
+assert(
+  html.includes(sampleMotion(createMotion({ state: 'thinking' }), 1).bodyPath),
+  'Missing thinking pose',
+)
 assert(!html.includes('file:'), 'Local file URL in server markup')
 
 for (const { body } of PLUSH_CHARACTERS) {

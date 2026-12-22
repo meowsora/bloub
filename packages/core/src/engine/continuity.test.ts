@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { BotEngine } from './engine.js'
 import { EXPRESSION_BY_ID } from './expressions.js'
 import { REST_GAZE, liveliness } from './face.js'
 import { SHAPE_BY_ID } from './shapes.js'
 import { dotPulse, rotationAt, STATES } from './states.js'
+import { Animator } from '../../../../tests/helpers/animator.js'
 
 describe('animation continuity', () => {
   it('uses the sampled rotation of each state when choosing the direction of a turn', () => {
@@ -15,11 +15,11 @@ describe('animation continuity', () => {
   })
 
   it('keeps the visible eye steady when the far eye crosses the horizon', () => {
-    const engine = new BotEngine(100, 'idle', SHAPE_BY_ID.get('droplet')!.radii)
+    const engine = new Animator('idle', SHAPE_BY_ID.get('droplet')!.radii)
 
     function nearEye(yaw: number) {
       engine.setLook({ yaw: 0, pitch: 0, mix: 0, spin: REST_GAZE.yaw - yaw, wander: 0 }, 0, 0)
-      return engine.sample(0).eyes[0]!.coefficients[4]
+      return engine.sample(0).eyes[0]!.x
     }
 
     expect(nearEye(71.03434)).toBeCloseTo(nearEye(71.03437), 2)
@@ -27,7 +27,7 @@ describe('animation continuity', () => {
 
   it('grows and shrinks the badge and cutout together', () => {
     for (const offset of [0, 1]) {
-      const bot = new BotEngine()
+      const bot = new Animator()
       bot.setState('notify', 0)
       if (offset) {
         bot.setState('idle', offset)
@@ -46,12 +46,7 @@ describe('animation continuity', () => {
   })
 
   it('retargets the visible outline and eye positions even during simultaneous face changes', () => {
-    const engine = new BotEngine(
-      100,
-      'idle',
-      SHAPE_BY_ID.get('circle')!.radii,
-      EXPRESSION_BY_ID.get('scared')!,
-    )
+    const engine = new Animator('idle', SHAPE_BY_ID.get('circle')!.radii, EXPRESSION_BY_ID.get('scared')!)
 
     for (const [i, id] of ['capsule', 'triangle', 'cloud', 'capsule', 'ghost'].entries()) {
       const t = 1 + i * 0.02
@@ -62,33 +57,23 @@ describe('animation continuity', () => {
       expect(engine.sample(t).bodyPath).toBe(before.bodyPath)
     }
 
-    const target = new BotEngine(
-      100,
-      'idle',
-      SHAPE_BY_ID.get('ghost')!.radii,
-      EXPRESSION_BY_ID.get('happy')!,
-    )
+    const target = new Animator('idle', SHAPE_BY_ID.get('ghost')!.radii, EXPRESSION_BY_ID.get('happy')!)
     expect(engine.sample(2)).toEqual(target.sample(2))
   })
 
   it('clears a custom face and shape without jumping', () => {
-    const engine = new BotEngine(
-      100,
-      'idle',
-      SHAPE_BY_ID.get('capsule')!.radii,
-      EXPRESSION_BY_ID.get('scared')!,
-    )
+    const engine = new Animator('idle', SHAPE_BY_ID.get('capsule')!.radii, EXPRESSION_BY_ID.get('scared')!)
     const before = engine.sample(1)
     engine.setExpression(null, 1)
     engine.setShape(null, 1)
     expect(engine.sample(1)).toEqual(before)
-    expect(engine.sample(2)).toEqual(new BotEngine().sample(2))
+    expect(engine.sample(2)).toEqual(new Animator().sample(2))
   })
 
   it('keeps the same rotation branch on both sides of a half turn', () => {
-    const entering = new BotEngine(100, 'play')
+    const entering = new Animator('play')
     entering.setState('orbit', 0)
-    const leaving = new BotEngine(100, 'orbit')
+    const leaving = new Animator('orbit')
     leaving.setState('play', 0.34)
 
     for (const engine of [entering, leaving]) {
@@ -102,7 +87,7 @@ describe('animation continuity', () => {
   })
 
   it('finishes an active blink when another state requests one', () => {
-    const engine = new BotEngine()
+    const engine = new Animator()
     engine.setState('wink', 1)
     const closed = engine.sample(1.1).eyes[0]!.open
     expect(closed).toBeCloseTo(0.06)
@@ -130,8 +115,8 @@ describe('animation continuity', () => {
   })
 
   it('keeps the gaze still when only its weight changes', () => {
-    const original = new BotEngine()
-    const engine = new BotEngine()
+    const original = new Animator()
+    const engine = new Animator()
     const start = { yaw: 0, pitch: 0, mix: 0, spin: 0, wander: 0 }
     original.setLook(start, 0)
     engine.setLook(start, 0)
@@ -153,7 +138,7 @@ describe('animation continuity', () => {
   })
 
   it('discards spent effects when a blend is interrupted repeatedly', () => {
-    const engine = new BotEngine(100, 'orbit')
+    const engine = new Animator('orbit')
 
     for (let i = 0; i < 120; i++) {
       engine.setState(i % 2 ? 'orbit' : 'swirl', i / 60)
@@ -162,12 +147,13 @@ describe('animation continuity', () => {
     const frame = engine.sample(2)
     expect(frame.arcs.length).toBeGreaterThan(0)
     expect(new Set(frame.arcs.map((arc) => arc.id)).size).toBe(frame.arcs.length)
-    expect(engine['frozenStart']!.arcs.every((arc) => arc.opacity > 0.01)).toBe(true)
+    const { from } = engine.motion.entry!
+    expect('pose' in from && from.pose.arcs.every((arc) => arc.opacity > 0.01)).toBe(true)
   })
 })
 
 it('applies a zero-duration gaze without invalidating the next transition', () => {
-  const engine = new BotEngine()
+  const engine = new Animator()
   const target = { yaw: 45, pitch: 0, mix: 1, wander: 0, spin: 0 }
   engine.setLook(target, 1, 0)
   const frame = engine.sample(1)
@@ -181,5 +167,5 @@ it('applies a zero-duration gaze without invalidating the next transition', () =
 
   engine.setLook(null, 1)
   expect(engine.sample(1)).toEqual(frame)
-  expect(engine.sample(2)).toEqual(new BotEngine().sample(2))
+  expect(engine.sample(2)).toEqual(new Animator().sample(2))
 })

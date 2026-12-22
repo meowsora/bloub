@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { BotEngine } from './engine.js'
-import type { RenderedEye } from './engine.js'
+import type { RenderedEye } from './sample.js'
 import { EXPRESSIONS, EXPRESSION_BY_ID, blendExpression } from './expressions.js'
 import { radiusAtAngle } from './contour.js'
+import { SHAPE_MORPH } from './motion.js'
 import { SHAPE_BY_ID } from './shapes.js'
+import { Animator } from '../../../../tests/helpers/animator.js'
 
 function circle() {
   return SHAPE_BY_ID.get('circle')!.radii
 }
 
-function transitionFrame({ coefficients: [a, b, c, d, x, y] }: RenderedEye, w: number, h: number) {
+function transitionFrame({ axes: [a, b, c, d], x, y }: RenderedEye, w: number, h: number) {
   return {
     x,
     y,
@@ -47,7 +48,7 @@ describe('expression catalogue', () => {
 
   it('mirrors angry and sad eye angles in opposite directions', () => {
     function angles(id: string) {
-      const f = new BotEngine(100, 'idle', circle(), EXPRESSION_BY_ID.get(id)!).sample(1)
+      const f = new Animator('idle', circle(), EXPRESSION_BY_ID.get(id)!).sample(1)
       const e = EXPRESSION_BY_ID.get(id)!
 
       return f.eyes.map((eyeConfig, i) => transitionFrame(eyeConfig, e.eyes[i]!.w, e.eyes[i]!.h).axis)
@@ -64,7 +65,7 @@ describe('expression catalogue', () => {
 
   it('keeps eyes inside the body for all expressions', () => {
     for (const e of EXPRESSIONS) {
-      const f = new BotEngine(100, 'idle', circle(), e).sample(1)
+      const f = new Animator('idle', circle(), e).sample(1)
       expect(f.eyes, e.id).toHaveLength(2)
 
       for (let i = 0; i < 2; i++) {
@@ -94,18 +95,18 @@ describe('expression changes', () => {
 
   it('blend into the next expression', () => {
     const target = EXPRESSION_BY_ID.get('scared')!
-    const e = new BotEngine(100, 'idle', circle(), EXPRESSION_BY_ID.get('neutral')!)
+    const e = new Animator('idle', circle(), EXPRESSION_BY_ID.get('neutral')!)
     e.setExpression(target, 1)
 
     const early = e.sample(1.02).eyes[0]!.d
-    const arrived = new BotEngine(100, 'idle', circle(), target).sample(1).eyes[0]!.d
+    const arrived = new Animator('idle', circle(), target).sample(1).eyes[0]!.d
     expect(early).not.toBe(arrived)
 
-    expect(e.sample(1 + BotEngine.SHAPE_MORPH + 0.05).eyes[0]!.d).toBe(arrived)
+    expect(e.sample(1 + SHAPE_MORPH + 0.05).eyes[0]!.d).toBe(arrived)
   })
 
   it('remain deterministic during blending', () => {
-    const e = new BotEngine(100, 'idle', circle(), EXPRESSION_BY_ID.get('neutral')!)
+    const e = new Animator('idle', circle(), EXPRESSION_BY_ID.get('neutral')!)
     e.setExpression(EXPRESSION_BY_ID.get('angry')!, 1)
     const midpoint = e.sample(1.12).eyes[0]!.matrix
     e.sample(3)
@@ -116,13 +117,13 @@ describe('expression changes', () => {
     const expr = EXPRESSION_BY_ID.get('scared')!
 
     for (const id of ['wink', 'wide', 'notify'] as const) {
-      const baseline = new BotEngine(100, id).sample(1)
-      expect(new BotEngine(100, id, null, expr).sample(1).eyes, id).toEqual(baseline.eyes)
+      const baseline = new Animator(id).sample(1)
+      expect(new Animator(id, null, expr).sample(1).eyes, id).toEqual(baseline.eyes)
     }
 
     for (const id of ['idle', 'swirl'] as const) {
-      const baseline = new BotEngine(100, id).sample(1)
-      expect(new BotEngine(100, id, null, expr).sample(1).eyes, id).not.toEqual(baseline.eyes)
+      const baseline = new Animator(id).sample(1)
+      expect(new Animator(id, null, expr).sample(1).eyes, id).not.toEqual(baseline.eyes)
     }
   })
 

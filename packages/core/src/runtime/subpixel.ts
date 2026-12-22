@@ -1,4 +1,4 @@
-import type { RenderedEye } from '../engine/engine.js'
+import type { RenderedEye } from '../engine/sample.js'
 
 // Movement below 1/32 of a physical pixel does not need a fresh eye transform.
 const PIXEL_TOLERANCE = 1 / 32
@@ -20,12 +20,12 @@ function withinTolerance(before: RenderedEye, after: RenderedEye, tolerance: num
     return false
   }
 
-  const m = before.coefficients
-  const n = after.coefficients
+  const m = before.axes
+  const n = after.axes
   const W = (after.w / 2) * EXTENT_MARGIN
   const H = (after.h / 2) * EXTENT_MARGIN
-  const dx = Math.abs(n[0] - m[0]) * W + Math.abs(n[2] - m[2]) * H + Math.abs(n[4] - m[4])
-  const dy = Math.abs(n[1] - m[1]) * W + Math.abs(n[3] - m[3]) * H + Math.abs(n[5] - m[5])
+  const dx = Math.abs(n[0] - m[0]) * W + Math.abs(n[2] - m[2]) * H + Math.abs(after.x - before.x)
+  const dy = Math.abs(n[1] - m[1]) * W + Math.abs(n[3] - m[3]) * H + Math.abs(after.y - before.y)
 
   return Math.hypot(dx, dy) <= tolerance
 }

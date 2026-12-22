@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import type { ReactNode } from 'react'
 import * as server from 'react-dom/server'
-import { BloubBot, BotEngine, EXPRESSIONS, defaultCycle } from '@meowsora/bloub-react'
+import { BloubBot, EXPRESSIONS, createMotion, defaultCycle, sampleMotion } from '@meowsora/bloub-react'
 import { PLUSH_CHARACTERS, PLUSH_SHAPES, PlushBot } from '@meowsora/bloub-react/plush'
 import type { PlushState } from '@meowsora/bloub-react/plush'
 
@@ -19,7 +19,7 @@ async function renderAvatar(avatar: ReactNode) {
   return html
 }
 
-assert(new BotEngine().sample(0).bodyPath, 'The installed engine returned an empty frame')
+assert(sampleMotion(createMotion(), 0).bodyPath, 'The installed engine returned an empty frame')
 
 const cycle = [{ state: 'orbit', duration: 3 }, ...defaultCycle().blocks] as const
 const face = { ...EXPRESSIONS[0]!, id: 'my-face' }

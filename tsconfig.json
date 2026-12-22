@@ -12,7 +12,6 @@
       "@meowsora/bloub-plush": ["./packages/plush/src/index.ts"],
       "@meowsora/bloub-plush/dom": ["./packages/plush/src/dom.ts"],
       "@meowsora/bloub-plush/presets": ["./packages/plush/src/presets.ts"],
-      "@meowsora/bloub-plush/runtime": ["./packages/plush/src/runtime.ts"],
       "@meowsora/bloub-react": ["./packages/react/src/index.ts"],
       "@meowsora/bloub-react/plush": ["./packages/react/src/plush/index.ts"],
       "@meowsora/bloub-solid": ["./packages/solid/src/index.ts"],

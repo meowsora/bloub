@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import type { RenderedEye } from '../engine/engine.js'
+import type { RenderedEye } from '../engine/sample.js'
 import { stabilizeEyes } from './subpixel.js'
 
 function eyeConfig(e: number, f: number, b = -0.17): RenderedEye {
   return {
     side: 0,
-    coefficients: [0.98, b, 0.19, 0.92, e, f],
+    x: e,
+    y: f,
+    axes: [0.98, b, 0.19, 0.92],
     d: 'M0,0',
     matrix: `matrix(0.98,${b},0.19,0.92,${e},${f})`,
     alpha: 1,

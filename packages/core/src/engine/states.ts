@@ -88,7 +88,7 @@ type StateId =
 
 /** Timing and pose generator for a built-in animation state. */
 interface StateDef {
-  /** State ID accepted by `BloubBot` and `BotEngine.setState`. */
+  /** State ID accepted by `BloubBot` and `enterState`. */
   id: StateId
   /** Default cycle block duration in seconds. */
   duration: number

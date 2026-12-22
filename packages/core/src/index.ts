@@ -1,4 +1,13 @@
-export { BotEngine } from './engine/engine.js'
+export {
+  createMotion,
+  enterState,
+  restartState,
+  setShape,
+  setExpression,
+  setLook,
+  isSettled,
+} from './engine/motion.js'
+export { sampleMotion } from './engine/sample.js'
 export { makeBlock, defaultCycle, totalDuration, offsetOf, blockAt } from './engine/cycles.js'
 export { STATES, POSES, SEQUENCE } from './engine/states.js'
 export { SHAPES, DEFAULT_SHAPE, COLORS, DEFAULT_COLOR, inkColor } from './engine/shapes.js'
@@ -6,9 +15,10 @@ export { EXPRESSIONS, DEFAULT_EXPRESSION, blendExpression } from './engine/expre
 export { BODY_RADIUS, HALF_VIEWBOX } from './engine/geometry.js'
 export { lookTarget, spinLook, SPIN_TIME, TURN_TIME } from './engine/gaze.js'
 
-export type { RenderedEye, BotFrame, Look } from './engine/engine.js'
+export type { Motion, MotionOptions, LookScript } from './engine/motion.js'
+export type { RenderedEye, BotFrame } from './engine/sample.js'
 export type { Block, Cycle } from './engine/cycles.js'
 export type { EyeCfg, Pose, StateId, StateDef } from './engine/states.js'
 export type { ShapeId, BotShape, ColorId, BotColor } from './engine/shapes.js'
 export type { ExpressionId, BotExpression } from './engine/expressions.js'
-export type { GazeScript, Aim } from './engine/gaze.js'
+export type { Look, GazeScript, Aim } from './engine/gaze.js'

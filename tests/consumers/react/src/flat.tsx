@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BloubBot } from '@meowsora/bloub-react'
+import { BloubBot, defaultCycle } from '@meowsora/bloub-react'
 import type { BloubBotRef, StateId } from '@meowsora/bloub-react'
+
+const { blocks } = defaultCycle()
 
 function FlatAvatar() {
   const avatar = useRef<BloubBotRef>(null)
@@ -9,7 +11,14 @@ function FlatAvatar() {
 
   return (
     <>
-      <BloubBot ref={avatar} shape="ghost" size={96} follow onStateChange={setState} />
+      <BloubBot
+        ref={avatar}
+        shape="ghost"
+        size={96}
+        follow
+        cycle={blocks}
+        onBlockChange={(position) => setState(position.state)}
+      />
       <button onClick={() => avatar.current?.seek(state === 'idle' ? 1 : 0)}>Toggle thinking</button>
       <output>{state}</output>
     </>

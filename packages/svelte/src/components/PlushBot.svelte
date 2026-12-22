@@ -17,6 +17,7 @@
 
   const initial = untrack(() => options)
   const avatar = createPlushDom(initial, ASSET_URLS, 'svelte-' + id)
+  const { retry } = avatar
   const view = renderSvg(avatar, initial)
   const svg = $derived(view.svg)
 
@@ -25,7 +26,7 @@
     untrack(() => view.update(next))
   })
 
-  export { svg }
+  export { svg, retry }
 </script>
 
 {@render view.root()}

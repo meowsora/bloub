@@ -11,16 +11,18 @@ npm install @meowsora/bloub-core@next
 Start a wink at one second and sample the pose half a second later.
 
 ```ts
-import { BotEngine } from '@meowsora/bloub-core'
+import { createMotion, enterState, sampleMotion } from '@meowsora/bloub-core'
 
-const engine = new BotEngine()
-engine.setState('wink', 1)
+const idle = createMotion({ state: 'idle' })
+const wink = enterState(idle, 'wink', 1)
 
-const frame = engine.sample(1.5)
+const frame = sampleMotion(wink, 1.5)
 const { bodyPath, eyes } = frame
 ```
 
-Pass times in seconds on the same timeline to `setState` and `sample`. The returned `BotFrame` includes the SVG body path, eyes, particles, orbit paths, and notification badge. Your renderer decides when to sample the next frame.
+Pass times in seconds on the same timeline to every function. A motion is an immutable value. `enterState`, `setShape`, `setExpression`, and `setLook` return a new one, and sampling the same motion at the same time always returns the same frame. Use `isSettled(motion, now)` to find out when its transitions have finished.
+
+The returned `BotFrame` includes the SVG body path, eyes, particles, orbit paths, and notification badge. Your renderer decides when to sample the next frame.
 
 ## Build a sequence
 

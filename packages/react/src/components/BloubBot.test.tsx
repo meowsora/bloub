@@ -1,13 +1,12 @@
 // @vitest-environment happy-dom
-import { StrictMode, useState } from 'react'
+import { StrictMode } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { BloubBot } from './BloubBot.js'
 import type { BloubBotRef } from './BloubBot.js'
-import { defaultCycle, BotEngine } from '@meowsora/bloub-core'
-import type { BotFrame, StateId } from '@meowsora/bloub-core'
+import { createMotion, sampleMotion } from '@meowsora/bloub-core'
 import { manualClock } from '../../../../tests/helpers/clock.js'
 
 function mount() {
@@ -43,42 +42,14 @@ describe('BloubBot React', () => {
   it('updates the default SVG mask as playback advances', () => {
     const clock = manualClock()
     const { host, render } = mount()
-    const engine = new BotEngine(100, 'thinking')
+    const thinking = createMotion({ state: 'thinking' })
 
     render(<BloubBot state="thinking" />)
     flushSync(() => clock.advance(0))
-    expect(host.querySelector('mask path')?.getAttribute('d')).toBe(engine.sample(0).bodyPath)
+    expect(host.querySelector('mask path')?.getAttribute('d')).toBe(sampleMotion(thinking, 0).bodyPath)
 
     flushSync(() => clock.advance(50))
-    expect(host.querySelector('mask path')?.getAttribute('d')).toBe(engine.sample(0.05).bodyPath)
-  })
-
-  it('keeps a controlled seek offset when React echoes the block back', () => {
-    const bot = botRef()
-    const elapsed = vi.fn()
-    const cycle = defaultCycle().blocks
-
-    function Player() {
-      const [block, setBlock] = useState(0)
-      const [state, setState] = useState(cycle[0]!.state)
-
-      return (
-        <BloubBot
-          ref={bot}
-          cycle={cycle}
-          block={block}
-          state={state}
-          onBlockChange={setBlock}
-          onStateChange={setState}
-          onElapsedChange={elapsed}
-        />
-      )
-    }
-
-    mount().render(<Player />)
-    elapsed.mockClear()
-    flushSync(() => bot.current!.seek(2, 0.37))
-    expect(elapsed.mock.calls).toEqual([[0.37]])
+    expect(host.querySelector('mask path')?.getAttribute('d')).toBe(sampleMotion(thinking, 0.05).bodyPath)
   })
 
   it('only observes live avatars and cleans up a Strict Mode remount', () => {
@@ -131,35 +102,4 @@ describe('BloubBot React', () => {
     expect(clock.running).toBe(false)
     expect(bot.current).toBeNull()
   })
-})
-
-it('keeps a manually sampled frame when a controlled parent echoes its state', () => {
-  const ref = botRef()
-  let time = 0
-  let frame: BotFrame | undefined
-
-  function Preview({ at }: { at: number }) {
-    const [state, setState] = useState<StateId>('idle')
-
-    return (
-      <BloubBot
-        ref={ref}
-        frozenAt={at}
-        state={state}
-        onStateChange={setState}
-        layer={(ctx) => {
-          time = ctx.time()
-          frame = ctx.frame()
-          return null
-        }}
-      />
-    )
-  }
-
-  const { render } = mount()
-  render(<Preview at={0} />)
-  flushSync(() => ref.current!.renderAt(3))
-  expect(time).toBe(3)
-  render(<Preview at={1} />)
-  expect(frame).toEqual(new BotEngine(100, 'thinking').sample(1))
 })

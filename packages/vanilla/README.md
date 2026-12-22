@@ -82,7 +82,8 @@ Use `data-bloub` for the shape. You can also set `data-color`, `data-expression`
 
 ## Playback and rendering
 
-- For a flat avatar, set `playing: true` to loop the built-in sequence. Call `avatar.seek(1)` to jump to the second block or `avatar.renderAt(1.5)` to preview the cycle at 1.5 seconds.
+- For a flat avatar, pass `cycle: defaultCycle().blocks` and `playing: true` to loop the built-in sequence. Call `avatar.seek(1)` to jump to the second block, `avatar.position()` to read the progress, or `avatar.update({ frozenAt: 1.5 })` to preview the cycle at 1.5 seconds.
+- After a plush texture fails to load, call `avatar.retry()`.
 - To draw a custom flat layer, supply `layer(context, group)`. Create children in the SVG group once and update them on each frame.
 - For static HTML, call `BloubBot.renderToString(options)` or `PlushBot.renderToString(options)` without a target.
 

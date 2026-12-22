@@ -4,11 +4,15 @@ Use English for filenames, code, documentation, UI labels and Git messages.
 
 ## Package boundaries
 
-- `packages/core/src/engine/` samples animation frames. Keep it independent of frameworks,
-  the DOM and the system clock. Preserve measured constants.
+- `packages/core/src/engine/` samples animation frames from immutable motions. Keep it independent
+  of frameworks, the DOM and the system clock. Preserve measured constants.
 - `packages/core/src/runtime/` owns playback, scheduling and shared SVG rendering.
   `packages/core/src/dom/` mounts and patches SVG nodes. Neither may depend on plush code.
+- A session holds all state of one avatar and applies one change at a time. Compute the next state
+  without side effects. Start loads and call app code only after it is committed. Rendering reads
+  the committed frame and never the clock. Derive values instead of storing them twice.
 - `packages/plush/` owns character data, WebP sources, tinting, transitions and texture loading.
+  Reading a texture must not load it. Only `loading.ts` decides which body to show.
   Each adapter ships its own `dist/plush/assets/`. Flat bundles must contain no plush code or images.
 - `@meowsora/bloub` is vanilla JavaScript. React, Vue, Solid and Svelte use the
   `-react`, `-vue`, `-solid` and `-svelte` packages. Support browser and server rendering for

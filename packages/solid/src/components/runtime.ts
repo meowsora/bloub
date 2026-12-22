@@ -4,8 +4,12 @@ import type { JSX } from '@solidjs/web'
 
 interface Avatar<Props> {
   preview(): { attributes: Record<string, unknown>; content: string }
-  disconnect?(): void
-  mount(root: { svg: SVGSVGElement }): { update(props: Props): void; destroy(): void }
+  mount(root: { svg: SVGSVGElement }): {
+    start(): void
+    update(props: Props): void
+    destroy(): void
+    active(): boolean
+  }
 }
 
 const Svg = dynamic(() => 'svg')
@@ -33,31 +37,20 @@ function renderSvg<Props>(
     return Svg({ ...attributes, innerHTML: content })
   }
 
-  let disposed = false
-  onCleanup(() => {
-    disposed = true
-    if (mounted) {
-      mounted.destroy()
-    } else {
-      avatar.disconnect?.()
-    }
-  })
+  onCleanup(() => mounted?.destroy())
 
   return Svg({
     ref(svg: SVGSVGElement) {
       mounted = avatar.mount({ svg })
 
-      // The initial playback callback can dispose the owner before mount returns.
-      if (disposed) {
-        mounted.destroy()
-        return
-      }
-
       if (current !== undefined) {
         mounted.update(current)
       }
 
-      if (!disposed) {
+      // The first frame runs a custom layer, which can dispose of the owner.
+      mounted.start()
+
+      if (mounted.active()) {
         attach(svg)
       }
     },

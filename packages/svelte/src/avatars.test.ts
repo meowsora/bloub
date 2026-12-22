@@ -4,7 +4,7 @@ import { fromStore, writable } from 'svelte/store'
 import { afterEach, expect, it, vi } from 'vitest'
 import { stubImages } from '../../../tests/helpers/images.js'
 import { manualClock } from '../../../tests/helpers/clock.js'
-import { BloubBot, BotEngine } from './index.js'
+import { BloubBot, createMotion, makeBlock, sampleMotion } from './index.js'
 import type { BotLayerContext, StateId } from './index.js'
 import { PlushBot } from './plush/index.js'
 
@@ -15,14 +15,12 @@ afterEach(() => {
 it('updates a Svelte avatar and exposes playback controls through the instance', async () => {
   const target = document.createElement('div')
   const state = fromStore(writable<StateId>('idle'))
-  const onBlockChange = vi.fn()
   const avatar = mount(BloubBot, {
     target,
     props: {
       get state() {
         return state.current
       },
-      onBlockChange,
       frozenAt: 0.5,
       class: 'assistant',
       size: 72,
@@ -37,53 +35,27 @@ it('updates a Svelte avatar and exposes playback controls through the instance',
   state.current = 'thinking'
   flushSync()
   expect(svg.querySelector('mask path')).toBe(path)
-  expect(path.getAttribute('d')).toBe(new BotEngine(100, 'thinking').sample(0.5).bodyPath)
-  avatar.seek(1)
-  expect(onBlockChange).toHaveBeenCalledWith(1)
-  avatar.renderAt(0.4)
+  expect(path.getAttribute('d')).toBe(sampleMotion(createMotion({ state: 'thinking' }), 0.5).bodyPath)
+  expect(avatar.position()).toBeNull()
   await unmount(avatar)
   expect(target.querySelector('svg')).toBeNull()
 })
 
-it('releases playback when the initial state handler unmounts the avatar', () => {
+it('stops mounting if the first layer unmounts the avatar', () => {
   const clock = manualClock()
   const target = document.createElement('div')
-  const detach = vi.spyOn(window, 'removeEventListener')
-  const avatar = mount(BloubBot, {
-    target,
-    props: {
-      follow: true,
-      onStateChange() {
-        void unmount(avatar)
-      },
-    },
-  })
-  flushSync()
-
-  expect(target.querySelector('svg')).toBeNull()
-  expect(detach).toHaveBeenCalledWith('pointermove', expect.any(Function))
-  expect(clock.running).toBe(false)
-})
-
-it('skips initial notifications if the first layer unmounts the avatar', () => {
-  const clock = manualClock()
-  const target = document.createElement('div')
-  const report = vi.fn()
   const avatar = mount(BloubBot, {
     target,
     props: {
       layer() {
         void unmount(avatar)
       },
-      onElapsedChange: report,
-      onStateChange: report,
     },
   })
   flushSync()
 
   expect(target.childElementCount).toBe(0)
   expect(clock.request).not.toHaveBeenCalled()
-  expect(report).not.toHaveBeenCalled()
 })
 
 it('preserves the texture on a reactive size change and cleans up when removed', async () => {
@@ -131,7 +103,7 @@ it('tracks a reactive block in the same cycle array', async () => {
 
   state.current = 'thinking'
   flushSync()
-  expect(path.getAttribute('d')).toBe(new BotEngine(100, 'thinking').sample(0.5).bodyPath)
+  expect(path.getAttribute('d')).toBe(sampleMotion(createMotion({ state: 'thinking' }), 0.5).bodyPath)
   await unmount(avatar)
 })
 
@@ -169,34 +141,14 @@ it('ignores controls when destroyed before the mount effect runs', async () => {
   const bot = mount(BloubBot, {
     target,
     props: {
-      frozenAt: 0,
-      onStateChange: report,
+      cycle: [makeBlock('idle'), makeBlock('wink')],
+      onBlockChange: report,
     },
   })
-  const { seek, renderAt } = bot
+  const { seek } = bot
   await unmount(bot)
   expect(target.childElementCount).toBe(0)
 
   seek(1)
-  renderAt(0)
   expect(report).not.toHaveBeenCalled()
-})
-
-it('stops initial notifications when the elapsed handler unmounts the component', () => {
-  const clock = manualClock()
-  const target = document.createElement('div')
-  const onStateChange = vi.fn()
-  const avatar = mount(BloubBot, {
-    target,
-    props: {
-      onElapsedChange() {
-        void unmount(avatar)
-      },
-      onStateChange,
-    },
-  })
-  flushSync()
-  expect(target.childElementCount).toBe(0)
-  expect(clock.running).toBe(false)
-  expect(onStateChange).not.toHaveBeenCalled()
 })

@@ -1,5 +1,4 @@
 import { PROFILE_SAMPLES } from '@meowsora/bloub-core/internal'
-import { HALF_VIEWBOX } from '@meowsora/bloub-core'
 
 interface WarpTextures {
   before: HTMLImageElement
@@ -164,7 +163,5 @@ function initialize(
   }
 }
 
-const VIEWBOX_SIZE = HALF_VIEWBOX * 2
-
-export { createWarp, VIEWBOX_SIZE }
-export type { Warp, WarpTextures }
+export { createWarp }
+export type { Warp }

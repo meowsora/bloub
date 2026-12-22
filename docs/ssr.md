@@ -91,4 +91,4 @@ Hosted presets show a compact vector pose while the body and visible eye texture
 
 In this example, opening `/avatars/nexo-body.webp` should show Nexo’s body texture. Custom shapes still need the browser to apply their tint. See [texture loading](./plush.md#texture-loading) for fallback behavior.
 
-If another origin hosts your images, allow anonymous CORS requests for tinting and live `warp` transitions. A frozen preset uses ordinary SVG images even when `transition="warp"`.
+If another origin hosts your images, allow anonymous CORS requests for tinting and live `warp` transitions. Without them, `warp` switches presets immediately and custom colors cannot load.

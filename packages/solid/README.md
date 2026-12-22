@@ -49,19 +49,21 @@ export { Avatars }
 
 ## Control playback
 
-Set `playing` to loop the built-in sequence. A `ref` callback on `BloubBot` receives the root `svg` and the `seek` and `renderAt` methods. A `ref` callback on `PlushBot` receives the SVG element itself.
+Pass `cycle` and `playing` to loop a sequence. A `ref` callback on `BloubBot` receives the root `svg` and the `seek` and `position` methods. A `ref` callback on `PlushBot` receives the root `svg` and the `retry` method.
 
 ```tsx
 import { createSignal } from 'solid-js'
-import { BloubBot } from '@meowsora/bloub-solid'
+import { BloubBot, defaultCycle } from '@meowsora/bloub-solid'
 import type { BloubBotRef } from '@meowsora/bloub-solid'
+
+const { blocks } = defaultCycle()
 
 function Timeline() {
   const [avatar, setAvatar] = createSignal<BloubBotRef>()
 
   return (
     <>
-      <BloubBot size={96} playing ref={setAvatar} />
+      <BloubBot size={96} cycle={blocks} playing ref={setAvatar} />
       <button type="button" onClick={() => avatar()?.seek(1)}>
         Jump to thinking
       </button>

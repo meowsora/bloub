@@ -1,11 +1,15 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { defaultCycle, makeBlock, spinLook, BotEngine } from '../index.js'
-import type { StateId } from '../index.js'
-import { EXPRESSION_BY_ID, SHAPE_BY_ID } from '../internal.js'
+import { SHAPES, STATES, defaultCycle, makeBlock, spinLook } from '../index.js'
+import type { Look, StateId } from '../index.js'
+import { createRng } from '../engine/math.js'
+import { EXPRESSION_BY_ID, SHAPE_BY_ID, SHAPE_MORPH } from '../internal.js'
 import { createPlayer } from './player.js'
-import type { AvatarProps } from './types.js'
+import type { AvatarOptions, BlockPosition } from './types.js'
+import { Animator } from '../../../../tests/helpers/animator.js'
 import { manualClock } from '../../../../tests/helpers/clock.js'
+
+const { blocks: loop } = defaultCycle()
 
 function advanceSecond(timer: ReturnType<typeof manualClock>, start = 0) {
   for (let frame = 1; frame <= 60; frame++) {
@@ -14,426 +18,318 @@ function advanceSecond(timer: ReturnType<typeof manualClock>, start = 0) {
   }
 }
 
-function player(initial: AvatarProps, timer = manualClock()) {
+function attach(playback: ReturnType<typeof createPlayer>, box = new DOMRect(0, 0, 100, 100)) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  const measure = vi.spyOn(svg, 'getBoundingClientRect').mockReturnValue(box)
+  const { start, dispose } = playback.bind(svg)
+  onTestFinished(dispose)
+  start()
+  return { dispose, measure }
+}
+
+function player(initial: AvatarOptions, timer = manualClock()) {
   const playback = createPlayer(initial)
-
-  if (initial.follow) {
-    vi.spyOn(svg, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 100, 100))
-  }
-
-  const unmount = playback.mount(svg)
-  const stop = playback.observe(svg)
-  onTestFinished(() => {
-    stop()
-    unmount()
-  })
+  const { dispose } = attach(playback)
 
   return {
     ...playback,
     timer,
-    unmount,
+    unmount: dispose,
     advance: timer.tick,
-
-    renderAt(seconds: number) {
-      playback.renderAt(seconds)
-      return playback.frame()
-    },
+    pose: () => playback.frame().pose,
   }
 }
 
-describe('playback and scheduling', () => {
-  it('reports seeks and only announces a preview when it enters a new block', () => {
-    const onBlockChange = vi.fn()
-    const onStateChange = vi.fn()
-    const p = player({ frozenAt: 0, onBlockChange, onStateChange })
+function still(options: AvatarOptions) {
+  return createPlayer(options).frame().pose
+}
 
-    p.seek(1)
-    expect(onBlockChange).toHaveBeenCalledExactlyOnceWith(1)
-    expect(onStateChange).toHaveBeenCalledExactlyOnceWith('thinking')
-    onStateChange.mockClear()
+function movePointer(x: number, y = 50) {
+  window.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, pointerType: 'mouse' }))
+}
 
-    p.renderAt(0.5)
-    expect(onStateChange).toHaveBeenCalledExactlyOnceWith('idle')
-    p.renderAt(1)
-    expect(onStateChange).toHaveBeenCalledTimes(1)
-    p.renderAt(3)
-    expect(onStateChange.mock.calls).toEqual([['idle'], ['thinking']])
-    expect(onBlockChange).toHaveBeenCalledTimes(1)
-  })
+function bodyWidth(path: string) {
+  const xs = path.match(/-?\d+(\.\d+)?/g)!.filter((_, i) => i % 2 === 0)
+  return Math.max(...xs.map(Number)) - Math.min(...xs.map(Number))
+}
 
-  it.each([{}, { frozenAt: 0 }])(
-    'keeps seek notifications when a callback appends a block with %o',
-    (settings) => {
-      const events: (string | number)[] = []
-      const cycle = [makeBlock('idle'), makeBlock('thinking')]
-      const props = {
-        ...settings,
-        cycle,
-        onBlockChange(index: number) {
-          events.push(index)
-          playback.update({ ...props, cycle: [...cycle, makeBlock('wink')] })
-        },
-        onElapsedChange: (elapsed: number) => events.push(elapsed),
-        onStateChange: (state: StateId) => events.push(state),
-      }
-      const playback = player(props)
-      events.length = 0
-
-      playback.seek(1, 0.25)
-      expect(events).toEqual([1, 0.25, 'thinking'])
-    },
-  )
-
+describe('frame scheduling', () => {
   it.each([60, 30, 24, 15])('draws %i fps with rounded 60 Hz timestamps', (fps) => {
-    const onElapsedChange = vi.fn()
-    const { timer } = player({ playing: true, fps, onElapsedChange })
+    const { timer, subscribe } = player({ fps })
+    const draw = vi.fn()
     timer.advance(0)
-    onElapsedChange.mockClear()
-
+    subscribe(draw)
     advanceSecond(timer)
-    expect(onElapsedChange).toHaveBeenCalledTimes(fps)
+    expect(draw).toHaveBeenCalledTimes(fps)
   })
 
   it('switches active frame caps without retaining the previous cadence', () => {
-    const onElapsedChange = vi.fn()
-    const { timer, update } = player({ playing: true, fps: 60, onElapsedChange })
+    const { timer, update, subscribe } = player({ fps: 60 })
+    const draw = vi.fn()
+    subscribe(draw)
 
     for (const [second, fps] of [60, 30, 15, 0].entries()) {
       const start = second * 1000
-      update({ playing: true, fps, onElapsedChange })
+      update({ fps })
       timer.advance(start)
-      onElapsedChange.mockClear()
+      draw.mockClear()
 
       advanceSecond(timer, start)
-      expect(onElapsedChange).toHaveBeenCalledTimes(fps || 60)
+      expect(draw).toHaveBeenCalledTimes(fps || 60)
     }
   })
 
   it('sleeps between low-rate frames until the cap is removed', () => {
-    const { timer, update } = player({ playing: true, fps: 30 })
+    const { timer, update } = player({ fps: 30 })
     timer.advance(16)
     expect(timer.running).toBe(false)
     vi.advanceTimersByTime(30)
     expect(timer.running).toBe(true)
 
-    update({ playing: true })
+    update({})
     timer.advance(48)
     expect(timer.running).toBe(true)
   })
 
-  it('shares a single frame request between bots with the same rate', () => {
+  it('shares a single frame request between avatars with the same rate', () => {
     const timer = manualClock()
-    const a: number[] = []
-    const b: number[] = []
-    let time = 16
-
-    const first = player({ playing: true, fps: 30, onElapsedChange: () => a.push(time) }, timer)
-    timer.advance(time)
-    const second = player({ playing: true, fps: 30, onElapsedChange: () => b.push(time) }, timer)
+    const first = player({ fps: 30 }, timer)
+    timer.advance(16)
+    const second = player({ fps: 30 }, timer)
     expect(timer.request).toHaveBeenCalledOnce()
-    a.length = 0
-    b.length = 0
     timer.request.mockClear()
 
-    for (time = 50; time <= 186; time += 34) {
+    for (let time = 50; time <= 186; time += 34) {
       vi.advanceTimersByTime(34)
       timer.advance(time)
+      expect(second.frame().clock).toBeCloseTo((time - 50) / 1000)
+      expect(first.frame().clock).toBeCloseTo((time - 16) / 1000)
     }
 
-    expect(a).toEqual([50, 84, 118, 152, 186])
-    expect(b).toEqual(a)
-    expect(timer.request).toHaveBeenCalledTimes(a.length)
+    expect(timer.request).toHaveBeenCalledTimes(5)
     first.unmount()
     second.unmount()
     expect(timer.running).toBe(false)
   })
 
   it('keeps animation time accurate across slow frames', () => {
-    const onElapsedChange = vi.fn()
-    const { timer } = player({ playing: true, fps: 5, onElapsedChange })
+    const { timer, frame } = player({ fps: 5 })
 
     for (let ms = 0; ms <= 2000; ms += 200) {
       vi.advanceTimersByTime(200)
       timer.advance(ms)
     }
 
-    expect(onElapsedChange.mock.lastCall?.[0]).toBeCloseTo(2)
+    expect(frame().clock).toBeCloseTo(2)
   })
 
   it('avoids rewinding or double-counting time after a backward timestamp', () => {
-    const onElapsedChange = vi.fn()
-    const p = player({
-      playing: true,
-      cycle: [{ state: 'idle', duration: 0.02 }, makeBlock('thinking')],
-      onElapsedChange,
-    })
+    const p = player({ playing: true, cycle: [{ state: 'idle', duration: 0.02 }, makeBlock('thinking')] })
     p.timer.advance(80)
     p.timer.advance(100)
-    expect(p.clock()).toBe(0.02)
-    onElapsedChange.mockClear()
+    expect(p.frame().clock).toBe(0.02)
 
     // A 0.2 ms step back falls within the scheduler's tolerance just as the new block starts.
     p.timer.advance(99.8)
-    expect(onElapsedChange).toHaveBeenCalledExactlyOnceWith(0)
-    expect(p.clock()).toBe(0.02)
-
+    expect(p.position()).toEqual({ index: 1, offset: 0, state: 'thinking' })
     p.timer.advance(120)
-    expect(onElapsedChange).toHaveBeenLastCalledWith(0.02)
-    expect(p.clock()).toBe(0.04)
+    expect(p.position()?.offset).toBe(0.02)
+    expect(p.frame().clock).toBe(0.04)
   })
 
   it('suspends offscreen avatars and resumes them on entry', () => {
     const timer = manualClock()
-    let observed: ((entries: { isIntersecting: boolean }[]) => void) | undefined
+    let report: ((entries: { isIntersecting: boolean }[]) => void) | undefined
+    const disconnect = vi.fn()
 
     vi.stubGlobal(
       'IntersectionObserver',
       class {
-        constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
-          observed = callback
+        disconnect = disconnect
+
+        observe = vi.fn()
+
+        constructor(callback: typeof report) {
+          report = callback
         }
-
-        observe() {}
-
-        disconnect() {}
       },
     )
 
-    player({ playing: true }, timer)
+    const p = player({}, timer)
     expect(timer.running).toBe(true)
-
-    observed?.([{ isIntersecting: false }])
+    report!([{ isIntersecting: false }])
     expect(timer.running).toBe(false)
-
-    observed?.([{ isIntersecting: true }])
+    report!([{ isIntersecting: true }])
     expect(timer.running).toBe(true)
-  })
 
-  it('starts inside the same transition as a cycle preview without reporting a block change', () => {
-    const cycle = defaultCycle().blocks
-    const phase = cycle[0]!.duration + 0.05
-    const onBlockChange = vi.fn()
-    const p = player({ cycle, playing: true, initialPhase: phase, onBlockChange })
-    expect(p.frame().eyes).toHaveLength(2)
-    expect(p.frame()).toEqual(p.renderAt(phase))
-    expect(onBlockChange).not.toHaveBeenCalled()
+    p.update({ frozenAt: 0 })
+    expect(disconnect).toHaveBeenCalledOnce()
+    expect(timer.running).toBe(false)
   })
 
   it('finishes transitions before pausing and ignores wall time spent paused', () => {
     const p = player({})
     p.advance(30)
-    expect(p.timer.running).toBe(true)
-
     p.update({ paused: true })
     p.advance(250)
     expect(p.timer.running).toBe(false)
-    const settled = p.frame()
+    const settled = p.pose()
 
     p.update({})
-    expect(p.timer.running).toBe(true)
     p.advance(1, 5000)
-    expect(p.frame()).toEqual(settled)
+    expect(p.pose()).toEqual(settled)
     p.advance(10)
-    expect(p.frame()).not.toEqual(settled)
+    expect(p.pose()).not.toEqual(settled)
 
     p.update({ paused: true })
     p.advance(250)
-    expect(p.timer.running).toBe(false)
     p.update({ paused: true, expression: 'surprised' })
-    p.advance(Math.ceil(BotEngine.SHAPE_MORPH / 0.02))
+    p.advance(Math.floor(SHAPE_MORPH / 0.02))
     expect(p.timer.running).toBe(true)
     p.advance(250)
+    expect(p.timer.running).toBe(false)
+    expect(p.pose().eyes[0]?.w).toBe(EXPRESSION_BY_ID.get('surprised')!.eyes[0].w * 100)
+  })
+
+  it.each([0, -1, 1e-18])('settles when a layer keeps holding for %d seconds', (rest) => {
+    const p = player({ paused: true })
+    const end = p.frame().clock + 0.9
+
+    p.subscribe(() => {
+      const remaining = end - p.frame().clock
+      p.hold(remaining > 0 ? remaining : rest)
+    })
+    p.hold(0.02)
+    p.advance(150)
+    expect(p.frame().clock).toBeGreaterThanOrEqual(end)
+    expect(p.timer.running).toBe(false)
+
+    // React and Vue render the last frame after the player has already settled.
+    p.hold(rest)
     expect(p.timer.running).toBe(false)
   })
 })
 
-describe('playback and fixed frames', () => {
-  it('samples a cycle independently of seek history and the live clock', () => {
-    const p = player({ playing: true })
-    const direct = p.renderAt(5.02)
-    expect(direct.dots).toHaveLength(2)
-    p.renderAt(3)
-    expect(p.renderAt(5.02)).toEqual(direct)
-    p.renderAt(7)
-    expect(p.renderAt(5.02)).toEqual(direct)
-    p.advance(150)
-    expect(p.frame().eyes).toHaveLength(0)
-    p.renderAt(1)
-    p.advance(1)
-    expect(p.frame().dots).toHaveLength(2)
+describe('time within a program', () => {
+  it('uses the same time for a still frame, a starting offset and live playback', () => {
+    const look: Look = { yaw: -26, pitch: 10, mix: 1, spin: 0, wander: 0 }
+    const cycle = [
+      { state: 'idle', duration: 0.02 },
+      { state: 'wink', duration: 0.02 },
+      { state: 'wide', duration: 1 },
+    ] as const
+    const props = { cycle, playing: true, shape: 'droplet', gaze: () => look } as const
+    const p = player(props)
+    p.advance(4)
+    expect(p.frame().time).toBeCloseTo(0.06)
+    expect(p.pose().eyes[0]?.x).toBeCloseTo(-26.79, 2)
+    expect(p.pose().eyes).toEqual(still({ ...props, frozenAt: p.frame().time }).eyes)
+    expect(p.pose().eyes).toEqual(still({ ...props, initialPhase: p.frame().time }).eyes)
   })
 
-  it.each(['unmount', 'seek'])('abandons a preview after a synchronous %s in gaze', (action) => {
-    const states: StateId[] = []
-    let interrupt: (() => void) | undefined
-    const p = player({
-      frozenAt: 0,
-      onStateChange: (state) => states.push(state),
-      gaze(time) {
-        interrupt?.()
-        return spinLook(time)
-      },
-    })
-
-    interrupt = action === 'unmount' ? p.unmount : () => p.seek(2, 0.1)
-    p.renderAt(3)
-    expect(states).toEqual(action === 'unmount' ? [] : ['wink'])
-    expect(p.time()).toBe(0)
-  })
-
-  it.each([
-    ['live', 'preview'],
-    ['frozen', 'preview'],
-    ['live', 'freeze'],
-    ['frozen', 'freeze'],
-    ['preview', 'freeze'],
-  ])('keeps the newer frame when gaze interrupts a %s frame with a %s', (mode, action) => {
-    let interrupt: (() => void) | undefined
-    const options = {
-      gaze(time: number) {
-        const run = interrupt
-        interrupt = undefined
-        run?.()
-        return spinLook(time)
-      },
-    }
-    const p = player(options)
-    interrupt = action === 'preview' ? () => p.renderAt(3) : () => p.update({ frozenAt: 3 })
-
-    if (mode === 'live') {
-      p.advance(1)
-    } else if (mode === 'preview') {
-      p.renderAt(1)
-    } else {
-      p.update({ ...options, frozenAt: 0.5 })
-    }
-
-    expect(p.time()).toBe(3)
-  })
-
-  it('uses current props at zero and samples scripts on the first frozen frame', () => {
-    const p = player({ frozenAt: 0.75, gaze: spinLook })
-    expect(p.frame().eyes).toHaveLength(0)
-    p.update({ frozenAt: 0.75 })
-    expect(p.frame().eyes).toHaveLength(2)
-    p.update({ frozenAt: 0, state: 'thinking' })
-    expect(p.frame()).toEqual(new BotEngine(100, 'thinking').sample(0))
-    p.update({ frozenAt: 0, shape: 'triangle', expression: 'happy' })
-    expect(p.frame()).toEqual(
-      new BotEngine(100, 'idle', SHAPE_BY_ID.get('triangle')!.radii, EXPRESSION_BY_ID.get('happy')!).sample(
-        0,
-      ),
-    )
-    p.update({})
-    p.advance(150)
-    p.update({ frozenAt: 1.1, state: 'thinking' })
-    expect(p.frame()).toEqual(new BotEngine(100, 'thinking').sample(1.1))
-  })
-
-  it('starts the cycle when unfreezing and ignores invalid seeks', () => {
-    const moved = vi.fn()
-    const props = { playing: true, onBlockChange: moved }
-    const p = player({ ...props, frozenAt: 0 })
-    p.update(props)
-    p.seek(-1)
-    p.seek(100)
-    p.advance(151)
-    expect(moved.mock.calls).toEqual([[1]])
-    expect(p.frame().dots).toHaveLength(2)
-  })
-
-  it('uses the initial and requested elapsed seconds for pose geometry', () => {
-    const p = player({ cycle: [makeBlock('burst')], playing: true, elapsed: 1.9 })
-    p.advance(26)
-    expect(p.frame().bodyPath).toMatch(/^M(?:99|100)\./)
-    p.seek(0, 0.3)
-    p.advance(10)
-    expect(p.frame().dots).toHaveLength(3)
-    expect(p.frame().bodyPath).toMatch(/^M1[67]\./)
-  })
-
-  it('restarts a repeated state and carries fractional time through block boundaries', () => {
-    const moved = vi.fn()
-    const p = player({ cycle: [makeBlock('swirl')], playing: true })
-    p.advance(25)
-    expect(p.frame().arcs).toHaveLength(3)
-    p.advance(65)
-    expect(p.frame().arcs).toHaveLength(3)
-    p.update({
-      cycle: [
-        { state: 'idle', duration: 1 },
-        { state: 'wink', duration: 1 },
-      ],
-      playing: true,
-      onBlockChange: moved,
-    })
-    p.advance(1200, 50)
-    expect(moved).toHaveBeenCalledTimes(60)
-  })
-
-  it('counts elapsed time from a first animation frame timestamp of zero', () => {
-    const onElapsedChange = vi.fn()
-    const p = player({ playing: true, onElapsedChange })
-    p.timer.advance(0)
-    p.timer.advance(20)
-    expect(onElapsedChange).toHaveBeenLastCalledWith(0.02)
+  it('measures a still frame from the start of the cycle and wraps it', () => {
+    const total = loop.reduce((sum, { duration }) => sum + duration, 0)
+    const inside = still({ cycle: loop, frozenAt: 5.02 })
+    expect(inside.dots).toHaveLength(2)
+    expect(still({ cycle: loop, frozenAt: 5.02 - total }).dots).toHaveLength(2)
+    expect(still({ cycle: loop, initialPhase: 5.02 })).toEqual(inside)
   })
 
   it('starts a standalone animation at its own phase', () => {
-    const p = player({ state: 'orbit', initialPhase: 2.5 })
-    expect(p.frame()).toEqual(new BotEngine(100, 'orbit').sample(2.5))
+    expect(still({ state: 'orbit', initialPhase: 2.5 })).toEqual(new Animator('orbit').sample(2.5))
+    expect(still({ state: 'orbit', initialPhase: 9, frozenAt: 2.5 })).toEqual(
+      new Animator('orbit').sample(2.5),
+    )
   })
 
-  it('starts the gaze script at the cycle phase and continues from there', () => {
-    const p = player({ playing: true, initialPhase: 0.5, gaze: spinLook })
-    expect(p.frame()).toEqual(p.renderAt(0.5))
-    p.advance(2)
-    expect(p.frame()).toEqual(p.renderAt(0.52))
+  it('keeps intermediate transitions on a tick spanning several blocks', () => {
+    const cycle = (['idle', 'thinking'] as const).map((state) => ({ state, duration: 0.04 }))
+    const moved = vi.fn()
+    const p = player({ cycle, playing: true, fps: 5, onBlockChange: moved })
+    p.timer.advance(0)
+    vi.advanceTimersByTime(200)
+    p.timer.advance(200)
+
+    const reference = new Animator()
+    for (let i = 1; i <= 5; i++) {
+      reference.setState(cycle[i % 2]!.state, i * 0.04)
+    }
+
+    expect(p.pose().dots).toEqual(reference.sample(0.2).dots)
+    expect(moved).toHaveBeenCalledExactlyOnceWith({ index: 1, offset: 0, state: 'thinking' })
   })
 
-  it('switches from a custom cycle to the requested standalone state', () => {
-    const p = player({ cycle: [makeBlock('thinking')], playing: true })
-    p.update({ state: 'notify' })
-    p.advance(17, 62.5)
-    expect(p.frame()).toEqual(new BotEngine(100, 'notify').sample(1))
-  })
-
-  it('reports zero progress when mounted with an empty cycle', () => {
-    const onElapsedChange = vi.fn()
-    player({ cycle: [], elapsed: 2, playing: true, onElapsedChange })
-    expect(onElapsedChange).toHaveBeenCalledExactlyOnceWith(0)
-  })
-
-  it.each([{}, { block: 1 }])('restarts a refilled cycle at the selected block (%o)', (selection) => {
-    const onElapsedChange = vi.fn()
-    const onStateChange = vi.fn()
-    const props = { playing: true, ...selection, onElapsedChange, onStateChange }
-    const cycle = [makeBlock('idle'), makeBlock('thinking')]
-    const p = player({ ...props, cycle: selection.block === undefined ? [makeBlock('thinking')] : cycle })
-    p.advance(10)
-    p.update({ ...props, cycle: [] })
-    p.advance(150)
-    expect(p.frame().eyes).toHaveLength(2)
-    expect(onElapsedChange).toHaveBeenLastCalledWith(0)
-
-    p.update({ ...props, cycle })
-    p.advance(1)
-    expect(onElapsedChange.mock.lastCall?.[0]).toBeCloseTo(0.02)
-    expect(onStateChange).toHaveBeenLastCalledWith(cycle[selection.block ?? 0]!.state)
-  })
-
-  it('aligns the pose with the block offset when playback starts after a delay', () => {
-    const props = { cycle: [makeBlock('burst')], elapsed: 0, onElapsedChange: vi.fn() }
-    const p = player(props)
-    p.advance(151)
-    p.update({ ...props, playing: true })
+  it('restarts a repeated state', () => {
+    const p = player({ cycle: [makeBlock('swirl')], playing: true })
     p.advance(25)
-    expect(props.onElapsedChange.mock.lastCall?.[0]).toBeCloseTo(0.5)
-    expect(p.frame().dots).toHaveLength(3)
+    expect(p.pose().arcs).toHaveLength(3)
+    p.advance(65)
+    expect(p.pose().arcs).toHaveLength(3)
   })
 
-  it('holds cycle progress during settling and resumes from the same offset', () => {
+  it('skips blocks without a duration and bounds the work for tiny ones', () => {
+    const p = player({
+      playing: true,
+      cycle: [
+        { state: 'idle', duration: 0.02 },
+        { state: 'wink', duration: 0 },
+        { state: 'wide', duration: 1 },
+      ],
+    })
+    p.advance(2)
+    expect(p.position()).toEqual({ index: 2, offset: 0, state: 'wide' })
+
+    p.update({ playing: true, cycle: [{ state: 'thinking', duration: 1e-7 }, makeBlock('idle')] })
+    p.update({ playing: true, cycle: [{ state: 'thinking', duration: 1e-7 }] })
+    p.advance(3)
+    expect(p.position()?.state).toBe('thinking')
+
+    p.update({ playing: true, cycle: [{ state: 'wink', duration: 0 }] })
+    p.advance(3)
+    expect(p.position()).toEqual({ index: 0, offset: 0, state: 'wink' })
+  })
+})
+
+describe('stopping and resuming a cycle', () => {
+  it('moves on from a block that finished while stopped, without a jump', () => {
+    const cycle = [{ state: 'comet', duration: 2.4 }, makeBlock('hexagon')] as const
+    const p = player({ cycle, playing: true })
+    p.advance(46)
+    p.update({ cycle })
+    p.advance(110)
+    expect(p.position()).toEqual({ index: 0, offset: 2.4, state: 'comet' })
+    let width = bodyWidth(p.pose().bodyPath)
+    let largest = 0
+
+    p.subscribe(() => {
+      const next = bodyWidth(p.pose().bodyPath)
+      largest = Math.max(largest, Math.abs(next - width))
+      width = next
+    })
+    p.update({ cycle, playing: true })
+    expect(p.position()).toEqual({ index: 1, offset: 0, state: 'hexagon' })
+    p.advance(40)
+    expect(largest).toBeGreaterThan(0)
+    expect(largest).toBeLessThan(6)
+  })
+
+  it.each([{ playing: false }, { playing: true, paused: true }])(
+    'keeps the pose and the block in step across %o',
+    (stopped) => {
+      const moved = vi.fn()
+      const props = { cycle: [makeBlock('burst'), makeBlock('idle')], onBlockChange: moved }
+      const p = player({ ...props, playing: true })
+      p.advance(3)
+      p.update({ ...props, ...stopped })
+      p.advance(20)
+      p.update({ ...props, playing: true })
+      expect(p.position()?.offset).toBe(p.frame().clock)
+      expect(p.pose()).toEqual(new Animator('burst').sample(p.frame().clock))
+      expect(moved).not.toHaveBeenCalled()
+    },
+  )
+
+  it('stays in the last paused block instead of crossing its end', () => {
     const moved = vi.fn()
     const cycle = (['wide', 'notify'] as const).map((state) => ({ state, duration: 0.15 }))
     const props = { playing: true, cycle, onBlockChange: moved }
@@ -443,570 +339,318 @@ describe('playback and fixed frames', () => {
     p.advance(100)
     expect(p.timer.running).toBe(false)
     expect(moved).not.toHaveBeenCalled()
+
     p.update(props)
-    p.advance(3)
+    expect(moved).toHaveBeenCalledExactlyOnceWith({ index: 1, offset: 0, state: 'notify' })
+  })
+})
+
+describe('seeking', () => {
+  it('reports one complete position and ignores invalid targets', () => {
+    const moved = vi.fn()
+    const p = player({ cycle: loop, onBlockChange: moved })
     expect(moved).not.toHaveBeenCalled()
-    p.advance(1)
-    expect(moved).toHaveBeenCalledExactlyOnceWith(1)
+
+    p.seek(1, 0.25)
+    expect(moved).toHaveBeenCalledExactlyOnceWith({ index: 1, offset: 0.25, state: 'thinking' })
+    expect(p.position()).toEqual({ index: 1, offset: 0.25, state: 'thinking' })
+    p.seek(-1)
+    p.seek(100)
+    p.seek(1, NaN)
+    expect(moved).toHaveBeenCalledOnce()
   })
 
-  it.each([{ playing: false }, { paused: true }])(
-    'preserves an in-progress transition across %o',
-    (pause) => {
-      const cycle = (['idle', 'thinking'] as const).map((state) => ({ state, duration: 2 }))
-      const onStateChange = vi.fn()
-      const props = { playing: true, cycle, onStateChange }
-      const p = player(props)
-      p.advance(103)
-      onStateChange.mockClear()
-      p.update({ ...props, ...pause })
-      p.advance(2)
-      const before = p.frame().eyes[0]!.alpha
-      p.update(props)
-      p.advance(1, 1)
-      expect(p.frame().eyes[0]!.alpha).toBeCloseTo(before, 1)
-      expect(onStateChange).not.toHaveBeenCalled()
-    },
-  )
-
-  it.each([{}, { elapsed: 0.3 }])('resumes the pose and progress together with %o', (offset) => {
-    const onElapsedChange = vi.fn()
-    const props = { cycle: [makeBlock('burst')], playing: true, onElapsedChange }
-    const p = player(props)
-    p.advance(3)
-    p.update({ ...props, paused: true })
-    p.advance(70)
-    p.update({ ...props, ...offset })
-    p.advance(4)
-    const time = (offset.elapsed ?? 0.04) + 0.06
-    expect(onElapsedChange.mock.lastCall?.[0]).toBeCloseTo(time)
-    expect(p.frame().dots).toHaveLength(p.renderAt(time).dots.length)
+  it('has no position to report or change while a single state plays', () => {
+    const moved = vi.fn()
+    const p = player({ state: 'wink', onBlockChange: moved })
+    p.seek(0)
+    expect(p.position()).toBeNull()
+    expect(moved).not.toHaveBeenCalled()
   })
 
-  it('restores the settled paused frame after leaving a frozen preview', () => {
-    const props = { paused: true, state: 'thinking' as const }
-    const p = player(props)
-    p.advance(80)
-    const settled = p.frame()
-    p.update({ ...props, frozenAt: 5 })
-    expect(p.frame()).not.toEqual(settled)
-    p.update(props)
-    p.advance(1)
-    expect(p.frame()).toEqual(settled)
+  it('changes where playback resumes without redrawing a still frame', () => {
+    const p = player({ cycle: loop, playing: true, frozenAt: 1 })
+    const draw = vi.fn()
+    const before = p.frame()
+    p.subscribe(draw)
+    p.seek(1, 0.5)
+    expect(p.frame()).toBe(before)
+    expect(draw).not.toHaveBeenCalled()
+
+    p.update({ cycle: loop, playing: true })
+    expect(p.pose().dots).toHaveLength(2)
+    expect(p.position()).toEqual({ index: 1, offset: 0.5, state: 'thinking' })
+    expect(draw).toHaveBeenCalledOnce()
   })
 
-  it('keeps a frozen preview when a parent renders before echoing its state', () => {
-    const onStateChange = vi.fn()
-    const props = { state: 'idle', frozenAt: 0, onStateChange } as const
-    const p = player(props)
-    const preview = p.renderAt(3)
-    expect(onStateChange).toHaveBeenCalledExactlyOnceWith('thinking')
-
-    p.update(props)
-    p.update({ ...props, state: 'thinking' })
-    expect(p.time()).toBe(3)
-    expect(p.frame()).toBe(preview)
+  it('stops responding after unmounting', () => {
+    const moved = vi.fn()
+    const p = player({ cycle: loop, onBlockChange: moved })
+    p.unmount()
+    p.seek(1)
+    expect(p.position()?.index).toBe(0)
+    expect(moved).not.toHaveBeenCalled()
   })
+})
 
-  it('applies an explicit state change after a preview without a listener', () => {
-    const p = player({ state: 'idle', frozenAt: 0 })
-    p.renderAt(3)
-    p.update({ state: 'idle', frozenAt: 0, size: 96 })
-    p.update({ state: 'thinking', frozenAt: 0, size: 96 })
-    expect(p.time()).toBe(0)
-    expect(p.frame()).toEqual(new BotEngine(100, 'thinking').sample(0))
+describe('editing a program', () => {
+  it('draws the same still frame no matter how the avatar got there', () => {
+    const random = createRng(7)
 
-    p.update({ state: 'thinking' })
-    p.advance(60)
-    expect(p.frame().dots).toHaveLength(2)
-  })
-
-  it.each([
-    { initial: {}, next: {} },
-    { initial: { frozenAt: 0 }, next: { frozenAt: 1 } },
-  ])('accepts state changes after a manual preview with $initial', ({ initial, next }) => {
-    const onStateChange = vi.fn()
-    const p = player({ state: 'idle', onStateChange, ...initial })
-    p.renderAt(3)
-    p.advance(30)
-    p.update({ state: 'thinking', onStateChange, ...next })
-    p.advance(60)
-    expect(p.frame().dots).toHaveLength(2)
-  })
-
-  it('measures tracking avatars before drawing any of them and remeasures on each frame', () => {
-    const timer = manualClock()
-    const events: string[] = []
-
-    for (const name of ['a', 'b']) {
-      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-      const playback = createPlayer({ follow: true })
-      vi.spyOn(svg, 'getBoundingClientRect').mockImplementation(() => {
-        events.push('read ' + name)
-        return new DOMRect(10, 10, 100, 100)
-      })
-      onTestFinished(playback.mount(svg))
-      onTestFinished(playback.subscribe(() => events.push('draw ' + name)))
+    function pick<T>(items: readonly T[]) {
+      return items[Math.floor(random() * items.length)]!
     }
 
-    events.length = 0
-    timer.tick(2)
-    const frame = ['read a', 'read b', 'draw a', 'draw b']
-    expect(events).toEqual([...frame, ...frame])
-  })
-
-  it('batches tracking reads per cadence when slow and fast avatars share a page', () => {
-    const timer = manualClock()
-    const events = new Map<number, string[]>()
-
-    for (const rate of [15, 30, 60]) {
-      const group: string[] = []
-      events.set(rate, group)
-
-      for (const name of ['a', 'b']) {
-        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-        const playback = createPlayer({ follow: true, fps: rate })
-        vi.spyOn(svg, 'getBoundingClientRect').mockImplementation(() => {
-          group.push('read ' + name)
-          return new DOMRect(0, 0, 100, 100)
-        })
-        onTestFinished(playback.mount(svg))
-        onTestFinished(playback.subscribe(() => group.push('draw ' + name)))
+    function props(): AvatarOptions {
+      return {
+        ...(random() < 0.5 && { state: pick(STATES).id }),
+        ...(random() < 0.6 && { cycle: pick([loop, loop.slice(3), []]) }),
+        ...(random() < 0.4 && { shape: pick(SHAPES).id }),
+        ...(random() < 0.4 && { expression: pick(['happy', 'sad'] as const) }),
+        ...(random() < 0.4 && { frozenAt: random() * 9 }),
+        playing: random() < 0.5,
+        paused: random() < 0.3,
       }
     }
 
-    advanceSecond(timer)
-    for (const [rate, group] of events) {
-      expect(group).toEqual(Array(rate).fill(['read a', 'read b', 'draw a', 'draw b']).flat())
+    const p = player({})
+
+    for (let i = 0; i < 300; i++) {
+      p.update(props())
+      p.advance(Math.floor(random() * 12))
+      p.seek(Math.floor(random() * 4), random())
+      const last = { ...props(), frozenAt: random() * 9 }
+      p.update(last)
+      expect(p.pose(), JSON.stringify(last)).toEqual(still(last))
     }
   })
 
-  it('turns forward into pointer tracking without first spinning backwards', () => {
-    const p = player({ follow: true })
+  it('gives an explicit state priority over the cycle', () => {
+    const p = player({ cycle: loop, state: 'notify', playing: true })
+    p.advance(140)
+    expect(p.pose().notif).not.toBeNull()
+    expect(p.position()).toBeNull()
 
-    const start = p.frame().eyes[0]!.coefficients[4]
-    p.advance(3, 1000 / 60)
-    expect(p.frame().eyes[0]?.coefficients[4]).toBeGreaterThan(start)
-
-    p.advance(64, 1000 / 60)
-    expect(p.frame().eyes).toHaveLength(2)
-    expect(p.frame().eyes[0]!.coefficients[4]).toBeLessThan(0)
+    p.update({ cycle: loop, playing: true })
+    expect(p.position()).toEqual({ index: 0, offset: 0, state: 'idle' })
   })
 
-  it('resumes tracking during release without snapping back to the resting pose', () => {
-    const p = player({ follow: true })
+  it('keeps its place when the contents are equal or only later blocks change', () => {
+    const moved = vi.fn()
+    const props = { playing: true, onBlockChange: moved }
+    const p = player({ ...props, cycle: [makeBlock('idle'), makeBlock('wink')] })
+    p.advance(4)
+    p.update({ ...props, cycle: [makeBlock('idle'), makeBlock('wink')] })
+    p.update({ ...props, cycle: [makeBlock('idle'), makeBlock('thinking'), makeBlock('egg')] })
+    p.advance(1)
+    expect(p.position()?.offset).toBeCloseTo(0.08)
+    expect(moved).not.toHaveBeenCalled()
+  })
 
+  it('notices blocks and faces edited in place', () => {
+    const cycle = [makeBlock('idle'), makeBlock('wink')]
+    const expression = structuredClone(EXPRESSION_BY_ID.get('happy')!)
+    const p = player({ cycle, expression, frozenAt: 0 })
+    cycle[0]!.state = 'swirl'
+    expression.gaze.yaw = -35
+    p.update({ cycle, expression, frozenAt: 0 })
+    expect(p.position()?.state).toBe('swirl')
+    expect(p.pose()).toEqual(still({ cycle, expression: structuredClone(expression), frozenAt: 0 }))
+  })
+
+  it.each([
+    { name: 'a new current state', cycle: ['wide', 'wink'], expected: { index: 0, state: 'wide' } },
+    { name: 'a removed current block', cycle: ['egg'], expected: { index: 0, state: 'egg' }, at: 1 },
+  ] as const)('restarts the block for $name', ({ cycle, expected, ...options }) => {
+    const moved = vi.fn()
+    const start = [makeBlock('idle'), makeBlock('thinking')]
+    const p = player({ cycle: start, onBlockChange: moved })
+    p.seek('at' in options ? options.at : 0, 0.3)
+    moved.mockClear()
+    p.update({ cycle: cycle.map(makeBlock), onBlockChange: moved })
+    expect(moved).toHaveBeenCalledExactlyOnceWith({ ...expected, offset: 0 })
+  })
+
+  it('carries excess time into the next block when the current one gets shorter', () => {
+    const p = player({ cycle: [makeBlock('idle'), makeBlock('wide')], playing: true })
+    p.advance(33)
+    p.update({ cycle: [{ state: 'idle', duration: 0.2 }, makeBlock('wide')], playing: true })
+    p.advance(1)
+    expect(p.position()?.state).toBe('wide')
+    expect(p.position()?.offset).toBeCloseTo(0.46)
+  })
+
+  it('falls back to idle for an empty cycle and starts over when blocks return', () => {
+    const props = { playing: true }
+    const p = player({ ...props, cycle: [makeBlock('thinking')] })
+    p.advance(10)
+    p.update({ ...props, cycle: [] })
+    p.advance(60)
+    expect(p.position()).toBeNull()
+    expect(p.pose().eyes).toHaveLength(2)
+    p.update({ ...props, cycle: [makeBlock('thinking')] })
+    expect(p.position()).toEqual({ index: 0, offset: 0, state: 'thinking' })
+  })
+})
+
+describe('freezing', () => {
+  it('returns to the live pose after a preview', () => {
+    const props = { paused: true, state: 'thinking' as const }
+    const p = player(props)
+    p.advance(80)
+    const settled = p.pose()
+    p.update({ ...props, frozenAt: 5 })
+    expect(p.pose()).toEqual(new Animator('thinking').sample(5))
+    expect(p.timer.running).toBe(false)
+    p.update(props)
+    expect(p.pose()).toEqual(settled)
+  })
+
+  it('applies changes made while frozen without animating them later', () => {
+    const p = player({ frozenAt: 0 })
+    const props = { state: 'wink', shape: 'triangle', expression: 'happy' } as const
+    p.update({ ...props, frozenAt: 1 })
+    const reference = new Animator(
+      'wink',
+      SHAPE_BY_ID.get('triangle')!.radii,
+      EXPRESSION_BY_ID.get('happy')!,
+    )
+    expect(p.pose()).toEqual(reference.sample(1))
+    p.update(props)
+    expect(p.pose()).toEqual(reference.sample(0))
+  })
+
+  it('leaves the frame alone when nothing visible changes', () => {
+    const p = player({ frozenAt: 1 })
+    const before = p.frame()
+    p.update({ frozenAt: 1, color: 'red', onBlockChange: vi.fn() })
+    expect(p.frame()).toBe(before)
+  })
+})
+
+describe('scripted gaze', () => {
+  it('starts with the program and continues from there', () => {
+    const props = { cycle: loop, playing: true, initialPhase: 0.5, gaze: spinLook }
+    const p = player(props)
+    expect(p.pose()).toEqual(still({ ...props, frozenAt: 0.5 }))
+    p.advance(2)
+    expect(p.pose().eyes).toEqual(still({ ...props, frozenAt: 0.52 }).eyes)
+  })
+
+  it('keeps the script running when an inline function is replaced on every render', () => {
+    let time = 0
+    const gaze = () => (t: number) => {
+      time = t
+      return spinLook(t)
+    }
+    const p = player({ gaze: gaze() })
+
+    for (let i = 0; i < 100; i++) {
+      p.update({ gaze: gaze() })
+      p.advance(1)
+    }
+
+    expect(time).toBeCloseTo(1.98)
+    p.update({ gaze: gaze(), gazeKey: 'again' })
+    expect(time).toBe(0)
+  })
+
+  it('returns to the natural gaze when the script is removed or returns nonsense', () => {
+    const timer = manualClock()
+    const look: Look = { yaw: 40, pitch: 0, mix: 1, spin: 0, wander: 0 }
+    const p = player({ gaze: () => look }, timer)
+    const broken = player({ gaze: () => ({ ...look, yaw: NaN }) }, timer)
+    const reference = player({}, timer)
+    p.advance(30)
+    expect(broken.pose().eyes).toEqual(reference.pose().eyes)
+    expect(p.pose().eyes[0]?.matrix).not.toBe(reference.pose().eyes[0]?.matrix)
+    p.update({ gaze: null })
+    p.advance(60)
+    expect(p.pose().eyes[0]?.matrix).toBe(reference.pose().eyes[0]?.matrix)
+  })
+
+  it('shows a new script while paused', () => {
+    const p = player({ paused: true })
+    p.advance(60)
+    expect(p.timer.running).toBe(false)
+    const before = p.pose().eyes[0]!.x
+    p.update({ paused: true, gaze: () => ({ yaw: -40, pitch: 0, mix: 1, spin: 0, wander: 0 }) })
+    expect(p.pose().eyes[0]!.x).toBeLessThan(before - 20)
+  })
+})
+
+describe('pointer tracking', () => {
+  it('measures tracking avatars before drawing any of them and remeasures on each frame', () => {
+    const timer = manualClock()
+    const groups = new Map<number, string[]>()
+
+    for (const fps of [15, 60]) {
+      const events: string[] = []
+      groups.set(fps, events)
+
+      for (const name of ['a', 'b']) {
+        const playback = createPlayer({ follow: true, fps })
+        const { measure } = attach(playback)
+        measure.mockImplementation(() => {
+          events.push('read ' + name)
+          return new DOMRect(10, 10, 100, 100)
+        })
+        onTestFinished(playback.subscribe(() => events.push('draw ' + name)))
+      }
+    }
+
+    timer.advance(0)
+    groups.forEach((events) => events.splice(0))
+    advanceSecond(timer)
+    for (const [fps, events] of groups) {
+      expect(events).toEqual(Array(fps).fill(['read a', 'read b', 'draw a', 'draw b']).flat())
+    }
+  })
+
+  it('turns forward into tracking without first spinning backwards', () => {
+    const p = player({ follow: true })
+    const start = p.pose().eyes[0]!.x
+    p.advance(3, 1000 / 60)
+    expect(p.pose().eyes[0]?.x).toBeGreaterThan(start)
+    p.advance(64, 1000 / 60)
+    expect(p.pose().eyes).toHaveLength(2)
+    expect(p.pose().eyes[0]!.x).toBeLessThan(0)
+  })
+
+  it('resumes tracking during a release without snapping back to the resting pose', () => {
+    const p = player({ follow: true })
     p.advance(70)
     p.update({ follow: false })
     p.advance(1)
-    const x = p.frame().eyes[0]!.coefficients[4]
+    const { x } = p.pose().eyes[0]!
     p.update({ follow: true })
     p.advance(1)
-    expect(Math.abs(p.frame().eyes[0]!.coefficients[4] - x)).toBeLessThan(12)
+    expect(Math.abs(p.pose().eyes[0]!.x - x)).toBeLessThan(12)
   })
 
   it('blends from the pointer back to a scripted gaze', () => {
     const gaze = () => ({ yaw: 40, pitch: 0, mix: 1, spin: 0, wander: 0 })
     const p = player({ follow: true, gaze })
-    window.dispatchEvent(
-      new PointerEvent('pointermove', { clientX: -500, clientY: 50, pointerType: 'mouse' }),
-    )
+    movePointer(-500)
     p.advance(100)
-    const before = p.frame().eyes[0]!.coefficients[4]
+    const before = p.pose().eyes[0]!.x
     expect(before).toBeLessThan(0)
     p.update({ gaze })
     p.advance(1)
-    expect(Math.abs(p.frame().eyes[0]!.coefficients[4] - before)).toBeLessThan(12)
+    expect(Math.abs(p.pose().eyes[0]!.x - before)).toBeLessThan(12)
     p.advance(60)
-    expect(p.frame().eyes[0]!.coefficients[4]).toBeGreaterThan(0)
+    expect(p.pose().eyes[0]!.x).toBeGreaterThan(0)
   })
 
-  it('keeps intermediate transitions on a tick spanning two boundaries', () => {
-    const cycle = (['idle', 'thinking', 'wink'] as const).map((state) => ({
-      state,
-      duration: state === 'wink' ? 1 : 0.02,
-    }))
-    const p = player({ cycle, playing: true })
-    p.advance(2, 60)
-    const live = p.frame()
-    expect(live).toEqual(p.renderAt(0.06))
-  })
-
-  it('keeps transitions across multiple laps but only reports the visible block', () => {
-    const moved = vi.fn()
-    const cycle = (['idle', 'thinking'] as const).map((state) => ({ state, duration: 0.04 }))
-    const p = player({ cycle, playing: true, fps: 5, onBlockChange: moved })
-    p.timer.advance(0)
-    vi.advanceTimersByTime(200)
-    p.timer.advance(200)
-
-    const reference = new BotEngine()
-
-    for (let i = 1; i <= 5; i++) {
-      reference.setState(cycle[i % 2]!.state, i * 0.04)
-    }
-
-    expect(p.frame().dots).toEqual(reference.sample(0.2).dots)
-    expect(moved).toHaveBeenCalledExactlyOnceWith(1)
-  })
-})
-
-describe('cycle edits during playback', () => {
-  it('clears a paused preview when a retimed block selects the original live state', () => {
-    const idle = makeBlock('idle')
-    const notify = makeBlock('notify')
-    const options = {
-      paused: true,
-      elapsed: 0.65,
-      onStateChange: vi.fn(),
-      onElapsedChange: vi.fn(),
-    }
-    const p = player({
-      ...options,
-      cycle: [idle, notify],
-    })
-    p.advance(90)
+  it('turns away in states with their own face and keeps tracking while paused', () => {
+    const p = player({ follow: true, paused: true })
+    movePointer(1200)
+    p.advance(150)
+    expect(p.timer.running).toBe(true)
+    p.update({ follow: true, paused: true, state: 'wink' })
+    p.advance(250)
     expect(p.timer.running).toBe(false)
-    expect(p.renderAt(idle.duration + 1).notif).not.toBeNull()
-
-    p.update({
-      ...options,
-      state: 'idle',
-      cycle: [
-        {
-          state: 'thinking',
-          duration: 0.2,
-        },
-        notify,
-      ],
-    })
-    p.advance(90)
-    expect(options.onElapsedChange.mock.lastCall?.[0]).toBeCloseTo(0.05)
-    expect(options.onStateChange).toHaveBeenLastCalledWith('idle')
-    expect(p.frame().notif).toBeNull()
-    expect(p.timer.running).toBe(false)
-  })
-
-  it.each([{}, { frozenAt: 0.5 }])(
-    'honors a new explicit state when the active block is retimed with %o',
-    (settings) => {
-      const onElapsedChange = vi.fn()
-      const onStateChange = vi.fn()
-      const options = {
-        playing: false,
-        elapsed: 0.65,
-        onElapsedChange,
-        onStateChange,
-      }
-
-      const p = player({
-        ...options,
-        ...settings,
-        state: 'thinking',
-        cycle: [makeBlock('idle'), makeBlock('wide')],
-      })
-      onElapsedChange.mockClear()
-      onStateChange.mockClear()
-
-      const next: AvatarProps = {
-        ...options,
-        state: 'notify',
-        cycle: [
-          {
-            state: 'thinking',
-            duration: 0.2,
-          },
-          makeBlock('wide'),
-        ],
-      }
-
-      p.update({ ...next, ...settings })
-      expect(onElapsedChange.mock.lastCall?.[0]).toBeCloseTo(0.05)
-      expect(onStateChange).toHaveBeenCalledExactlyOnceWith('notify')
-
-      if ('frozenAt' in settings) {
-        expect(p.frame().notif).not.toBeNull()
-        p.update(next)
-      }
-
-      p.advance(50)
-      expect(p.frame().notif).not.toBeNull()
-      expect(onStateChange).not.toHaveBeenCalledWith('thinking')
-    },
-  )
-
-  it('carries excess time into the next block when only the duration changes on resume', () => {
-    const onBlockChange = vi.fn()
-    const onElapsedChange = vi.fn()
-    const options = {
-      cycle: [makeBlock('idle'), makeBlock('wide')],
-      playing: false,
-      onBlockChange,
-      onElapsedChange,
-    }
-    const p = player(options)
-    p.advance(1)
-    p.seek(0, 0.65)
-
-    p.update({
-      ...options,
-      cycle: [
-        {
-          state: 'idle',
-          duration: 0.2,
-        },
-        makeBlock('wide'),
-      ],
-      playing: true,
-    })
-    p.advance(1)
-    expect(onBlockChange).toHaveBeenCalledExactlyOnceWith(1)
-    expect(onElapsedChange.mock.lastCall?.[0]).toBeCloseTo(0.47)
-  })
-
-  it('keeps the selected state when only a future block changes', () => {
-    const onStateChange = vi.fn()
-    const cycle = [makeBlock('idle'), makeBlock('thinking')]
-    const props = {
-      state: 'thinking',
-      playing: false,
-      onStateChange,
-    } as const
-    const p = player({ ...props, cycle })
-    p.advance(60)
-    expect(p.frame().eyes).toHaveLength(0)
-    onStateChange.mockClear()
-
-    p.update({ ...props, cycle: [...cycle, makeBlock('notify')] })
-    p.advance(60)
-    expect(onStateChange).not.toHaveBeenCalled()
-    expect(p.frame().eyes).toHaveLength(0)
-  })
-
-  it.each([
-    { offset: 0.25, duration: 1.6, expected: 0.25 },
-    { offset: 0.25, duration: 0.2, expected: 0.05 },
-    { offset: 0.6, duration: 0.2, expected: 0 },
-  ])(
-    'wraps a seek to $offset seconds when the new state lasts $duration seconds',
-    ({ offset, duration, expected }) => {
-      const onElapsedChange = vi.fn()
-      const onStateChange = vi.fn()
-      const props = {
-        playing: true,
-        initialPhase: 1.2,
-        onElapsedChange,
-        onStateChange,
-      }
-      const cycle = [makeBlock('idle'), makeBlock('thinking')]
-      const p = player({ ...props, cycle })
-      p.seek(1, offset)
-      expect(onElapsedChange).toHaveBeenLastCalledWith(offset)
-
-      p.update({
-        ...props,
-        cycle: [cycle[0]!, { state: 'wink', duration }],
-      })
-      expect(onStateChange).toHaveBeenLastCalledWith('wink')
-      expect(onElapsedChange.mock.lastCall?.[0]).toBeCloseTo(expected)
-      p.advance(2)
-      expect(onElapsedChange.mock.lastCall?.[0]).toBeCloseTo(expected + 0.02)
-    },
-  )
-})
-
-describe('simultaneous updates to playback', () => {
-  it.each(['resume', 'matching state'])('wraps an edited block during %s', (mode) => {
-    const onElapsedChange = vi.fn()
-    const onBlockChange = vi.fn()
-    const cycle = [makeBlock('idle'), makeBlock('notify')]
-    const initial = {
-      cycle,
-      playing: mode !== 'resume',
-      onElapsedChange,
-      onBlockChange,
-    }
-    const p = player(initial)
-    p.advance(1)
-    p.seek(0, 0.65)
-    const options = mode === 'resume' ? initial : { ...initial, state: 'thinking' as const }
-
-    if (mode === 'matching state') {
-      p.update(options)
-    }
-
-    p.update({
-      ...options,
-      cycle: [{ state: 'thinking', duration: 0.2 }, cycle[1]!],
-      playing: true,
-    })
-    expect(onElapsedChange.mock.lastCall?.[0]).toBeCloseTo(0.05)
-    p.advance(1)
-    expect(onBlockChange).not.toHaveBeenCalled()
-    expect(onElapsedChange.mock.lastCall?.[0]).toBeCloseTo(0.07)
-  })
-
-  it.each([{ playing: false }, { playing: true, paused: true }])(
-    'uses the explicit resume offset when editing a block from %o',
-    (stopped) => {
-      const onElapsedChange = vi.fn()
-      const onBlockChange = vi.fn()
-      const cycle = [makeBlock('idle'), makeBlock('notify')]
-      const p = player({ ...stopped, cycle, onElapsedChange, onBlockChange })
-      p.seek(0, 0.65)
-
-      p.update({
-        cycle: [{ state: 'thinking', duration: 0.2 }, cycle[1]!],
-        playing: true,
-        elapsed: 0.3,
-        onElapsedChange,
-        onBlockChange,
-      })
-      expect(onElapsedChange.mock.lastCall?.[0]).toBeCloseTo(0.1)
-      p.advance(2)
-      expect(onBlockChange).not.toHaveBeenCalled()
-      expect(onElapsedChange.mock.lastCall?.[0]).toBeCloseTo(0.12)
-    },
-  )
-
-  it.each(['echo', 'freeze', 'redirect'])(
-    'keeps only valid seek notifications during a synchronous %s',
-    (action) => {
-      const events: (string | number)[] = []
-      const props: AvatarProps = {
-        block: 0,
-        state: 'idle',
-        onBlockChange(index) {
-          events.push(index)
-
-          if (action === 'freeze') {
-            p.update({ ...props, frozenAt: 0 })
-          } else {
-            p.update({ ...props, block: index, state: action === 'echo' ? 'thinking' : 'notify' })
-          }
-        },
-        onElapsedChange: (elapsed) => events.push(elapsed),
-        onStateChange: (state) => events.push(state),
-      }
-      const p = player(props)
-      events.length = 0
-      p.seek(1, 0.25)
-      expect(events).toEqual(action === 'redirect' ? [1] : [1, 0.25, 'thinking'])
-    },
-  )
-})
-
-describe('playback snapshots and pointer tracking', () => {
-  it('freezes the playing block even when the initial state prop is still present', () => {
-    const props = {
-      state: 'idle',
-      cycle: [{ state: 'idle', duration: 0.1 }, makeBlock('thinking')],
-      playing: true,
-      onStateChange: vi.fn(),
-    } as const
-    const p = player(props)
-    p.advance(41)
-    expect(props.onStateChange).toHaveBeenLastCalledWith('thinking')
-    expect(p.frame().dots).toHaveLength(2)
-
-    p.update({ ...props, frozenAt: 1 })
-    expect(p.frame().dots).toHaveLength(2)
-    expect(p.frame()).toEqual(new BotEngine(100, 'thinking').sample(1))
-
-    p.update(props)
-    p.advance(1)
-    expect(p.frame().dots).toHaveLength(2)
-  })
-
-  it('draws the selected block when changing a frozen block index', () => {
-    const props = {
-      state: 'idle',
-      frozenAt: 1,
-      onStateChange: vi.fn(),
-    } as const
-    const p = player(props)
-
-    p.update({ ...props, block: 1 })
-    expect(props.onStateChange).toHaveBeenLastCalledWith('thinking')
-    expect(p.frame().eyes).toHaveLength(0)
-    expect(p.frame().dots).toHaveLength(2)
-  })
-
-  it('keeps a controlled preview across still times until another block is selected', () => {
-    const onStateChange = vi.fn()
-    const p = player({ state: 'idle', frozenAt: 0, onStateChange })
-    p.renderAt(3)
-    expect(onStateChange).toHaveBeenCalledWith('thinking')
-
-    const echo = {
-      state: 'thinking',
-      onStateChange,
-    } as const
-    p.update({ ...echo, frozenAt: 0 })
-    p.update({ ...echo, frozenAt: 1 })
-    p.update({ ...echo, frozenAt: 1.5 })
-    expect(p.frame().dots).toHaveLength(2)
-
-    p.update({ ...echo, frozenAt: 1.5, block: 2 })
-    expect(onStateChange).toHaveBeenLastCalledWith('wink')
-    expect(p.frame().dots).toHaveLength(0)
-    expect(p.frame().eyes).toHaveLength(2)
-  })
-
-  it.each(['preview', 'freeze'])(
-    'preserves a newer frozen expression selected by gaze during %s',
-    (mode) => {
-      let change: (() => void) | undefined
-      const props = {
-        frozenAt: 1,
-        gaze(time: number) {
-          const run = change
-          change = undefined
-          run?.()
-          return spinLook(time)
-        },
-      }
-      const p = player(props)
-      const frozenAt = mode === 'preview' ? 1 : 2
-      change = () => p.update({ ...props, expression: 'happy', frozenAt })
-
-      if (mode === 'preview') {
-        p.renderAt(2)
-      } else {
-        p.update({ ...props, frozenAt })
-      }
-
-      expect(p.frame().eyes[0]?.w).toBe(EXPRESSION_BY_ID.get('happy')!.eyes[0].w * 100)
-      expect(p.time()).toBe(frozenAt)
-    },
-  )
-
-  it('releases the look when a live gaze script removes itself', () => {
-    const timer = manualClock()
-    let finished = false
-
-    function gaze() {
-      if (finished) {
-        p.update({})
-      }
-
-      return {
-        yaw: 40,
-        pitch: 0,
-        mix: 1,
-        spin: 0,
-        wander: 0,
-      }
-    }
-
-    const p = player({ gaze }, timer)
-    const reference = player({}, timer)
-    p.advance(30)
-    expect(p.frame().eyes[0]?.matrix).not.toBe(reference.frame().eyes[0]?.matrix)
-
-    finished = true
-    p.advance(120)
-    expect(p.frame().eyes[0]?.matrix).toBe(reference.frame().eyes[0]?.matrix)
+    expect(p.pose().eyes).toEqual(new Animator('wink').sample(p.frame().clock).eyes)
   })
 
   it.each([{ follow: false }, { follow: true, frozenAt: 0 }])(
@@ -1015,9 +659,7 @@ describe('playback snapshots and pointer tracking', () => {
       const timer = manualClock()
       const p = player({ follow: true }, timer)
       const reference = player({ follow: true }, timer)
-      window.dispatchEvent(
-        new PointerEvent('pointermove', { clientX: 1200, clientY: 50, pointerType: 'mouse' }),
-      )
+      movePointer(1200)
       p.advance(100)
 
       p.update(stopped)
@@ -1027,111 +669,76 @@ describe('playback snapshots and pointer tracking', () => {
       p.update({ follow: true })
       reference.update({ follow: true })
       p.advance(120)
-
-      expect(p.frame().eyes[0]?.matrix).toBe(reference.frame().eyes[0]?.matrix)
+      expect(p.pose().eyes[0]?.matrix).toBe(reference.pose().eyes[0]?.matrix)
     },
   )
 })
 
-describe('playback updates during a preview or gaze callback', () => {
-  it('does not treat a color change as a state echo after a preview', () => {
-    const props = {
-      state: 'idle',
-      paused: true,
-      onStateChange: vi.fn(),
-    } as const
+describe('changes requested by callbacks', () => {
+  it('finishes one change before starting the next', () => {
+    const events: BlockPosition[] = []
+    const seen: StateId[] = []
+    const props: AvatarOptions = {
+      cycle: loop,
+      onBlockChange(position) {
+        events.push(position)
+
+        if (position.index === 1) {
+          p.seek(2, 0.1)
+          // The request waits for the current change to finish.
+          expect(p.position()?.index).toBe(1)
+          p.update({ ...props, expression: 'happy' })
+        }
+      },
+    }
     const p = player(props)
-    p.seek(1, 1)
-    p.advance(65)
-    expect(p.timer.running).toBe(false)
-    expect(p.frame().dots).toHaveLength(2)
-
-    p.renderAt(1)
-    expect(props.onStateChange).toHaveBeenLastCalledWith('idle')
-    expect(p.frame().dots).toHaveLength(0)
-
-    const recolored = { ...props, color: '#ff0000' }
-    p.update(recolored)
-    p.update({ ...recolored, frozenAt: 1 })
-    expect(p.frame()).toEqual(new BotEngine(100, 'thinking').sample(1))
+    p.subscribe(() => seen.push(p.position()!.state))
+    p.seek(1)
+    expect(events.map(({ index }) => index)).toEqual([1, 2])
+    expect(p.position()).toEqual({ index: 2, offset: 0.1, state: 'wink' })
+    expect(seen).toEqual(['thinking', 'wink', 'wink'])
   })
 
-  it('samples the new gaze before pausing when a script replaces itself', () => {
-    const look = {
-      yaw: 40,
-      pitch: 0,
-      mix: 1,
-      spin: 0,
-      wander: 0,
-    }
-    const replacement = vi.fn(() => ({ ...look, yaw: -40 }))
-    let replace = false
-
-    function gaze() {
-      if (replace) {
-        replace = false
-        p.update({ gaze: replacement, paused: true })
-      }
-
-      return look
-    }
-
-    const p = player({ gaze })
-    p.advance(36)
-    replace = true
-    p.advance(80)
-    expect(replacement).toHaveBeenCalled()
-    expect(p.timer.running).toBe(false)
-
-    const reference = new BotEngine()
-    reference.setLook({ ...look, yaw: -40 }, p.time(), 0)
-    expect(p.frame().eyes).toEqual(reference.sample(p.time()).eyes)
-  })
-
-  it('draws a block selected by a layer on the last frame before settling', () => {
-    const onStateChange = vi.fn()
-    const p = player({ paused: true, onStateChange })
-    p.advance(200)
-    expect(p.timer.running).toBe(false)
-
-    let pending = true
-    p.subscribe(() => {
-      if (pending) {
-        pending = false
-        p.seek(1, 2)
-      }
+  it('drops the remaining work when a callback unmounts the avatar', () => {
+    const moved = vi.fn(() => {
+      p.seek(2)
+      p.unmount()
     })
-    p.seek(0, 5)
-    p.advance(200)
-    expect(onStateChange).toHaveBeenLastCalledWith('thinking')
-    expect(p.frame().dots).toHaveLength(2)
+    const p = player({ cycle: loop, onBlockChange: moved })
+    p.seek(1)
+    expect(moved).toHaveBeenCalledOnce()
+    expect(p.position()?.index).toBe(1)
     expect(p.timer.running).toBe(false)
   })
 
-  it.each([0, -1, 1e-18])(
-    'settles when a layer keeps holding for %d seconds after its transition',
-    (rest) => {
-      const p = player({ paused: true })
-      const end = p.clock() + 0.9
+  it('commits a change even if a listener throws and stops endless loops', () => {
+    const p = player({
+      cycle: loop,
+      onBlockChange({ index }) {
+        if (index === 1) {
+          throw new Error('listener failed')
+        }
 
-      p.subscribe(() => {
-        const remaining = end - p.clock()
-        p.hold(remaining > 0 ? remaining : rest)
-      })
-      p.advance(150)
-      expect(p.clock()).toBeGreaterThanOrEqual(end)
-      expect(p.timer.running).toBe(false)
+        if (index > 1) {
+          p.seek(index === 2 ? 3 : 2)
+        }
+      },
+    })
+    expect(() => p.seek(1)).toThrow('listener failed')
+    expect(p.position()?.index).toBe(1)
+    expect(() => p.seek(2)).toThrow('keeps changing the avatar')
+    p.seek(0)
+    expect(p.position()?.index).toBe(0)
+  })
 
-      // React and Vue render the last frame after the player has already settled.
-      p.hold(rest)
-      expect(p.timer.running).toBe(false)
+  it('plays the same animation with and without a listener', () => {
+    const timer = manualClock()
 
-      const resumedAt = p.clock()
-      p.hold(0.5)
-      expect(p.timer.running).toBe(true)
-      p.advance(150)
-      expect(p.clock()).toBeGreaterThanOrEqual(resumedAt + 0.5)
-      expect(p.timer.running).toBe(false)
-    },
-  )
+    for (const listener of [{}, { onBlockChange: vi.fn() }]) {
+      const p = player({ ...listener, cycle: loop, frozenAt: 3.4 }, timer)
+      p.update({ ...listener, state: 'thinking' })
+      p.advance(100)
+      expect(p.pose().dots).toHaveLength(2)
+    }
+  })
 })

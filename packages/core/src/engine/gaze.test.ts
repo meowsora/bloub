@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { BotEngine } from './engine.js'
 import { EXPRESSIONS, EXPRESSION_BY_ID } from './expressions.js'
 import type { ExpressionId } from './expressions.js'
 import { SHAPE_BY_ID } from './shapes.js'
 import { lookTarget, PITCH, SPIN, SPIN_TIME, spinLook, TURN, YAW_MAX } from './gaze.js'
 import type { Aim } from './gaze.js'
+import { Animator } from '../../../../tests/helpers/animator.js'
 
 const MOODS: readonly ExpressionId[] = ['surprised', 'happy', 'laughing', 'excited', 'proud', 'unimpressed']
 
 function bot(id: ExpressionId = 'neutral') {
-  return new BotEngine(100, 'idle', SHAPE_BY_ID.get('circle')!.radii, EXPRESSION_BY_ID.get(id)!)
+  return new Animator('idle', SHAPE_BY_ID.get('circle')!.radii, EXPRESSION_BY_ID.get(id)!)
 }
 
 function aim(o: Partial<Aim> = {}): Aim {
@@ -142,8 +142,8 @@ describe('arrival spin', () => {
 })
 
 describe('gaze stability', () => {
-  function eyeY(m: BotEngine) {
-    return m.sample(1).eyes[0]!.coefficients[5]
+  function eyeY(m: Animator) {
+    return m.sample(1).eyes[0]!.y
   }
 
   it('keeps eyes level when changing moods', () => {

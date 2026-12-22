@@ -45,20 +45,21 @@ Bind numeric props with a leading colon, as in `:size="96"` or `:frozen-at="1"`.
 
 ## Control playback
 
-Set `playing` to loop the built-in sequence. A template ref on `BloubBot` exposes `svg`, `seek(index, offset?)`, and `renderAt(seconds)`. Listen for `@state-change`, `@block-change`, and `@elapsed-change` to keep your controls in sync.
+Pass `cycle` and `playing` to loop a sequence. A template ref on `BloubBot` exposes `svg`, `seek(index, offset?)`, and `position()`. Listen for `@block-change` to keep your controls in sync. A ref on `PlushBot` exposes `svg` and `retry()`.
 
 ```vue
 <script setup lang="ts">
 import { ref, useTemplateRef } from 'vue'
-import { BloubBot } from '@meowsora/bloub-vue'
+import { BloubBot, defaultCycle } from '@meowsora/bloub-vue'
 import type { StateId } from '@meowsora/bloub-vue'
 
+const { blocks } = defaultCycle()
 const avatar = useTemplateRef('avatar')
 const current = ref<StateId>('idle')
 </script>
 
 <template>
-  <BloubBot ref="avatar" :size="96" playing @state-change="current = $event" />
+  <BloubBot ref="avatar" :size="96" :cycle="blocks" playing @block-change="current = $event.state" />
   <button type="button" @click="avatar?.seek(1)">Jump to thinking</button>
   <output>{{ current }}</output>
 </template>

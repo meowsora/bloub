@@ -4,7 +4,7 @@ import { isServer, render } from '@solidjs/web'
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
 import { stubImages } from '../../../tests/helpers/images.js'
 import { manualClock } from '../../../tests/helpers/clock.js'
-import { BloubBot, BotEngine, makeBlock } from './index.js'
+import { BloubBot, createMotion, makeBlock, sampleMotion } from './index.js'
 import type { BloubBotRef, BotLayerContext, StateId } from './index.js'
 import { PlushBot } from './plush/index.js'
 
@@ -49,56 +49,21 @@ it('updates a mounted Solid SVG in place and removes it on disposal', () => {
   flush()
   expect(svg.getAttribute('width')).toBe('72')
   expect(svg.querySelector('mask path')).toBe(mask)
-  expect(mask.getAttribute('d')).toBe(new BotEngine(100, 'thinking').sample(0.5).bodyPath)
-  controls.renderAt(0.4)
-  controls.seek(1)
+  expect(mask.getAttribute('d')).toBe(sampleMotion(createMotion({ state: 'thinking' }), 0.5).bodyPath)
+  expect(controls.position()).toBeNull()
   dispose()
   flush()
   expect(target.querySelector('svg')).toBeNull()
 })
 
-it('releases playback when the initial state handler disposes the root', () => {
+it('stops mounting if the first layer disposes the root', () => {
   const clock = manualClock()
   const target = document.createElement('div')
   const [visible, setVisible] = createSignal(false)
-  const detach = vi.spyOn(window, 'removeEventListener')
   const ref = vi.fn()
   const props = {
-    follow: true,
-    ref,
-    onStateChange: () => dispose(),
-  }
-
-  const dispose = render(
-    () =>
-      createComponent(Show, {
-        get when() {
-          return visible()
-        },
-
-        children: () => createComponent(BloubBot, props),
-      }),
-    target,
-  )
-  flush()
-  setVisible(true)
-  flush()
-
-  expect(target.querySelector('svg')).toBeNull()
-  expect(detach).toHaveBeenCalledWith('pointermove', expect.any(Function))
-  expect(clock.running).toBe(false)
-  expect(ref).not.toHaveBeenCalled()
-})
-
-it('skips initial notifications if the first layer disposes the root', () => {
-  const clock = manualClock()
-  const target = document.createElement('div')
-  const [visible, setVisible] = createSignal(false)
-  const report = vi.fn()
-  const props = {
     layer: () => dispose(),
-    onElapsedChange: report,
-    onStateChange: report,
+    ref,
   }
 
   const dispose = render(
@@ -118,7 +83,7 @@ it('skips initial notifications if the first layer disposes the root', () => {
 
   expect(target.childElementCount).toBe(0)
   expect(clock.request).not.toHaveBeenCalled()
-  expect(report).not.toHaveBeenCalled()
+  expect(ref).not.toHaveBeenCalled()
 })
 
 it('reacts to plush props and renders a hosted texture inside the root SVG', async () => {
@@ -135,8 +100,8 @@ it('reacts to plush props and renders a hosted texture inside the root SVG', asy
         get size() {
           return size()
         },
-        ref: (element) => {
-          svg = element
+        ref: (avatar) => {
+          svg = avatar.svg
         },
       }),
     target,
@@ -165,7 +130,7 @@ it('tracks edits to a cycle in a Solid store', () => {
     blocks[0]!.state = 'thinking'
   })
   flush()
-  expect(path.getAttribute('d')).toBe(new BotEngine(100, 'thinking').sample(0.5).bodyPath)
+  expect(path.getAttribute('d')).toBe(sampleMotion(createMotion({ state: 'thinking' }), 0.5).bodyPath)
 })
 
 it('draws a frozen custom layer once per pose', () => {
@@ -194,32 +159,4 @@ it('draws a frozen custom layer once per pose', () => {
   setTime(0.5)
   flush()
   expect(times).toEqual([0, 0.5])
-})
-
-it('stops initial notifications when the elapsed handler disposes the root', () => {
-  const clock = manualClock()
-  const target = document.createElement('div')
-  const [visible, setVisible] = createSignal(false)
-  const onStateChange = vi.fn()
-  const dispose = render(
-    () =>
-      createComponent(Show, {
-        get when() {
-          return visible()
-        },
-
-        children: () =>
-          createComponent(BloubBot, {
-            onElapsedChange: () => dispose(),
-            onStateChange,
-          }),
-      }),
-    target,
-  )
-  flush()
-  setVisible(true)
-  flush()
-  expect(target.childElementCount).toBe(0)
-  expect(clock.running).toBe(false)
-  expect(onStateChange).not.toHaveBeenCalled()
 })

@@ -1,11 +1,12 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { BotEngine, DEFAULT_EXPRESSION, EXPRESSIONS } from '@meowsora/bloub-core'
+import { DEFAULT_EXPRESSION, EXPRESSIONS } from '@meowsora/bloub-core'
 import {
   EXPRESSION_BY_ID,
   blinkScale,
   SHAPE_BY_ID,
+  SHAPE_MORPH,
   dotPulse,
   STATE_BY_ID,
 } from '@meowsora/bloub-core/internal'
@@ -21,41 +22,36 @@ import {
 } from './catalogue'
 import type { PlushState } from './catalogue'
 import {
-  ASLEEP_FACE,
-  ASLEEP_LOOK,
   NO_DOTS,
-  REST_LOOK,
-  SHAKE,
-  SHAKE_YAW,
-  THINK_LOOK,
+  NO_PAD_FADE,
   Z_LIFE,
   dotsToggle,
   dotsVisibility,
-  engineState,
-  enter,
-  faceGrowth,
-  faceOf,
-  failedPads,
-  NO_PAD_FADE,
   padFadeLevel,
   padFadeToggle,
-  FAILED_ASPECT,
-  openEye,
-  glide,
-  LID_BANDS,
-  LID_FRINGE,
-  LID_SOFT,
-  lidMask,
-  restCapsule,
-  unsquash,
-  morphOf,
-  shake,
   sleepZs,
   thinkingDots,
-} from './motion'
-import type { PadFade, DotsTrack } from './motion'
+} from './effects'
+import type { DotsTrack, PadFade } from './effects'
+import { LID_BANDS, LID_FRINGE, LID_SOFT, faceGrowth, lidMask, restCapsule } from './eyes'
+import {
+  ASLEEP_FACE,
+  ASLEEP_LOOK,
+  FAILED_ASPECT,
+  PLUSH_MOTIONS,
+  REST_LOOK,
+  SHAKE,
+  SHAKE_YAW,
+  entryTime,
+  failedPads,
+  openEye,
+  shake,
+  shakeHead,
+} from './states'
 import { STRIP_LENGTH, STRIP_COUNT, TEXTURE_UNITS, padPieces, layoutPad } from './slices'
 import type { PadPiece } from './slices'
+import { lookAt, setLook } from '../../core/src/engine/motion.js'
+import { Animator } from '../../../tests/helpers/animator.js'
 
 function filePath(name: string) {
   return fileURLToPath(new URL(`./assets/${name}`, import.meta.url))
@@ -101,7 +97,7 @@ describe('plush catalogue', () => {
 
   it('only exposes states that preserve the body', () => {
     for (const s of PLUSH_STATES) {
-      const def = STATE_BY_ID.get(engineState(s))!
+      const def = STATE_BY_ID.get(PLUSH_MOTIONS[s].engine)!
       expect(def.baseBody, s).toBe(true)
     }
   })
@@ -113,18 +109,8 @@ describe('plush timings', () => {
 
     for (const s of PLUSH_STATES) {
       const id = s === 'asleep' || s === 'failed' ? source[s] : s
-      expect(morphOf(s), s).toBe(STATE_BY_ID.get(id)!.morph)
+      expect(entryTime(s), s).toBe(STATE_BY_ID.get(id)!.morph)
     }
-  })
-
-  it('reach the gaze target at the end of the transition', () => {
-    const g = glide(REST_LOOK, THINK_LOOK, morphOf('thinking'))
-    expect(g(morphOf('thinking'))).toEqual(THINK_LOOK)
-    const middle = g(morphOf('thinking') * 0.5)
-    expect(middle.mix).toBeGreaterThan(0)
-    expect(middle.mix).toBeLessThan(1)
-    expect(middle.pitch * middle.mix).toBeCloseTo(THINK_LOOK.pitch * middle.mix)
-    expect(g(0)).toEqual(REST_LOOK)
   })
 
   it('use the thinking state pulse for the dots', () => {
@@ -166,27 +152,22 @@ describe('plush transitions', () => {
     ]
 
     for (const shape of ['circle', 'capsule', 'triangle', 'cloud', 'diamond']) {
-      const engine = new BotEngine(100, 'idle', SHAPE_BY_ID.get(shape)!.radii)
+      const engine = new Animator('idle', SHAPE_BY_ID.get(shape)!.radii)
       const neutral = EXPRESSION_BY_ID.get(DEFAULT_EXPRESSION)!
       let time = 0
-      let look = REST_LOOK
+      engine.setLook(REST_LOOK, 0, 0)
 
       function eyes() {
-        return engine
-          .sample(time)
-          .eyes.flatMap(({ coefficients: [, , , , x, y], w, h, alpha }) => [x, y, w, h, alpha * 100])
+        return engine.sample(time).eyes.flatMap(({ x, y, w, h, alpha }) => [x, y, w, h, alpha * 100])
       }
 
       let previous = eyes()
 
       function advance(state: PlushState, frames: number) {
-        const gaze = enter(look, state)
         let maxStep = 0
 
         for (let i = 1; i <= frames; i++) {
           time += 1 / 240
-          look = gaze(i / 240)
-          engine.setLook(look, time, 0)
           const current = eyes()
           maxStep = Math.max(maxStep, ...previous.map((value, j) => Math.abs(value - current[j]!)))
           previous = current
@@ -197,8 +178,12 @@ describe('plush transitions', () => {
       }
 
       for (const [state, frames] of changes) {
-        engine.setState(engineState(state), time)
-        engine.setExpression(faceOf(state, neutral) ?? neutral, time)
+        engine.setState(PLUSH_MOTIONS[state].engine, time)
+        engine.setExpression(PLUSH_MOTIONS[state].face?.(neutral) ?? neutral, time)
+        engine.motion =
+          state === 'failed'
+            ? setLook(engine.motion, shakeHead(lookAt(engine.motion, time), time), time, 0)
+            : setLook(engine.motion, PLUSH_MOTIONS[state].look, time, entryTime(state))
         advance(state, frames)
       }
 
@@ -223,21 +208,16 @@ describe('plush transitions', () => {
 })
 
 describe('asleep and failed', () => {
-  it('preserve the resting body', () => {
-    expect(engineState('asleep')).toBe('idle')
-    expect(engineState('failed')).toBe('idle')
-  })
-
   it('use closed eyes without blinks during sleep', () => {
     expect(ASLEEP_FACE.eyes.every((e) => e.w > e.h * 3)).toBe(true)
-    const engine = new BotEngine(100, 'idle', null, ASLEEP_FACE)
+    const engine = new Animator('idle', null, ASLEEP_FACE)
     engine.setLook(ASLEEP_LOOK, 0, 1 / 60)
     const heights: number[] = []
 
     for (let t = 0.1; t < 20; t += 1 / 120) {
       for (const e of engine.sample(t).eyes) {
-        const [, , c, d] = e.coefficients
-        heights.push(Math.hypot(c, d))
+        const [, , c, d] = e.axes
+        heights.push(Math.hypot(c, d * e.open))
       }
     }
 
@@ -245,8 +225,8 @@ describe('asleep and failed', () => {
   })
 
   it('preserve the original frame when blink is omitted', () => {
-    const implicit = new BotEngine()
-    const explicit = new BotEngine()
+    const implicit = new Animator()
+    const explicit = new Animator()
     implicit.setLook(REST_LOOK, 0)
     explicit.setLook({ ...REST_LOOK, blink: 1 }, 0)
 
@@ -267,8 +247,10 @@ describe('asleep and failed', () => {
     expect(maxChange).toBeGreaterThan(SHAKE_YAW * 0.6)
     expect(maxChange).toBeLessThanOrEqual(SHAKE_YAW)
 
-    const g = enter(REST_LOOK, 'failed')
-    expect(g(SHAKE + 1)).toEqual(glide(REST_LOOK, REST_LOOK, morphOf('failed'))(SHAKE + 1))
+    const { script, length } = shakeHead({ ...REST_LOOK, yaw: 30, mix: 1 }, 0)
+    expect(length).toBe(SHAKE)
+    expect(script(0)).toEqual({ ...REST_LOOK, yaw: 30, mix: 1 })
+    expect(script(SHAKE + 1)).toEqual(REST_LOOK)
   })
 
   it('preserve eye pad proportions on failure', () => {
@@ -276,9 +258,9 @@ describe('asleep and failed', () => {
     const bases = [...PLUSH_CHARACTERS.map((c) => c.face), EXPRESSION_BY_ID.get('neutral')!]
 
     for (const base of bases) {
-      const face = faceOf('failed', base)!
+      const face = PLUSH_MOTIONS.failed.face!(base)
       const source = base.eyes[openEye(base)]
-      expect(face).toBe(faceOf('failed', base))
+      expect(face).toBe(PLUSH_MOTIONS.failed.face!(base))
       expect(face.split).toBe(base.split)
       expect(face.gaze).toEqual(sad.gaze)
       face.eyes.forEach((eye, i) => {
@@ -308,7 +290,7 @@ describe('asleep and failed', () => {
 
     const frame = 1 / 240
     // The maximum slope of easeOutQuint is 5.
-    const maxStep = (5 * frame) / BotEngine.SHAPE_MORPH
+    const maxStep = (5 * frame) / SHAPE_MORPH
     let fade: PadFade = NO_PAD_FADE
 
     for (const [time, pads] of [
@@ -366,11 +348,14 @@ describe('asleep and failed', () => {
   })
 
   it('scale both the face and the eye gap with eyeScale', () => {
-    const engine = new BotEngine(100, 'idle', SHAPE_BY_ID.get('squircle')!.radii)
+    const engine = new Animator('idle', SHAPE_BY_ID.get('squircle')!.radii)
     const scale = 1.35
 
     for (let t = 0.5; t < 12; t += 0.37) {
-      const eyes = engine.sample(t).eyes.map(({ coefficients: m, w, h }) => ({ m, w, h }))
+      const eyes = engine.sample(t).eyes.map(({ axes: [a, b, c, d], open, x, y, w, h }) => {
+        const m = [a, b * open, c, d * open, x, y] as const
+        return { m, w, h }
+      })
       expect(eyes).toHaveLength(2)
       expect(faceGrowth(eyes, 1)).toEqual([
         { x: 0, y: 0 },
@@ -606,47 +591,17 @@ describe('pad slices', () => {
 })
 
 describe('eyelids', () => {
-  function mul(a: readonly number[], b: readonly number[]) {
-    return [
-      a[0]! * b[0]! + a[2]! * b[1]!,
-      a[1]! * b[0]! + a[3]! * b[1]!,
-      a[0]! * b[2]! + a[2]! * b[3]!,
-      a[1]! * b[2]! + a[3]! * b[3]!,
-    ]
-  }
-
-  function eyeConfig(tilt: number, ax: number, ay: number, k: number) {
+  // Foreshortened, tilted axes with a vertical scale of `k` applied last, like a blink.
+  function eyeAxes(tilt: number, ax: number, ay: number, k: number) {
     const t = (tilt * Math.PI) / 180
-    const L0 = mul([ax, 0, 0, ay], [Math.cos(t), Math.sin(t), -Math.sin(t), Math.cos(t)])
-
-    return mul([1, 0, 0, k], L0)
+    return [ax * Math.cos(t), k * ay * Math.sin(t), -ax * Math.sin(t), k * ay * Math.cos(t)] as const
   }
 
   const G = { x: 12, y: 2 }
   const I = { x: 20, y: 8 }
 
-  it('omit masks and correction when fully open', () => {
-    expect(lidMask(eyeConfig(28, 0.9, 1.05, 1), 1, 1, G, I)).toBeNull()
-    expect(unsquash(eyeConfig(28, 0.9, 1.05, 1), 1)).toBeUndefined()
-  })
-
-  it('preserve the open eye transform beneath the lid', () => {
-    for (const tilt of [-35, -26, 0, 3, 17, 28, 35]) {
-      for (const [ax, ay] of [
-        [1, 1],
-        [0.86, 1.04],
-        [1.1, 0.93],
-      ] as const) {
-        const L0 = eyeConfig(tilt, ax, ay, 1)
-
-        for (const k of [0.06, 0.2, 0.455, 0.8, 0.999]) {
-          const L = eyeConfig(tilt, ax, ay, k)
-          const C = unsquash([...L, 3, -4], k)!
-          expect(C).toHaveLength(4)
-          mul(L, C).forEach((v, i) => expect(v).toBeCloseTo(L0[i]!, 9))
-        }
-      }
-    }
+  it('omit masks when fully open', () => {
+    expect(lidMask(1, 1, G, I)).toBeNull()
   })
 
   function inside(b: { w: number; h: number; r: number }, x: number, y: number) {
@@ -658,10 +613,8 @@ describe('eyelids', () => {
 
   it('cover the eye continuously through the blink', () => {
     function pose(k: number) {
-      return lidMask([...eyeConfig(17, 0.9, 1.05, k), 3, -4], k, 1, G, I)!
+      return lidMask(k, 1, G, I)!
     }
-
-    expect([pose(0.5).x, pose(0.5).y]).toEqual([3, -4])
 
     const opened = pose(1 - 1e-9)
     expect(opened.s).toBeCloseTo(1, 6)
@@ -693,7 +646,7 @@ describe('eyelids', () => {
   })
 
   it('soften edges with evenly spaced opacity bands', () => {
-    const { bands } = lidMask(eyeConfig(0, 1, 1, 0.5), 0.5, 1, G, I)!
+    const { bands } = lidMask(0.5, 1, G, I)!
     expect(bands).toHaveLength(LID_BANDS)
 
     for (let i = 1; i < bands.length; i++) {
@@ -712,22 +665,27 @@ describe('eyelids', () => {
 
   it('represent sleepy eyes with a shorter capsule at rest', () => {
     const resting = blinkScale(0.42)
+    expect(lidMask(resting, resting, G, I)).toBeNull()
+    expect(lidMask(blinkScale(0), resting, G, I)!.s).toBe(0)
+
+    const closing = lidMask(resting - 1e-9, resting, G, I)!
+    expect(closing.s).toBeCloseTo(1, 6)
+    expect(inside(closing.bands.at(-1)!, I.x, I.y)).toBe(true)
 
     for (const tilt of [0, 17, -26]) {
-      const L = eyeConfig(tilt, 0.95, 1.02, resting)
-
-      expect(lidMask(L, resting, resting, G, I)).toBeNull()
-      const t = restCapsule(L, resting, resting, 2 * G.x, 2 * G.y)
-      const L0 = eyeConfig(tilt, 0.95, 1.02, 1)
-      expect(t.w / (2 * G.x)).toBeCloseTo(Math.hypot(L[0]!, L[1]!) / Math.hypot(L0[0]!, L0[1]!), 9)
-      expect(t.h / (2 * G.y)).toBeCloseTo(Math.hypot(L[2]!, L[3]!) / Math.hypot(L0[2]!, L0[3]!), 9)
-
-      const exact = lidMask(eyeConfig(tilt, 0.95, 1.02, resting - 1e-9), resting - 1e-9, resting, G, I)!
-      expect(exact.s).toBeCloseTo(1, 6)
-      expect(inside(exact.bands.at(-1)!, I.x, I.y)).toBe(true)
-      expect(lidMask(eyeConfig(tilt, 0.95, 1.02, blinkScale(0)), blinkScale(0), resting, G, I)!.s).toBe(0)
+      const open = eyeAxes(tilt, 0.95, 1.02, 1)
+      const drooping = eyeAxes(tilt, 0.95, 1.02, resting)
+      const t = restCapsule(open, resting, 2 * G.x, 2 * G.y)
+      expect(t.w / (2 * G.x)).toBeCloseTo(
+        Math.hypot(drooping[0], drooping[1]) / Math.hypot(open[0], open[1]),
+        9,
+      )
+      expect(t.h / (2 * G.y)).toBeCloseTo(
+        Math.hypot(drooping[2], drooping[3]) / Math.hypot(open[2], open[3]),
+        9,
+      )
     }
 
-    expect(restCapsule(eyeConfig(17, 1, 1, 1), 1, 1, 24, 4)).toEqual({ w: 24, h: 4 })
+    expect(restCapsule(eyeAxes(17, 1, 1, 1), 1, 24, 4)).toEqual({ w: 24, h: 4 })
   })
 })

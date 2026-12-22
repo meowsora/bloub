@@ -16,7 +16,7 @@
 
   const initial = untrack(() => options)
   const avatar = createFlatDom(initial, 'svelte-' + id)
-  const { seek, renderAt } = avatar
+  const { seek, position } = avatar
   const view = renderSvg(avatar, initial)
   const svg = $derived(view.svg)
 
@@ -25,7 +25,7 @@
     untrack(() => view.update(next))
   })
 
-  export { svg, seek, renderAt }
+  export { svg, seek, position }
 </script>
 
 {@render view.root()}

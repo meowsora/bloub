@@ -1,7 +1,6 @@
 import { createPlayer } from '../runtime/player.js'
 import { renderAvatar } from '../runtime/render.js'
-import type { PlaybackOptions } from '../runtime/options.js'
-import type { AvatarProps, BotLayerContext, Player } from '../runtime/types.js'
+import type { AvatarOptions, BotLayerContext, Player } from '../runtime/types.js'
 import { node, patch, release, serialize, uniqueId } from './svg.js'
 import type { Child, SvgNode } from './svg.js'
 
@@ -21,18 +20,20 @@ interface MountOptions {
 
 interface FrameRenderer<Props, Frame> {
   render(props: Props, frame: Frame, uid: string): SvgNode
-  // Return true to redraw once if a browser capability is unavailable.
-  afterRender?(): boolean
-  dispose?(): void
+  /** Runs after the SVG matches the latest frame. */
+  afterRender?(): void
 }
 
 type Root = MountOptions | { svg: SVGSVGElement }
 
-/** DOM-specific flat appearance and optional custom SVG layer. */
-interface FlatOptions extends Omit<AvatarProps, 'cut'>, Appearance {
+/** Custom artwork for a DOM-rendered flat avatar. */
+interface FlatLayer {
   /** Draw into a persistent SVG group between the orbit paths in the browser. */
   layer?: (context: BotLayerContext, group: SVGGElement) => void
 }
+
+/** Appearance, playback and an optional custom layer for a DOM-rendered flat avatar. */
+interface FlatOptions extends AvatarOptions, FlatLayer, Appearance {}
 
 function attributes(props: Appearance) {
   return {
@@ -60,20 +61,13 @@ function mountSvg(root: Root, tree: SvgNode) {
   return svg
 }
 
-/** Attach the same player to an existing SVG or a new SVG inside a container. */
-function createDom<Props extends PlaybackOptions, Frame>(
+/** Render a player into an existing SVG or a new SVG inside a container. */
+function createDom<Props, Frame>(
   initial: Props,
   player: Player<Props, Frame>,
   renderer: FrameRenderer<Props, Frame>,
   uid: string,
 ) {
-  let cancelMount: (() => void) | undefined
-
-  function disconnect() {
-    player.disconnect?.()
-    cancelMount?.()
-  }
-
   function render() {
     return renderer.render(initial, player.frame(), uid)
   }
@@ -83,12 +77,14 @@ function createDom<Props extends PlaybackOptions, Frame>(
     return { attributes: tree.attributes, content: tree.children.map(serialize).join('') }
   }
 
+  /** Draw the first frame. Keep the returned `destroy` before calling `start`, which can run app code. */
   function mount(root: Root) {
     let props = initial
     let tree = render()
-    const svg = mountSvg(root, tree)
     let destroyed = false
-    let stopObserving: (() => void) | undefined
+    const svg = mountSvg(root, tree)
+    const binding = player.bind(svg)
+    const unsubscribe = player.subscribe(draw)
 
     function draw() {
       if (destroyed) {
@@ -98,46 +94,17 @@ function createDom<Props extends PlaybackOptions, Frame>(
       const next = renderer.render(props, player.frame(), uid)
       patch(svg, next, tree)
       tree = next
-      if (renderer.afterRender?.()) {
-        draw()
-      }
+      renderer.afterRender?.()
     }
 
-    function observe() {
-      stopObserving?.()
-      stopObserving = props.frozenAt === undefined ? player.observe(svg) : undefined
-    }
-
-    const unsubscribe = player.subscribe(draw)
-    let unmount: (() => void) | undefined
-
-    const instance = { svg, update, destroy, active: () => !destroyed }
-    cancelMount = destroy
-    try {
-      if (renderer.afterRender?.()) {
-        draw()
+    function start() {
+      try {
+        renderer.afterRender?.()
+        binding.start()
+      } catch (error) {
+        destroy()
+        throw error
       }
-
-      // A layer can remove its owner during the initial draw.
-      if (destroyed) {
-        return instance
-      }
-
-      unmount = player.mount(svg)
-
-      // A synchronous mount callback can call destroy() before unmount is assigned.
-      if (destroyed) {
-        unmount()
-      } else {
-        observe()
-      }
-
-      return instance
-    } catch (error) {
-      destroy()
-      throw error
-    } finally {
-      cancelMount = undefined
     }
 
     // Each adapter supplies a complete set of props, regardless of who owns the SVG.
@@ -146,19 +113,9 @@ function createDom<Props extends PlaybackOptions, Frame>(
         return
       }
 
-      const frozen = props.frozenAt !== undefined
       props = next
       const before = tree
       player.update(props)
-
-      // Playback callbacks can destroy the avatar before update returns.
-      if (destroyed) {
-        return
-      }
-
-      if (frozen !== (props.frozenAt !== undefined)) {
-        observe()
-      }
 
       // Color, label and size changes can leave the sampled frame untouched.
       if (before === tree) {
@@ -173,18 +130,18 @@ function createDom<Props extends PlaybackOptions, Frame>(
 
       destroyed = true
       unsubscribe()
-      stopObserving?.()
-      unmount?.()
-      renderer.dispose?.()
+      binding.dispose()
       release(tree)
 
       if ('target' in root) {
         svg.remove()
       }
     }
+
+    return { svg, start, update, destroy, active: () => !destroyed }
   }
 
-  return { preview, mount, disconnect, renderToString: () => serialize(render()) }
+  return { preview, mount, renderToString: () => serialize(render()) }
 }
 
 /** Prepare a flat avatar for server rendering or client mounting. */
@@ -192,46 +149,45 @@ function createFlatDom(initial: FlatOptions, uid = uniqueId()) {
   const player = createPlayer(initial)
   let drawLayer: (() => void) | undefined
 
-  const avatar = createDom(
+  const avatar = createDom<FlatOptions, ReturnType<typeof player.frame>>(
     initial,
     player,
     {
-      render(next: FlatOptions, frame, uid) {
-        const { layer } = next
+      render(props, frame, id) {
+        const { layer } = props
 
         return renderAvatar<Child, SvgNode>(
           node,
-          next,
-          player,
+          props,
           frame,
-          uid,
-          attributes(next),
-          layer
-            ? (context) =>
-                node('g', {
-                  key: 'custom',
-                  ref(group: SVGGElement) {
-                    drawLayer = () => layer(context, group)
-                  },
-                })
-            : undefined,
+          id,
+          attributes(props),
+          layer && {
+            hold: player.hold,
+            draw: (context) =>
+              node('g', {
+                key: 'custom',
+                ref(group: SVGGElement) {
+                  drawLayer = () => layer(context, group)
+                },
+              }),
+          },
         )
       },
 
       afterRender() {
         // A layer can update the avatar synchronously. Finish patching its tree first.
-        const draw = drawLayer
+        const run = drawLayer
         drawLayer = undefined
-        draw?.()
-        return false
+        run?.()
       },
     },
     uid,
   )
 
-  return { ...avatar, seek: player.seek, renderAt: player.renderAt }
+  return { ...avatar, seek: player.seek, position: player.position }
 }
 
 export { attributeName } from './svg.js'
 export { attributes, createDom, createFlatDom, node, uniqueId }
-export type { Appearance, Child, FlatOptions, MountOptions, SvgNode }
+export type { Appearance, Child, FlatLayer, FlatOptions, MountOptions, SvgNode }

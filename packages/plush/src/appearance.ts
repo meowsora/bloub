@@ -33,22 +33,27 @@ interface PlushProps extends PlaybackOptions {
    * This lets the server render preset character images. Custom colors still require browser tinting.
    */
   assetBase?: string
-  /** Reports loading, readiness or failure of the requested body and visible eye textures. */
+  /** Reports loading, readiness or failure of the requested body and visible eye textures, starting after mount. */
   onTextureStatus?: (status: TextureStatus) => void
   /** Accessible name for the SVG. Defaults to "Animated plush Bloub avatar". */
   ariaLabel?: string
 }
 
-interface BodySpec {
-  url: string | null
-  crossOrigin?: 'anonymous'
-  radii: readonly number[]
-  key: string
-  ink: string
-  href: (file: string) => string
-  shape: PlushShapeId
-  pads: readonly [PlushPad, PlushPad]
-  face: BotExpression | null
+/** Everything a selection determines about a plush body. */
+interface PlushLook {
+  /** Identifies the body texture, including its tint and directory. */
+  readonly key: string
+  readonly ink: string
+  /** Body texture before tinting. */
+  readonly source: string
+  readonly tinted: boolean
+  readonly shape: PlushShapeId
+  readonly radii: readonly number[]
+  readonly pads: readonly [PlushPad, PlushPad]
+  /** Default face of a character. */
+  readonly face: BotExpression | null
+  /** Resolve a texture filename. */
+  readonly href: (file: string) => string
 }
 
 const genericPads = [GENERIC_PAD, GENERIC_PAD] as const
@@ -97,26 +102,35 @@ function plushExpression(
   return size <= 20 ? face.tiny : size <= 32 ? face.small : face.medium
 }
 
-function describeBody(props: PlushProps, assets: Readonly<Record<string, string>>) {
+function lookKey(source: string, ink: string) {
+  return `${ink}|${source}`
+}
+
+function describeLook(props: PlushProps, assets: Readonly<Record<string, string>>): PlushLook {
   const character = props.character ? PLUSH_CHARACTER_BY_ID.get(props.character) : undefined
   const shape = character?.shape ?? props.shape ?? 'circle'
   const ink = character?.ink ?? inkColor(props.color).toLowerCase()
   const base = props.assetBase
   const href = (file: string) => (base ? `${base}${file}` : (assets[file] ?? ''))
   const source = href(character?.body ?? shapeBody(shape))
-  const body: BodySpec = {
-    key: `${ink}|${source}`,
+
+  return {
+    key: lookKey(source, ink),
     ink,
-    href,
-    url: character ? source : null,
+    source,
+    tinted: !character,
     shape,
     radii: SHAPE_BY_ID.get(shape)?.radii ?? [],
     pads: character?.pads ?? genericPads,
     face: character?.face ?? null,
+    href,
   }
-
-  return { body, source, character }
 }
 
-export { NEUTRAL, describeBody, plushExpression }
-export type { BodySpec, PlushProps, TextureStatus }
+/** The same body in another color. */
+function recolor(look: PlushLook, ink: string): PlushLook {
+  return { ...look, ink, key: lookKey(look.source, ink) }
+}
+
+export { NEUTRAL, describeLook, plushExpression, recolor }
+export type { PlushLook, PlushProps, TextureStatus }

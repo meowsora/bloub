@@ -2,8 +2,7 @@ import { NOTIF_BLUE } from '../engine/decor.js'
 import { BODY_RADIUS, HALF_VIEWBOX } from '../engine/geometry.js'
 import { r2, r4 } from '../engine/math.js'
 import { inkColor } from '../engine/shapes.js'
-import type { BotFrame } from '../engine/engine.js'
-import type { AvatarProps, BotLayerContext } from './types.js'
+import type { AvatarFrame, AvatarOptions, BotLayerContext } from './types.js'
 
 /** Create native framework nodes without serializing SVG or wrapping a second tree. */
 type SvgFactory<Node, Element extends Node = Node> = (
@@ -12,7 +11,14 @@ type SvgFactory<Node, Element extends Node = Node> = (
   ...children: Node[]
 ) => Element
 
-type Timing = Pick<BotLayerContext, 'time' | 'clock' | 'hold'>
+/** The root and body attributes of a rendered avatar. */
+type AvatarAppearance = Pick<AvatarOptions, 'size' | 'color' | 'paper' | 'ariaLabel'>
+
+/** Artwork that replaces the body, eyes, particles and badge between the orbit paths. */
+interface CustomLayer<Node> {
+  draw(context: BotLayerContext): Node
+  hold(seconds: number): void
+}
 
 const bounds = {
   x: -HALF_VIEWBOX,
@@ -24,12 +30,11 @@ const bounds = {
 /** Render a frame with an optional custom layer between the orbit paths. */
 function renderAvatar<Node, Element extends Node = Node>(
   h: SvgFactory<Node, Element>,
-  props: AvatarProps,
-  timing: Timing,
-  frame: BotFrame,
+  props: AvatarAppearance,
+  { pose: frame, time, clock }: AvatarFrame,
   uid: string,
   attributes: Record<string, unknown>,
-  layer?: (context: BotLayerContext) => Node,
+  layer?: CustomLayer<Node>,
 ): Element {
   const { size = 320, color, paper = '#f9f9f9' } = props
   const { notch, notif, arcs } = frame
@@ -57,12 +62,12 @@ function renderAvatar<Node, Element extends Node = Node>(
 
   if (layer) {
     content.push(
-      layer({
+      layer.draw({
         uid,
         frame: () => frame,
-        time: timing.time,
-        clock: timing.clock,
-        hold: timing.hold,
+        time: () => time,
+        clock: () => clock,
+        hold: layer.hold,
         ink: () => ink,
       }),
     )

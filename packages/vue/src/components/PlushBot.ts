@@ -1,12 +1,16 @@
 import { computed, defineComponent } from 'vue'
 import type { PropType, VNodeChild } from 'vue'
-import { definedOptions, renderAvatar } from '@meowsora/bloub-core/runtime'
-import type { BotLayerContext, InputProps } from '@meowsora/bloub-core/runtime'
+import { definedOptions } from '@meowsora/bloub-core/runtime'
+import type { InputProps } from '@meowsora/bloub-core/runtime'
 import { ASSET_URLS } from '#textures'
-import { createPlushPlayer } from '@meowsora/bloub-plush'
-import type { PlushProps, PlushCharacterId, PlushState, PlushTransition } from '@meowsora/bloub-plush'
-import { renderEye, renderLayer } from '@meowsora/bloub-plush/runtime'
-import { plushBody } from '../plush/body.js'
+import { createPlushPlayer, renderPlush } from '@meowsora/bloub-plush'
+import type {
+  PlushBotRef,
+  PlushCharacterId,
+  PlushProps,
+  PlushState,
+  PlushTransition,
+} from '@meowsora/bloub-plush'
 import { commonProps, svgNode, useAvatarId, usePlayer } from './runtime.js'
 import type { InputComponent } from './runtime.js'
 
@@ -24,44 +28,39 @@ const Plush = defineComponent({
     assetBase: String,
     onTextureStatus: Function as PropType<PlushProps['onTextureStatus']>,
   },
+  expose: ['svg', 'retry'],
   setup(props) {
     const uid = useAvatarId()
     const options = computed(() => definedOptions<PlushProps>(props))
     const player = createPlushPlayer(options.value, ASSET_URLS)
     const { svg, frame } = usePlayer(options, player)
 
-    return () => {
-      const { view, frame: sample } = frame.value
+    return {
+      get svg() {
+        return svg.value!
+      },
 
-      function layer(context: BotLayerContext) {
-        if (!view.ready) {
-          return null
-        }
+      retry: player.retry,
 
-        return renderLayer<VNodeChild>(
+      renderSvg() {
+        return renderPlush<VNodeChild>(
           svgNode,
-          context,
-          view,
-          (body) => plushBody(body, uid.value),
-          (eye) => renderEye(svgNode, eye),
+          frame.value,
+          uid.value,
+          { ref: svg },
+          player.handleImageError,
         )
-      }
-
-      return renderAvatar<VNodeChild>(
-        svgNode,
-        view.avatar,
-        player,
-        sample,
-        uid.value,
-        { ref: svg },
-        view.fallback ? undefined : layer,
-      )
+      },
     }
+  },
+
+  render() {
+    return this.renderSvg()
   },
 })
 
-/** Renders a textured character preset or a custom shape and color. */
+/** Renders a textured character preset or a custom shape and color. Template refs expose the SVG and retry. */
 const PlushBot: InputComponent<typeof Plush> = Plush
 
 export { PlushBot }
-export type { PlushBotProps }
+export type { PlushBotProps, PlushBotRef }

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { BloubBot, BotEngine, defaultCycle } from '@meowsora/bloub'
+import { BloubBot, createMotion, defaultCycle, sampleMotion } from '@meowsora/bloub'
 import type { BloubBotProps } from '@meowsora/bloub'
 import { PlushBot, PLUSH_CHARACTERS } from '@meowsora/bloub/plush'
 import type { PlushBotProps } from '@meowsora/bloub/plush'
@@ -11,7 +11,7 @@ const props: BloubBotProps = {
 }
 const svg = BloubBot.renderToString(props)
 
-assert(svg.includes(new BotEngine(100, 'thinking').sample(0.25).bodyPath))
+assert(svg.includes(sampleMotion(createMotion({ state: 'thinking' }), 0.25).bodyPath))
 assert(BloubBot.renderToString({ cycle: defaultCycle().blocks }).includes('<svg'))
 assert(svg.includes('Quotes &quot; &amp; &lt;script&gt;'))
 assert(!svg.includes('<script>'))

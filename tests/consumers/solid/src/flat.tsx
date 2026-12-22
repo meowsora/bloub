@@ -1,7 +1,9 @@
 import { createComponent, createSignal, flush } from 'solid-js'
 import { hydrate, render } from '@solidjs/web'
-import { BloubBot } from '@meowsora/bloub-solid'
+import { BloubBot, defaultCycle } from '@meowsora/bloub-solid'
 import type { BloubBotRef, StateId } from '@meowsora/bloub-solid'
+
+const { blocks } = defaultCycle()
 
 function FlatAvatar() {
   const [state, setState] = createSignal<StateId>('idle')
@@ -15,7 +17,8 @@ function FlatAvatar() {
         size={96}
         color={state() === 'thinking' ? 'purple' : undefined}
         follow
-        onStateChange={setState}
+        cycle={blocks}
+        onBlockChange={(position) => setState(position.state)}
       />
       <button onClick={() => avatar()?.seek(state() === 'idle' ? 1 : 0)}>Toggle thinking</button>
       <output>{state()}</output>

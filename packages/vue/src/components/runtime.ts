@@ -11,12 +11,13 @@ import {
 import type { ComputedRef, PropType, PublicProps, ShallowRef, VNode, VNodeChild } from 'vue'
 import type { BotExpression, ExpressionId, ShapeId } from '@meowsora/bloub-core'
 import { attributeName, uniqueId } from '@meowsora/bloub-core/dom'
-import type { PlaybackOptions } from '@meowsora/bloub-core/internal'
 import type { InputProps, Player } from '@meowsora/bloub-core/runtime'
 
 // Allow undefined for avatar props and listeners. Preserve Vue's own key and ref types.
-type InputComponent<C extends new () => { $props: object }> = Pick<C, keyof C> & {
-  new (): Omit<InstanceType<C>, '$props'> & { $props: InputProps<InstanceType<C>['$props']> & PublicProps }
+type InputComponent<C extends new () => { $props: object }, Choice = unknown> = Pick<C, keyof C> & {
+  new (): Omit<InstanceType<C>, '$props'> & {
+    $props: InputProps<InstanceType<C>['$props']> & Choice & PublicProps
+  }
 }
 
 const commonProps = {
@@ -72,53 +73,30 @@ function svgNode(tag: string, attributes: Record<string, unknown>, ...children: 
   return h(tag, attributes, children)
 }
 
-function usePlayer<Props extends PlaybackOptions, Frame>(
+function usePlayer<Props, Frame>(
   options: ComputedRef<Props>,
   player: Player<Props, Frame>,
 ): { svg: ShallowRef<SVGSVGElement | undefined>; frame: ShallowRef<Frame> } {
   const svg = shallowRef<SVGSVGElement>()
   const frame = shallowRef<Frame>(player.frame())
-  let stopObserving: (() => void) | undefined
-  let unsubscribe: (() => void) | undefined
-
-  // Use disconnect until mount returns its cleanup. The first elapsed event can unmount the app.
-  let unmount = player.disconnect
-  let disposed = false
-
-  function syncObserver() {
-    stopObserving?.()
-    stopObserving =
-      svg.value && options.value.frozenAt === undefined ? player.observe(svg.value) : undefined
-  }
+  let release: (() => void) | undefined
 
   onMounted(() => {
-    unsubscribe = player.subscribe(() => {
+    const binding = player.bind(svg.value!)
+    const unsubscribe = player.subscribe(() => {
       frame.value = player.frame()
     })
 
-    unmount = player.mount(svg.value!)
-    if (disposed) {
-      unmount()
-      return
+    release = () => {
+      unsubscribe()
+      binding.dispose()
     }
 
-    syncObserver()
+    binding.start()
   })
 
-  watch(options, (next, previous) => {
-    player.update(next)
-
-    if (!disposed && (next.frozenAt === undefined) !== (previous.frozenAt === undefined)) {
-      syncObserver()
-    }
-  })
-
-  onBeforeUnmount(() => {
-    disposed = true
-    unsubscribe?.()
-    stopObserving?.()
-    unmount?.()
-  })
+  watch(options, (next) => player.update(next))
+  onBeforeUnmount(() => release?.())
 
   return { svg, frame }
 }

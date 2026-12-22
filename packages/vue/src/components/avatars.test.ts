@@ -3,12 +3,11 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { createApp, createSSRApp, h, nextTick, reactive, shallowRef } from 'vue'
 import type { App } from 'vue'
 import { renderToString } from 'vue/server-renderer'
-import { BloubBot, BotEngine, makeBlock } from '../index.js'
+import { BloubBot, createMotion, makeBlock, sampleMotion } from '../index.js'
 import type { BloubBotProps, BloubBotRef, BotLayerContext, StateId } from '../index.js'
 import { PlushBot } from '../plush/index.js'
 import type { PlushBotProps } from '../plush/index.js'
 import * as tint from '../../../plush/src/tintImage.js'
-import * as warp from '../../../plush/src/warp.js'
 import { manualClock } from '../../../../tests/helpers/clock.js'
 import { stubImages } from '../../../../tests/helpers/images.js'
 
@@ -28,6 +27,10 @@ async function tick(clock: ReturnType<typeof manualClock>, count: number) {
   }
 }
 
+function pose(state: StateId) {
+  return sampleMotion(createMotion({ state }), 0.5).bodyPath
+}
+
 function mountPlush(initial: PlushBotProps) {
   const props = shallowRef(initial)
   const host = document.createElement('div')
@@ -45,8 +48,6 @@ it('updates frozen frames, exposes playback and forwards native SVG attributes',
   const host = document.createElement('div')
   const bot = shallowRef<BloubBotRef>()
   const props = shallowRef<BloubBotProps>({ state: 'thinking', frozenAt: 0, size: 32 })
-  const onBlockChange = vi.fn()
-  const onStateChange = vi.fn()
 
   app = createApp(() =>
     h(BloubBot, {
@@ -54,8 +55,6 @@ it('updates frozen frames, exposes playback and forwards native SVG attributes',
       ref: bot,
       class: 'avatar',
       ariaLabel: 'Assistant',
-      onBlockChange,
-      onStateChange,
     }),
   )
   app.mount(host)
@@ -64,18 +63,13 @@ it('updates frozen frames, exposes playback and forwards native SVG attributes',
   expect(bot.value?.svg).toBe(svg)
   expect(svg.matches('.avatar[width="32"][aria-label="Assistant"]')).toBe(true)
   const path = () => svg.querySelector('mask path')!.getAttribute('d')
-  const engine = new BotEngine(100, 'thinking')
-  expect(path()).toBe(engine.sample(0).bodyPath)
+  const thinking = createMotion({ state: 'thinking' })
+  expect(path()).toBe(sampleMotion(thinking, 0).bodyPath)
 
   props.value = { state: 'thinking', frozenAt: 0.5, color: 'purple' }
   await nextTick()
-  expect(path()).toBe(engine.sample(0.5).bodyPath)
+  expect(path()).toBe(sampleMotion(thinking, 0.5).bodyPath)
   expect(svg.querySelector('rect')?.getAttribute('fill')).toBe('#8b5cf6')
-  bot.value!.seek(1)
-  expect(onBlockChange).toHaveBeenCalledWith(1)
-  bot.value!.renderAt(0.5)
-  await nextTick()
-  expect(onStateChange).toHaveBeenLastCalledWith('idle')
   expect(clock.running).toBe(false)
 
   props.value = { state: 'idle', follow: true }
@@ -86,51 +80,6 @@ it('updates frozen frames, exposes playback and forwards native SVG attributes',
   app = undefined
   expect(clock.running).toBe(false)
   expect(bot.value).toBeNull()
-})
-
-it('preserves only the preview received by a one-time state listener', async () => {
-  const bot = shallowRef<BloubBotRef>()
-  const state = shallowRef<StateId>('idle')
-  const onStateChangeOnce = vi.fn()
-  let time = 0
-
-  function layer(ctx: BotLayerContext) {
-    time = ctx.time()
-  }
-
-  app = createApp(() =>
-    h(BloubBot, { ref: bot, state: state.value, frozenAt: 0, onStateChangeOnce }, { layer }),
-  )
-  app.mount(document.createElement('div'))
-
-  bot.value!.renderAt(3)
-  state.value = 'thinking'
-  await nextTick()
-  expect(time).toBe(3)
-
-  bot.value!.renderAt(0.5)
-  state.value = 'idle'
-  await nextTick()
-  expect(time).toBe(0)
-  expect(onStateChangeOnce).toHaveBeenCalledExactlyOnceWith('thinking')
-})
-
-it('releases playback when the initial state handler unmounts the app', async () => {
-  const clock = manualClock()
-  const host = document.createElement('div')
-  const visible = shallowRef(false)
-  const detach = vi.spyOn(window, 'removeEventListener')
-
-  const root = createApp(() =>
-    visible.value ? h(BloubBot, { follow: true, onStateChange: () => root.unmount() }) : null,
-  )
-  root.mount(host)
-  visible.value = true
-  await nextTick()
-
-  expect(host.querySelector('svg')).toBeNull()
-  expect(detach).toHaveBeenCalledWith('pointermove', expect.any(Function))
-  expect(clock.running).toBe(false)
 })
 
 it('renders the named layer slot between the orbit paths', async () => {
@@ -204,21 +153,6 @@ it('switches characters, handles image errors and tints custom shapes', async ()
   expect(clock.running).toBe(false)
 })
 
-it('draws and disposes WebGL during a paused warp', async () => {
-  const clock = manualClock()
-  const gl = { draw: vi.fn(), dispose: vi.fn() }
-  vi.spyOn(warp, 'createWarp').mockReturnValue(gl)
-  const { props, host } = mountPlush({ character: 'nexo', paused: true })
-  await tick(clock, 80)
-  props.value = { character: 'vita', paused: true, transition: 'warp' }
-  await vi.waitFor(() => expect(host.querySelector('canvas')).toBeTruthy())
-  await tick(clock, 80)
-  expect(gl.draw.mock.calls.length).toBeGreaterThan(1)
-  expect(gl.dispose).toHaveBeenCalledOnce()
-  expect(host.querySelector('image')?.getAttribute('href')).toContain('vita-body')
-  expect(clock.running).toBe(false)
-})
-
 it('freezes the incoming face and body together during a flip', async () => {
   const clock = manualClock()
   const { props, host } = mountPlush({ character: 'nexo', paused: true })
@@ -243,15 +177,15 @@ it('tracks edits and removals in a reactive cycle', async () => {
 
   cycle[0]!.state = 'thinking'
   await nextTick()
-  expect(path.getAttribute('d')).toBe(new BotEngine(100, 'thinking').sample(0.5).bodyPath)
+  expect(path.getAttribute('d')).toBe(pose('thinking'))
 
   cycle.splice(0)
   await nextTick()
-  expect(path.getAttribute('d')).toBe(new BotEngine(100, 'idle').sample(0.5).bodyPath)
+  expect(path.getAttribute('d')).toBe(pose('idle'))
 
   cycle.push(makeBlock('wink'))
   await nextTick()
-  expect(path.getAttribute('d')).toBe(new BotEngine(100, 'wink').sample(0.5).bodyPath)
+  expect(path.getAttribute('d')).toBe(pose('wink'))
 })
 
 it('keeps elapsed time through equal cycles and applies edited durations', async () => {
@@ -259,21 +193,23 @@ it('keeps elapsed time through equal cycles and applies edited durations', async
   const host = document.createElement('div')
   const cycle = reactive([makeBlock('idle'), makeBlock('thinking')])
   const onBlockChange = vi.fn()
-  const onElapsedChange = vi.fn()
-  app = createApp(() => h(BloubBot, { cycle, playing: true, onBlockChange, onElapsedChange }))
+  const bot = shallowRef<BloubBotRef>()
+  app = createApp(() => h(BloubBot, { ref: bot, cycle, playing: true, onBlockChange }))
   app.mount(host)
   clock.tick(3)
-  expect(onElapsedChange).toHaveBeenLastCalledWith(0.04)
+  expect(bot.value!.position()?.offset).toBeCloseTo(0.04)
 
   cycle[0] = makeBlock('idle')
   await nextTick()
   clock.tick()
-  expect(onElapsedChange).toHaveBeenLastCalledWith(0.06)
+  expect(bot.value!.position()?.offset).toBeCloseTo(0.06)
 
   cycle[0]!.duration = 0.08
   await nextTick()
   clock.tick()
-  expect(onBlockChange).toHaveBeenCalledExactlyOnceWith(1)
+  expect(onBlockChange).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ index: 1, state: 'thinking' }),
+  )
 })
 
 it.each(['mount', 'hydrate'])('isolates SVG references in independent Vue apps during %s', async (mode) => {
@@ -336,25 +272,4 @@ it.each(['mount', 'hydrate'])('isolates SVG references in independent Vue apps d
       host.remove()
     }
   }
-})
-
-it('stops initial notifications when the elapsed handler unmounts the app', async () => {
-  const clock = manualClock()
-  const host = document.createElement('div')
-  const visible = shallowRef(false)
-  const onStateChange = vi.fn()
-  const root = createApp(() =>
-    visible.value
-      ? h(BloubBot, {
-          onElapsedChange: () => root.unmount(),
-          onStateChange,
-        })
-      : null,
-  )
-  root.mount(host)
-  visible.value = true
-  await nextTick()
-  expect(host.querySelector('svg')).toBeNull()
-  expect(clock.running).toBe(false)
-  expect(onStateChange).not.toHaveBeenCalled()
 })

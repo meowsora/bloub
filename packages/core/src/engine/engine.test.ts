@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { BotEngine } from './engine.js'
-import type { Look } from './engine.js'
+import type { Look } from './gaze.js'
 import { EXPRESSION_BY_ID } from './expressions.js'
 import { REST_GAZE } from './face.js'
+import { LOOK_MORPH, SHAPE_MORPH, enterState, setLook } from './motion.js'
 import { SHAPE_BY_ID } from './shapes.js'
 import { SEQUENCE, STATES } from './states.js'
 import type { StateId } from './states.js'
+import { Animator } from '../../../../tests/helpers/animator.js'
 
 function anchors(d: string): Array<[number, number]> {
   const out: Array<[number, number]> = []
@@ -46,7 +47,7 @@ const BOUNDS: Array<[StateId, number, number, number, number]> = [
 describe('silhouettes', () => {
   for (const [id, t, w, h, tol] of BOUNDS) {
     it(`matches the measured bounds of "${id}"`, () => {
-      const e = new BotEngine(100, id)
+      const e = new Animator(id)
       const { w: gw, h: gh } = footprint(e.sample(t).bodyPath)
       expect(Math.abs(gw - w)).toBeLessThan(tol)
       expect(Math.abs(gh - h)).toBeLessThan(tol)
@@ -54,13 +55,13 @@ describe('silhouettes', () => {
   }
 
   it('draws a circle at rest', () => {
-    const e = new BotEngine()
+    const e = new Animator()
     const { w, h } = footprint(e.sample(0.5).bodyPath)
     expect(Math.abs(w - h)).toBeLessThan(0.03)
   })
 
   it('points the wide triangle upwards', () => {
-    const e = new BotEngine(100, 'play')
+    const e = new Animator('play')
     const { w, h } = footprint(e.sample(0.9).bodyPath)
     expect(w).toBeGreaterThan(h)
     expect(Math.abs(w - 1.99)).toBeLessThan(0.08)
@@ -69,8 +70,8 @@ describe('silhouettes', () => {
 
 describe('engine', () => {
   it('returns identical frames at the same time', () => {
-    const a = new BotEngine(100, 'orbit')
-    const b = new BotEngine(100, 'orbit')
+    const a = new Animator('orbit')
+    const b = new Animator('orbit')
     expect(a.sample(1.3).bodyPath).toBe(b.sample(1.3).bodyPath)
 
     const first = a.sample(0.7).bodyPath
@@ -79,7 +80,7 @@ describe('engine', () => {
   })
 
   it('replays intermediate frames consistently', () => {
-    const e = new BotEngine()
+    const e = new Animator()
     e.setState('egg', 1)
     const during = e.sample(1.2).bodyPath
     e.sample(3)
@@ -87,20 +88,20 @@ describe('engine', () => {
   })
 
   it('handles sample times before a state change', () => {
-    const e = new BotEngine()
+    const e = new Animator()
     const before = e.sample(0.5).bodyPath
     e.setState('egg', 1)
     expect(e.sample(0.5).bodyPath).toBe(before)
   })
 
   it('changes the outline over time', () => {
-    const e = new BotEngine(100, 'thinking')
+    const e = new Animator('thinking')
     const paths = [0.1, 0.4, 0.8, 1.2].map((t) => e.sample(t).bodyPath)
     expect(new Set(paths).size).toBe(paths.length)
   })
 
   it('interpolates outlines continuously', () => {
-    const e = new BotEngine()
+    const e = new Animator()
     e.setState('egg', 1)
     const widths = [1, 1.1, 1.2, 1.3, 1.4].map((t) => footprint(e.sample(t).bodyPath).w)
 
@@ -114,7 +115,7 @@ describe('engine', () => {
 
   it('keeps the body inside the viewBox', () => {
     for (const s of STATES) {
-      const e = new BotEngine(100, s.id)
+      const e = new Animator(s.id)
 
       for (const t of [0.2, 0.9, 1.8, 3]) {
         const pts = anchors(e.sample(t).bodyPath)
@@ -133,18 +134,18 @@ describe('custom shapes', () => {
     return SHAPE_BY_ID.get(id)!.radii
   }
 
-  function height(e: BotEngine, t: number) {
+  function height(e: Animator, t: number) {
     return footprint(e.sample(t).bodyPath).h
   }
 
   it('replace the resting silhouette', () => {
-    const round = new BotEngine()
-    const droplet = new BotEngine(100, 'idle', radii('droplet'))
+    const round = new Animator()
+    const droplet = new Animator('idle', radii('droplet'))
     expect(droplet.sample(1).bodyPath).not.toBe(round.sample(1).bodyPath)
   })
 
   it('morph smoothly between shapes', () => {
-    const e = new BotEngine(100, 'idle', radii('circle'))
+    const e = new Animator('idle', radii('circle'))
 
     expect(height(e, 1)).toBeCloseTo(2, 1)
     e.setShape(radii('capsule'), 1)
@@ -158,11 +159,11 @@ describe('custom shapes', () => {
     expect(steps[0]!).toBeLessThan(2)
     expect(steps[steps.length - 1]!).toBeGreaterThan(1.24)
 
-    expect(height(e, 1 + BotEngine.SHAPE_MORPH + 0.05)).toBeCloseTo(1.24, 1)
+    expect(height(e, 1 + SHAPE_MORPH + 0.05)).toBeCloseTo(1.24, 1)
   })
 
   it('produce deterministic intermediate frames', () => {
-    const e = new BotEngine(100, 'idle', radii('circle'))
+    const e = new Animator('idle', radii('circle'))
     e.setShape(radii('capsule'), 1)
     const midpoint = e.sample(1.1).bodyPath
 
@@ -194,16 +195,16 @@ describe('states', () => {
     const baseline: StateId[] = ['thinking', 'alert', 'exclaim', 'sleep']
 
     for (const id of customized) {
-      expect(new BotEngine(100, id).sample(0.9).eyes.length).toBe(2)
+      expect(new Animator(id).sample(0.9).eyes.length).toBe(2)
     }
 
     for (const id of baseline) {
-      expect(new BotEngine(100, id).sample(0.9).eyes.length).toBe(0)
+      expect(new Animator(id).sample(0.9).eyes.length).toBe(0)
     }
   })
 
   it('cuts a notch around the notification badge', () => {
-    const f = new BotEngine(100, 'notify').sample(1)
+    const f = new Animator('notify').sample(1)
     expect(f.notif).not.toBeNull()
     expect(f.notch).not.toBeNull()
 
@@ -213,14 +214,14 @@ describe('states', () => {
   })
 
   it('draws rings in front of and behind the body', () => {
-    const f = new BotEngine(100, 'orbit').sample(1.4)
+    const f = new Animator('orbit').sample(1.4)
     expect(f.arcs.length).toBeGreaterThan(3)
     expect(f.arcs.some((a) => a.back.length > 0)).toBe(true)
     expect(f.arcs.some((a) => a.front.length > 0)).toBe(true)
   })
 
   it('spirals burst particles towards the centre', () => {
-    const e = new BotEngine(100, 'burst')
+    const e = new Animator('burst')
 
     function radius(t: number) {
       const d = e.sample(t).dots[0]
@@ -245,11 +246,11 @@ describe('pointer tracking', () => {
     }
   }
 
-  function eyeX(e: BotEngine, t: number) {
-    return e.sample(t).eyes[0]!.coefficients[4]
+  function eyeX(e: Animator, t: number) {
+    return e.sample(t).eyes[0]!.x
   }
 
-  function amplitude(e: BotEngine, from: number, to: number) {
+  function amplitude(e: Animator, from: number, to: number) {
     const xs: number[] = []
 
     for (let t = from; t <= to; t += 0.1) {
@@ -260,18 +261,18 @@ describe('pointer tracking', () => {
   }
 
   it('uses the original gaze until given a target', () => {
-    const plain = new BotEngine()
-    const aim = new BotEngine()
+    const plain = new Animator()
+    const aim = new Animator()
     aim.setLook(null, 0)
     expect(aim.sample(1).eyes[0]!.matrix).toBe(plain.sample(1).eyes[0]!.matrix)
   })
 
   it('reaches an absolute yaw', () => {
-    const right = new BotEngine()
-    const left = new BotEngine()
+    const right = new Animator()
+    const left = new Animator()
     right.setLook(look({ yaw: 45 }), 0)
     left.setLook(look({ yaw: -45 }), 0)
-    const t = 1 + BotEngine.LOOK_MORPH
+    const t = 1 + LOOK_MORPH
     expect(eyeX(right, t)).toBeGreaterThan(eyeX(left, t) + 40)
   })
 
@@ -279,7 +280,7 @@ describe('pointer tracking', () => {
     const model = EXPRESSION_BY_ID.get('neutral')!
 
     function facing(yaw: number) {
-      return new BotEngine(100, 'idle', null, {
+      return new Animator('idle', null, {
         ...model,
         gaze: { ...model.gaze, yaw },
       })
@@ -293,27 +294,27 @@ describe('pointer tracking', () => {
     a.setLook(look({ yaw: -26 }), 1)
     b.setLook(look({ yaw: -26 }), 1)
 
-    const t = 1 + BotEngine.LOOK_MORPH
+    const t = 1 + LOOK_MORPH
     expect(eyeX(a, t)).toBeCloseTo(eyeX(b, t), 5)
   })
 
   it('finishes a spin on target', () => {
-    const direct = new BotEngine()
-    const running = new BotEngine()
+    const direct = new Animator()
+    const running = new Animator()
     direct.setLook(look({ yaw: -26 }), 0)
     running.setLook(look({ yaw: -26, spin: 360 }), 0)
-    const t = 1 + BotEngine.LOOK_MORPH
+    const t = 1 + LOOK_MORPH
 
     expect(running.sample(t).eyes[0]!.matrix).toBe(direct.sample(t).eyes[0]!.matrix)
 
-    const mi = new BotEngine()
+    const mi = new Animator()
     mi.setLook(look({ yaw: -26, spin: 180 }), 0)
     expect(mi.sample(t).eyes).toHaveLength(0)
   })
 
   it('suppresses wander while tracking the pointer', () => {
-    const uncapped = new BotEngine()
-    const held = new BotEngine()
+    const uncapped = new Animator()
+    const held = new Animator()
     held.setLook(look({ yaw: REST_GAZE.yaw }), 0)
 
     expect(amplitude(uncapped, 0, 6)).toBeGreaterThan(4)
@@ -322,19 +323,19 @@ describe('pointer tracking', () => {
   })
 
   it('restores the original gaze on release', () => {
-    const plain = new BotEngine()
-    const e = new BotEngine()
+    const plain = new Animator()
+    const e = new Animator()
     e.setLook(look({ yaw: -20, pitch: -10 }), 0)
     e.sample(1)
     e.setLook(null, 1)
 
     expect(eyeX(e, 1.05)).not.toBeCloseTo(eyeX(plain, 1.05), 1)
-    const finished = 1 + BotEngine.LOOK_MORPH
+    const finished = 1 + LOOK_MORPH
     expect(eyeX(e, finished)).toBeCloseTo(eyeX(plain, finished), 5)
   })
 
   it('samples the tracking transition deterministically', () => {
-    const e = new BotEngine()
+    const e = new Animator()
     e.setLook(look({ yaw: -18, pitch: -8 }), 1)
     const midpoint = e.sample(1.1).eyes[0]!.matrix
 
@@ -343,21 +344,19 @@ describe('pointer tracking', () => {
   })
 
   it('rejects nonfinite targets', () => {
-    const valid = new BotEngine()
-    const e = new BotEngine()
+    const valid = new Animator()
+    const e = new Animator()
     e.setLook(look({ yaw: NaN, pitch: 10 }), 0)
     expect(e.sample(1).eyes[0]!.matrix).toBe(valid.sample(1).eyes[0]!.matrix)
 
     e.setLook(look({ yaw: -26, pitch: 10 }), 1)
-    expect(e.sample(1 + BotEngine.LOOK_MORPH).eyes[0]!.matrix).not.toBe(
-      valid.sample(1 + BotEngine.LOOK_MORPH).eyes[0]!.matrix,
-    )
+    expect(e.sample(1 + LOOK_MORPH).eyes[0]!.matrix).not.toBe(valid.sample(1 + LOOK_MORPH).eyes[0]!.matrix)
   })
 
   it('retains subtle motion without pointer input', () => {
-    const withoutPointer = new BotEngine()
+    const withoutPointer = new Animator()
     withoutPointer.setLook(look({ yaw: -26, pitch: 10, wander: 1 }), 0)
-    const withPointer = new BotEngine()
+    const withPointer = new Animator()
     withPointer.setLook(look({ yaw: -26, pitch: 10 }), 0)
 
     expect(eyeX(withoutPointer, 1)).toBeLessThan(0)
@@ -369,20 +368,20 @@ describe('pointer tracking', () => {
 
 describe('reset', () => {
   it('forgets the previous state immediately', () => {
-    const blended = new BotEngine()
+    const blended = new Animator()
     blended.setState('egg', 0)
-    const resetEngine = new BotEngine()
+    const resetEngine = new Animator()
     resetEngine.reset('egg', 0)
 
     expect(blended.sample(0).bodyPath).not.toBe(resetEngine.sample(0).bodyPath)
 
-    expect(resetEngine.sample(0).bodyPath).toBe(new BotEngine(100, 'egg').sample(0).bodyPath)
+    expect(resetEngine.sample(0).bodyPath).toBe(new Animator('egg').sample(0).bodyPath)
   })
 
   it('sets the specified state start time', () => {
-    const early = new BotEngine()
+    const early = new Animator()
     early.reset('alert', 0)
-    const late = new BotEngine()
+    const late = new Animator()
     late.reset('alert', 5)
 
     expect(early.sample(5).bodyPath).not.toBe(late.sample(5).bodyPath)
@@ -390,7 +389,7 @@ describe('reset', () => {
   })
 
   it('keeps sampling deterministic', () => {
-    const e = new BotEngine()
+    const e = new Animator()
     e.reset('orbit', 0)
     const early = e.sample(0.3).bodyPath
     e.sample(9)
@@ -402,7 +401,7 @@ describe('interrupted transitions', () => {
   const FRAME = 1 / 60
 
   function jumpAfter(changes: Array<[StateId, number]>, at: number) {
-    const e = new BotEngine()
+    const e = new Animator()
     for (const [id, time] of changes) {
       if (time <= at) {
         e.setState(id, time)
@@ -410,7 +409,7 @@ describe('interrupted transitions', () => {
     }
 
     function distances(t: number) {
-      return e.sample(t).eyes.map(({ coefficients: [, , , , x, y] }) => Math.hypot(x, y))
+      return e.sample(t).eyes.map(({ x, y }) => Math.hypot(x, y))
     }
 
     let previous = distances(at)
@@ -465,8 +464,8 @@ describe('interrupted transitions', () => {
   it('freezes the eye offset of the custom shape', () => {
     const EPS = 1e-4
 
-    function centers(e: BotEngine, t: number) {
-      return e.sample(t).eyes.flatMap(({ coefficients: [, , , , x, y] }) => [x, y])
+    function centers(e: Animator, t: number) {
+      return e.sample(t).eyes.flatMap(({ x, y }) => [x, y])
     }
 
     const sequences: StateId[][] = [
@@ -477,7 +476,7 @@ describe('interrupted transitions', () => {
 
     for (const shape of SHAPE_BY_ID.values()) {
       for (const series of sequences) {
-        const e = new BotEngine(100, 'idle', shape.radii, EXPRESSION_BY_ID.get('neutral')!)
+        const e = new Animator('idle', shape.radii, EXPRESSION_BY_ID.get('neutral')!)
         let t = 1
 
         for (const id of series) {
@@ -493,10 +492,10 @@ describe('interrupted transitions', () => {
   })
 
   it('preserves the original timing of spaced transitions', () => {
-    const withHistory = new BotEngine()
+    const withHistory = new Animator()
     withHistory.setState('thinking', 1)
     withHistory.setState('wink', 2)
-    const direct = new BotEngine()
+    const direct = new Animator()
     direct.reset('wink', 2)
 
     withHistory.setState('alert', 3)
@@ -511,8 +510,8 @@ describe('interrupted transitions', () => {
 describe('interrupted expression changes', () => {
   const EPS = 1e-4
 
-  function centers(e: BotEngine, t: number) {
-    return e.sample(t).eyes.flatMap(({ coefficients: [, , , , x, y], w, h }) => [x, y, w, h])
+  function centers(e: Animator, t: number) {
+    return e.sample(t).eyes.flatMap(({ x, y, w, h }) => [x, y, w, h])
   }
 
   function gap(a: number[], b: number[]) {
@@ -532,7 +531,7 @@ describe('interrupted expression changes', () => {
         const c = ids[(i + 2) % ids.length]!
 
         for (const delay of [0.02, 0.08, 0.2, 0.4]) {
-          const e = new BotEngine(100, 'idle', shape.radii, expr(a))
+          const e = new Animator('idle', shape.radii, expr(a))
           e.setExpression(expr(b), 1)
           const t = 1 + delay
           const before = centers(e, t - EPS)
@@ -546,7 +545,7 @@ describe('interrupted expression changes', () => {
   })
 
   it('handle repeated interruptions', () => {
-    const e = new BotEngine(100, 'idle', SHAPE_BY_ID.get('capsule')!.radii, expr('neutral'))
+    const e = new Animator('idle', SHAPE_BY_ID.get('capsule')!.radii, expr('neutral'))
     let t = 1
 
     for (const id of [...ids, ...ids]) {
@@ -559,10 +558,10 @@ describe('interrupted expression changes', () => {
 
   it('preserve spaced transitions', () => {
     const radii = SHAPE_BY_ID.get('cloud')!.radii
-    const withHistory = new BotEngine(100, 'idle', radii, expr('neutral'))
+    const withHistory = new Animator('idle', radii, expr('neutral'))
     withHistory.setExpression(expr('happy'), 1)
     withHistory.setExpression(expr('sad'), 1.5)
-    const withoutHistory = new BotEngine(100, 'idle', radii, expr('happy'))
+    const withoutHistory = new Animator('idle', radii, expr('happy'))
     withoutHistory.setExpression(expr('sad'), 1.5)
 
     for (let t = 1.5; t < 2.5; t += 1 / 60) {
@@ -570,8 +569,22 @@ describe('interrupted expression changes', () => {
     }
   })
 
+  it('captures the gaze of the moment a transition is interrupted', () => {
+    const script = (t: number) => ({ yaw: -26 - 40 * t, pitch: 10, mix: 1, spin: 0, wander: 0 })
+    const e = new Animator('idle', SHAPE_BY_ID.get('droplet')!.radii)
+    const watching = setLook(e.motion, { script, since: 0 }, 0, 0)
+
+    // Replaying the changes later must not depend on what was sampled in between.
+    const direct = enterState(enterState(watching, 'wink', 0.1), 'wide', 0.2)
+    const wink = enterState(watching, 'wink', 0.1)
+    e.motion = wink
+    e.sample(0.15)
+    expect(enterState(e.motion, 'wide', 0.2)).toEqual(direct)
+    expect(wink.run).toEqual({ state: 'wink', since: 0.1 })
+  })
+
   it('checks for rest after morphs and blinks without changing the frame', () => {
-    const e = new BotEngine(100, 'idle', SHAPE_BY_ID.get('circle')!.radii, EXPRESSION_BY_ID.get('neutral')!)
+    const e = new Animator('idle', SHAPE_BY_ID.get('circle')!.radii, EXPRESSION_BY_ID.get('neutral')!)
 
     let t = 20
 
@@ -584,9 +597,9 @@ describe('interrupted expression changes', () => {
     expect(e.sample(t)).toEqual(before)
 
     e.setShape(SHAPE_BY_ID.get('diamond')!.radii, t)
-    expect(e.quiet(t + BotEngine.SHAPE_MORPH / 2)).toBe(false)
+    expect(e.quiet(t + SHAPE_MORPH / 2)).toBe(false)
     e.setExpression(EXPRESSION_BY_ID.get('surprised')!, t)
-    expect(e.quiet(t + BotEngine.SHAPE_MORPH / 2)).toBe(false)
+    expect(e.quiet(t + SHAPE_MORPH / 2)).toBe(false)
 
     const stateId = STATES.find((s) => s.blinkIn && s.id !== 'idle')!
     e.setState(stateId.id, t)
@@ -596,7 +609,7 @@ describe('interrupted expression changes', () => {
     let quietCount = 0
     let blinking = 0
 
-    for (let u = t + Math.max(stateId.morph, BotEngine.SHAPE_MORPH) + 0.01; u < t + 40; u += 0.01) {
+    for (let u = t + Math.max(stateId.morph, SHAPE_MORPH) + 0.01; u < t + 40; u += 0.01) {
       if (e.quiet(u)) {
         quietCount++
       } else {

@@ -8,4 +8,4 @@ export { BloubBot }
 export * from '@meowsora/bloub-core'
 
 export type { BloubBotProps } from './props.js'
-export type { BloubBotRef, BotLayerContext } from '@meowsora/bloub-core/runtime'
+export type { BlockPosition, BloubBotRef, BotLayerContext } from '@meowsora/bloub-core/runtime'
