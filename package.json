@@ -10,8 +10,8 @@
     "preview": "pnpm -C site preview",
     "check": "pnpm -r run check",
     "test": "vitest run",
-    "lint": "oxlint packages site tests vitest.config.ts",
-    "fmt": "oxfmt packages site tests vitest.config.ts",
+    "lint": "oxlint",
+    "fmt": "oxfmt",
     "verify": "pnpm fmt --check && pnpm lint && pnpm build && pnpm check && pnpm -C site build"
   },
   "devDependencies": {

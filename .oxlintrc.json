@@ -1,12 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": [
-    "typescript",
-    "unicorn",
-    "oxc",
-    "import",
-    "jsdoc"
-  ],
+  "plugins": ["typescript", "unicorn", "oxc", "import", "jsdoc"],
   "categories": {
     "correctness": "error"
   },
@@ -15,10 +9,7 @@
     "eqeqeq": "error",
     "no-empty": "error",
     "no-multi-assign": "error",
-    "no-return-assign": [
-      "error",
-      "always"
-    ],
+    "no-return-assign": ["error", "always"],
     "no-shadow": "error",
     "prefer-const": "error",
     "import/consistent-type-specifier-style": "error",
@@ -43,40 +34,25 @@
   },
   "overrides": [
     {
-      "files": [
-        "packages/**"
-      ],
+      "files": ["packages/**"],
       "rules": {
         "no-console": [
           "error",
           {
-            "allow": [
-              "warn",
-              "error"
-            ]
+            "allow": ["warn", "error"]
           }
         ]
       }
     },
     {
-      "files": [
-        "packages/core/**",
-        "packages/react/**",
-        "packages/vue/**",
-        "packages/solid/**"
-      ],
+      "files": ["packages/core/**", "packages/react/**", "packages/vue/**", "packages/solid/**"],
       "rules": {
         "import/no-default-export": "error"
       }
     },
     {
-      "files": [
-        "packages/react/**",
-        "site/**"
-      ],
-      "plugins": [
-        "react"
-      ],
+      "files": ["packages/react/**", "site/**"],
+      "plugins": ["react"],
       "rules": {
         "react/rules-of-hooks": "error"
       }
