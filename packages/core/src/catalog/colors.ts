@@ -53,8 +53,13 @@ function rgb(hex: Hex): Rgb {
   return [(value >> 16) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255];
 }
 
+/** A material receives the same colors as other avatars using this palette. */
+function freezeColors(body: Rgb, eyes: Rgb): AvatarColors {
+  return Object.freeze({ body: Object.freeze(body), eyes: Object.freeze(eyes) });
+}
+
 function preset(hex: Hex): AvatarColors {
-  return { body: rgb(hex), eyes: rgb(hex === WHITE ? BLACK : WHITE) };
+  return freezeColors(rgb(hex), rgb(hex === WHITE ? BLACK : WHITE));
 }
 
 type ColorRoles = Partial<Record<keyof AvatarColors, Hex>>;
@@ -88,7 +93,7 @@ function customPalette({ body, eyes }: ColorOptions): AvatarColors {
     throw new TypeError("Expected a six-digit hex color");
   }
   const color = rgb(body);
-  return { body: color, eyes: eyes === undefined ? contrast(color) : rgb(eyes) };
+  return freezeColors(color, eyes === undefined ? contrast(color) : rgb(eyes));
 }
 
 function defineColor(options: ColorOptions): CustomColor {

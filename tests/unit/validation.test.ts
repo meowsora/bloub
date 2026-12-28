@@ -3,11 +3,26 @@ import { expect, test } from "vitest";
 import {
   createEngine,
   defineAction,
+  defineColor,
   defineExpression,
   defineShape,
   defineState,
 } from "../../packages/core/src/index.js";
 import { resolveOptions } from "../../packages/core/src/player/options.js";
+
+test("materials cannot replace a color or change a channel in a shared palette", () => {
+  const custom = defineColor({ body: "#123456", dark: { eyes: "#abcdef" } });
+  for (const color of ["blue", custom, "#123456"] as const) {
+    for (const theme of ["light", "dark"] as const) {
+      const { colors } = resolveOptions({ color, theme }).scene;
+      for (const role of ["body", "eyes"] as const) {
+        const rgb = colors[role];
+        expect(Reflect.set(colors, role, rgb)).toBe(false);
+        expect(Reflect.set(rgb, 0, rgb[0])).toBe(false);
+      }
+    }
+  }
+});
 
 test("shape profiles need a nonempty array of finite nonnegative radii and some area", () => {
   for (const radii of [[], [0, 0], [1, -1], [NaN], [Infinity]]) {
