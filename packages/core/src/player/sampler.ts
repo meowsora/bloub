@@ -71,8 +71,10 @@ function createSampler(idleOffset = 0) {
   ): Frame {
     const { scene } = options;
     const { state, shape, face, paused, size } = scene;
-    const elapsed = paused ? 0 : Math.max(0, ms - (lastTick ?? ms)) / 1000;
-    lastTick = paused ? undefined : ms;
+    // A backward frame must not lower the baseline for the next tick.
+    const previousTick = lastTick ?? ms;
+    lastTick = paused ? undefined : Math.max(previousTick, ms);
+    const elapsed = lastTick === undefined ? 0 : (lastTick - previousTick) / 1000;
     clock += elapsed;
 
     const previous = live;
