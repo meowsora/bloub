@@ -18,9 +18,11 @@ TypeScript 会根据 `defaults` 推断参数类型。显式标注时，无参数
 
 在这个回调中绘制身体和眼睛。每份 `BodyInput` 只在当前帧内使用。
 
+调用 `paint.body()` 和 `paint.eyes()` 会使用当前主题下的身体和眼睛颜色。两者都可以传入 RGB 三元组或六位十六进制颜色，例如 `paint.eyes("#302D34")`。指定的颜色仅对本次绘制生效。单独覆盖身体颜色时，眼睛仍使用原配色。
+
 | 输入              | 说明                                                                            |
 | ----------------- | ------------------------------------------------------------------------------- |
-| paint             | `Paint` 提供 `body(rgb)`、`path(data, style)` 和 `eyes(rgb)`                    |
+| paint             | `Paint` 提供 `body(color?)`、`path(data, style)` 和 `eyes(color?)`              |
 | colors            | `AvatarColors` 包含 `body` 和 `eyes`，每个都是三个分量在 0 到 1 之间的 `Rgb` 值 |
 | frame             | 只读的[投影帧](/zh/docs/frame/)，眼睛列表可能为空                               |
 | options, instance | 当前参数，以及用于区分每个头像的实例对象                                        |

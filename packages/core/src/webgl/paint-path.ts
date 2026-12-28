@@ -1,11 +1,10 @@
-import { isHex, rgb } from "../catalog/colors.js";
-import type { Hex } from "../catalog/colors.js";
 import { DESIGN_RADIUS, MAX_PATH_POINTS } from "../constants.js";
-import type { Rgb } from "../drawing.js";
 import { sampleCubics } from "../geometry/curves.js";
 import { parsePath } from "../geometry/path.js";
 import type { Point } from "../geometry/silhouette.js";
 import { checkFields, checkNumber } from "../validation.js";
+import { paintColor } from "./paint-color.js";
+import type { PaintColor } from "./paint-color.js";
 
 /** Maximum number of parsed strings retained by a material renderer. */
 const CACHE_SIZE = 32;
@@ -16,7 +15,6 @@ const MIN_CURVE_STEPS = 3;
 /** Valid style fields for one path draw. */
 const STYLE_FIELDS = ["fill", "stroke", "strokeWidth", "x", "y", "scaleX", "scaleY", "clip"];
 
-type Ink = Rgb | Hex;
 type PathData = string | readonly (readonly [x: number, y: number])[];
 
 type PathStyle = {
@@ -29,27 +27,13 @@ type PathStyle = {
   /** Restrict this draw to the current body silhouette. */
   readonly clip?: "body";
 } & (
-  | { readonly fill: Ink; readonly stroke?: never; readonly strokeWidth?: never }
-  | { readonly fill?: Ink; readonly stroke: Ink; readonly strokeWidth?: number }
+  | { readonly fill: PaintColor; readonly stroke?: never; readonly strokeWidth?: never }
+  | { readonly fill?: PaintColor; readonly stroke: PaintColor; readonly strokeWidth?: number }
 );
 
 interface Contour {
   readonly points: readonly Point[];
   readonly closed: boolean;
-}
-
-function color(value: Ink): Rgb {
-  if (isHex(value)) {
-    return rgb(value);
-  }
-  if (
-    !Array.isArray(value) ||
-    value.length !== 3 ||
-    ![...value].every((v) => Number.isFinite(v) && v >= 0 && v <= 1)
-  ) {
-    throw new TypeError("Expected an RGB triple or a six-digit hex color");
-  }
-  return value;
 }
 
 /** Reserve one point per line and keep the final endpoint even on open strokes. */
@@ -127,8 +111,8 @@ function createPathReader() {
         scaleY: scaleY / DESIGN_RADIUS,
       },
       closed,
-      fill: fill === undefined ? undefined : color(fill),
-      stroke: stroke === undefined ? undefined : color(stroke),
+      fill: fill === undefined ? undefined : paintColor(fill),
+      stroke: stroke === undefined ? undefined : paintColor(stroke),
       halfWidth: strokeWidth / (2 * DESIGN_RADIUS),
       clipped: clip === "body",
     };

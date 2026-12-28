@@ -18,9 +18,11 @@ The player calls `create({ gl, onDispose })` synchronously for each device. This
 
 Draw the body and eyes in this callback. Each `BodyInput` belongs to one frame.
 
+Call `paint.body()` and `paint.eyes()` to use the current palette, including theme changes. Each method also accepts an RGB triple or a six-digit hex string, such as `paint.eyes("#302D34")`. An override applies to that call only. Changing the body color this way leaves the selected eye color unchanged.
+
 | Input             | Meaning                                                                                |
 | ----------------- | -------------------------------------------------------------------------------------- |
-| paint             | `Paint` provides `body(rgb)`, `path(data, style)` and `eyes(rgb)`                      |
+| paint             | `Paint` provides `body(color?)`, `path(data, style)` and `eyes(color?)`                |
 | colors            | `AvatarColors` has `body` and `eyes`, each an `Rgb` triple with components from 0 to 1 |
 | frame             | Read-only [projected frame](/docs/frame/). The eye list may be empty                   |
 | options, instance | Current parameter values and an identity for per-avatar resources                      |

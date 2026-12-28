@@ -1,5 +1,7 @@
 import { EDGE_MARGIN_PIXELS } from "../constants.js";
-import type { Frame, Rgb } from "../drawing.js";
+import type { AvatarColors, Frame } from "../drawing.js";
+import { paintColor } from "./paint-color.js";
+import type { PaintColor } from "./paint-color.js";
 import { createPathReader } from "./paint-path.js";
 import type { PathData, PathStyle } from "./paint-path.js";
 import type { Primitives } from "./primitives.js";
@@ -14,8 +16,10 @@ const BODY_BOUNDS_SCALE = 1.125;
 
 /** Helpers draw only the requested part of the current frame, in body space. */
 interface Paint {
-  body(color: Rgb): void;
-  eyes(color: Rgb): void;
+  /** Default to the current body color. */
+  body(color?: PaintColor): void;
+  /** Default to the current eye color. */
+  eyes(color?: PaintColor): void;
   /** Draw one contour in design units. Fills close implicitly. Use Z to close a stroke. */
   path(data: PathData, style: PathStyle): void;
 }
@@ -26,7 +30,7 @@ function createPainter(gl: WebGL2RenderingContext, primitives: Primitives) {
   let readPath: ReturnType<typeof createPathReader> | undefined;
   const { place, path, drawPath, uploadPath } = primitives;
 
-  function prepare(frame: Frame, pixel: number, bind?: () => void): Paint {
+  function prepare(frame: Frame, colors: AvatarColors, pixel: number, bind?: () => void): Paint {
     const {
       transform,
       eyes,
@@ -43,6 +47,7 @@ function createPainter(gl: WebGL2RenderingContext, primitives: Primitives) {
     }
     return {
       body(color) {
+        const ink = color === undefined ? colors.body : paintColor(color);
         bind?.();
         program ??= createProgram(gl, quadVertex, bodyFragment);
         const body = program;
@@ -50,7 +55,7 @@ function createPainter(gl: WebGL2RenderingContext, primitives: Primitives) {
         place(body, transform, pixel);
         body.set("bounds", 0, 0, reach, reach);
         body.setArray("radii", radii, 4);
-        body.set("ink", ...color);
+        body.set("ink", ...ink);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         unbind();
       },
@@ -82,11 +87,12 @@ function createPainter(gl: WebGL2RenderingContext, primitives: Primitives) {
         unbind();
       },
       eyes(color) {
+        const ink = color === undefined ? colors.eyes : paintColor(color);
         if (eyes.length) {
           bind?.();
           place(path, transform, pixel);
           for (const eye of eyes) {
-            drawPath(eye.points, color, margin);
+            drawPath(eye.points, ink, margin);
           }
           unbind();
         }

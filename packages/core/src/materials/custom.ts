@@ -140,7 +140,7 @@ function customFactory<P extends object>(create: MaterialSource<P>["create"]): S
             viewExtent: VIEW_EXTENT,
             frame,
             colors,
-            paint: painter.prepare(frame, pixel, boundary.target),
+            paint: painter.prepare(frame, colors, pixel, boundary.target),
           }),
         );
       },

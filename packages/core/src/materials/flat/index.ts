@@ -6,9 +6,9 @@ function createFlat(gl: WebGL2RenderingContext, primitives: Primitives): Surface
   const painter = createPainter(gl, primitives);
   return {
     drawBody(frame, colors, pixel) {
-      const paint = painter.prepare(frame, pixel);
-      paint.body(colors.body);
-      paint.eyes(colors.eyes);
+      const paint = painter.prepare(frame, colors, pixel);
+      paint.body();
+      paint.eyes();
     },
     dispose: painter.dispose,
   };
