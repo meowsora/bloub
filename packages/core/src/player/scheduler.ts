@@ -1,37 +1,48 @@
 type FrameListener = (ms: number) => void;
 
 // All avatars share the display's frame loop and keep their own playback clocks.
-const listeners = new Set<FrameListener>();
-let request: number;
+let loop: ReturnType<typeof startLoop> | undefined;
 
-function tick(ms: number) {
-  request = requestAnimationFrame(tick);
+function startLoop() {
+  const listeners = new Set<FrameListener>();
+  let request = requestAnimationFrame(tick);
 
-  for (const listener of Array.from(listeners)) {
-    try {
-      // Skip anyone unsubscribed by an earlier listener.
-      if (listeners.has(listener)) {
-        listener(ms);
+  function tick(ms: number) {
+    // A late callback belongs to its original loop, even after a new subscription.
+    if (!listeners.size) {
+      return;
+    }
+    request = requestAnimationFrame(tick);
+
+    for (const listener of Array.from(listeners)) {
+      try {
+        // Skip anyone unsubscribed by an earlier listener.
+        if (listeners.has(listener)) {
+          listener(ms);
+        }
+      } catch (error) {
+        reportError(error);
       }
-    } catch (error) {
-      reportError(error);
     }
   }
+
+  return {
+    listeners,
+    cancel: () => cancelAnimationFrame(request),
+  };
 }
 
 function subscribeFrames(listener: FrameListener): () => void {
-  if (listeners.size === 0) {
-    request = requestAnimationFrame(tick);
-  }
+  loop ??= startLoop();
+  const { listeners, cancel } = loop;
   listeners.add(listener);
 
-  function unsubscribe() {
+  return () => {
     if (listeners.delete(listener) && listeners.size === 0) {
-      cancelAnimationFrame(request);
+      loop = undefined;
+      cancel();
     }
-  }
-
-  return unsubscribe;
+  };
 }
 
 export { subscribeFrames };
