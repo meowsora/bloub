@@ -99,3 +99,25 @@ test("a late plush import cannot replace a newer material", async () => {
   expect(drawBody).toHaveBeenCalledTimes(1);
   expect(release).not.toHaveBeenCalled();
 });
+
+test("destroying another avatar during release keeps the device alive through cleanup", async () => {
+  const other = await mount({ material: "flat" });
+  const cleanup = vi.fn();
+  let context: WebGL2RenderingContext | undefined;
+  const material = defineMaterial({
+    create({ gl, onDispose }) {
+      context = gl;
+      onDispose(() => cleanup(gl.isContextLost()));
+      return {
+        drawBody: vi.fn(),
+        release: () => other.destroy(),
+      };
+    },
+  });
+  const avatar = await mount({ material });
+
+  avatar.destroy();
+  avatar.destroy();
+  expect(cleanup).toHaveBeenCalledExactlyOnceWith(false);
+  expect(context?.isContextLost()).toBe(true);
+});

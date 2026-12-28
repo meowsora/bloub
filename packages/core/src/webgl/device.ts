@@ -171,11 +171,13 @@ function createDevice(gl: WebGL2RenderingContext, onRelease?: () => void) {
     }
 
     function disconnect() {
-      if (outputs.delete(connection)) {
+      if (outputs.has(connection)) {
         try {
           release();
           output?.transferFromImageBitmap(null);
         } finally {
+          // A material can destroy another avatar while this one still needs the context.
+          outputs.delete(connection);
           releaseIfIdle();
         }
       }
