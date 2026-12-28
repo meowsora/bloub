@@ -38,6 +38,14 @@ Vue, Svelte, and Solid also use `BloubBot`. For Vanilla, pass the same options t
 - Use [`state`](https://bloub.meowsora.com/docs/states/) for ongoing activities and [`play()`](https://bloub.meowsora.com/docs/controls/) for one-time gestures.
 - [Browse the API reference](https://bloub.meowsora.com/docs/exports/) for each package’s exports and TypeScript types.
 
+## Testing
+
+After `pnpm install`, run `pnpm exec playwright install --only-shell chromium` once, then `pnpm test`.
+Use `pnpm test tests/unit` to run just the Node.js tests.
+
+CI compares the four materials against Linux screenshots. For intentional visual changes, run
+`pnpm test tests/visual -u` on Linux and review the updated images before committing them.
+
 ## License
 
 Bloub is licensed under the [MIT License](LICENSE).

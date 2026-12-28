@@ -20,3 +20,5 @@ jobs:
           runtime: node@26
           require-lockfile: true
       - run: pnpm verify
+      - run: pnpm exec playwright install --with-deps --only-shell chromium
+      - run: pnpm test

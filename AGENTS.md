@@ -14,7 +14,7 @@ Follow these standards when working on Bloub.
 8. Write Tailwind CSS classes directly on elements. Put only essential shared styles in the CSS entry file. Never store shared class strings in variables.
 9. Bloub does not support server-side rendering (SSR).
 10. Breaking changes are allowed before the first release. Remove legacy code and do not preserve compatibility with incorrect usage.
-11. Keep all test files, including regression tests, out of the repository. Do not add testing libraries.
+11. Keep unit, integration, and visual tests in the root `tests/` directory. Run them with `pnpm test`.
 12. Use JSON, TypeScript, or another suitable format for project configuration. Do not use JavaScript.
 13. Prefer tool defaults. Avoid unnecessary overrides such as setting a custom port for Vite.
 14. Use English in every file except localization files in packages that support multiple languages.
