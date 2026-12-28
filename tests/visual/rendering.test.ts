@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 
+import { defineShape } from "../../packages/core/src/index.js";
 import { mount } from "../mount.js";
 
 test.each([
@@ -9,5 +10,29 @@ test.each([
   { material: "matrix", shape: "circle", state: "listen" },
 ] as const)("renders $material", async (options) => {
   const avatar = await mount(options);
+  await expect.element(avatar.canvas).toMatchScreenshot();
+});
+
+test("keeps the matrix face readable at icon size", async () => {
+  const avatar = await mount({ material: "matrix", shape: "spark", size: 40, color: "turquoise" });
+  await expect.element(avatar.canvas).toMatchScreenshot();
+});
+
+test("renders white plush and curved eyelids on a dark background", async () => {
+  const avatar = await mount({
+    material: "plush",
+    shape: "cloud",
+    theme: "dark",
+    color: "ink",
+    expression: "smile",
+    size: 96,
+  });
+  avatar.canvas.style.backgroundColor = "#18181b";
+  await expect.element(avatar.canvas).toMatchScreenshot();
+});
+
+test("fits asymmetric eyes inside a custom concave outline", async () => {
+  const shape = defineShape({ radius: (angle) => 0.91 + 0.15 * Math.cos(5 * angle) });
+  const avatar = await mount({ shape, expression: "curious", view: "side", color: "#046861" });
   await expect.element(avatar.canvas).toMatchScreenshot();
 });
