@@ -18,7 +18,7 @@ import type {
   AvatarOptions,
 } from "@meowsora/bloub-react";
 
-import { previewSize } from "./constants";
+import { previewSize } from "./constants.js";
 
 interface Preset {
   shape: ShapeId;

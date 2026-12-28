@@ -42,6 +42,18 @@ const en = {
   play: "Play",
   pause: "Pause",
 
+  download: "Download",
+  downloadAvatar: "Download avatar",
+  format: "Format",
+  animatedWebP: "Animated WebP",
+  loopHint: "The selected state or gesture loops on a transparent background.",
+  fixedVoiceHint: "Voice level is fixed. Set it to Auto in Avatar settings to animate speech.",
+  posterHint: "Save a still frame of the selected state or gesture with a transparent background.",
+  exporting: "Exporting…",
+  cancel: "Cancel",
+  webpUnavailable: "This browser can’t encode WebP. Download a PNG instead.",
+  exportFailed: "Couldn’t export this avatar. Try a smaller size or reload the page.",
+
   shape: "Shape",
   material: "Material",
   color: "Color",

@@ -19,7 +19,10 @@ export default defineConfig({
           __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: false,
         },
         resolve: {
-          alias: { "@meowsora/bloub-core": `${import.meta.dirname}/packages/core/src` },
+          alias: {
+            "@core": `${import.meta.dirname}/packages/core/src`,
+            "@meowsora/bloub-core": `${import.meta.dirname}/packages/core/src`,
+          },
         },
         test: {
           name: "browser",

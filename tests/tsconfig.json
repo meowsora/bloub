@@ -6,6 +6,7 @@
     "jsx": "react-jsx",
     "allowArbitraryExtensions": true,
     "paths": {
+      "@core/*": ["../packages/core/src/*"],
       "@meowsora/bloub-core": ["../packages/core/src/index.ts"],
       "@meowsora/bloub-core/player": ["../packages/core/src/player/index.ts"]
     }

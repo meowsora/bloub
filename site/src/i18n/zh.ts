@@ -43,6 +43,18 @@ const zh: typeof en = {
   play: "播放",
   pause: "暂停",
 
+  download: "下载",
+  downloadAvatar: "下载头像",
+  format: "格式",
+  animatedWebP: "动态 WebP",
+  loopHint: "在透明背景上循环播放所选状态或动作。",
+  fixedVoiceHint: "语音强度已固定。如需头像随说话节奏变化，请在头像设置中将语音强度切换为“自动”。",
+  posterHint: "将所选状态或动作的代表帧保存为透明背景图片。",
+  exporting: "正在导出…",
+  cancel: "取消",
+  webpUnavailable: "当前浏览器无法生成 WebP。可以选择 PNG 保存静态头像。",
+  exportFailed: "头像导出失败，请尝试缩小尺寸或刷新页面。",
+
   shape: "形状",
   material: "材质",
   color: "颜色",

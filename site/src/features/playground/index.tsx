@@ -12,6 +12,7 @@ import type { Settings } from "@/settings";
 import { useMedia } from "@/theme";
 
 import { Controls } from "./controls";
+import { ExportDialog } from "./export/dialog";
 
 const compactQuery = "(max-width: 959px)";
 
@@ -87,14 +88,14 @@ function Playground() {
           </div>
         </div>
 
-        <div className="flex items-center justify-center gap-0.75 py-1 *:h-9 *:rounded-full *:text-[13px] max-sm:*:px-2.25 max-sm:*:text-xs wide:gap-2 wide:pt-3.5 low-landscape:flex-wrap *:data-[variant=ghost]:text-muted-foreground *:data-[variant=ghost]:hover:text-foreground">
+        <div className="flex flex-wrap items-center justify-center gap-0.75 py-1 *:h-9 *:rounded-full *:text-[13px] max-sm:*:px-2.25 max-sm:*:text-xs wide:gap-2 wide:pt-3.5 *:data-[variant=ghost]:text-muted-foreground *:data-[variant=ghost]:hover:text-foreground">
           <ActionButton variant="ghost" onClick={() => pause(!paused)}>
             {paused ? (
               <PlayIcon data-icon="inline-start" />
             ) : (
               <PauseIcon data-icon="inline-start" />
             )}
-            {paused ? t.play : t.pause}
+            <span className="max-[360px]:sr-only">{paused ? t.play : t.pause}</span>
           </ActionButton>
 
           <ActionButton
@@ -105,8 +106,10 @@ function Playground() {
             }}
           >
             <RotateCcwIcon data-icon="inline-start" />
-            {t.replay}
+            <span className="max-[360px]:sr-only">{t.replay}</span>
           </ActionButton>
+
+          <ExportDialog settings={settings} direction={side} />
 
           {compact && !sheetOpen && (
             <ActionButton onClick={() => setSheetOpen(true)}>
