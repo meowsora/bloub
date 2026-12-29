@@ -38,6 +38,8 @@ interface AvatarOptions {
   follow?: boolean | undefined;
   /** Suspend playback and input. Mounting paused shows the state's poster. */
   paused?: boolean | undefined;
+  /** Most redraws per second while playing. Defaults to the display's refresh rate. */
+  maxFps?: number | undefined;
   /** Custom material or loader failure, including recoverable fallbacks. */
   onMaterialError?: ((error: MaterialError) => void) | undefined;
   /** Called once per renderer status change, with the cause of a failure if there is one. */

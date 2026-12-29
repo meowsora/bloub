@@ -24,13 +24,14 @@ See [Component props](/docs/props/) for canvas styling and refs.
 
 ## Playback [#playback]
 
-| Option                        | Type         | Default   | Description                                           |
-| ----------------------------- | ------------ | --------- | ----------------------------------------------------- |
-| [state](/docs/states/)        | StateValue   | idle      | Loop until the state changes                          |
-| [level](/docs/level/)         | number       | undefined | Voice level from 0 to 1. Starts in preview if omitted |
-| [speech](/docs/level/#speech) | SpeechTiming | undefined | Audio position and accent times for nods during speak |
-| [follow](/docs/gaze/#follow)  | boolean      | false     | Track the pointer in supported states                 |
-| [paused](/docs/controls/)     | boolean      | false     | Freeze the clock and suspend input                    |
+| Option                        | Type         | Default   | Description                                                 |
+| ----------------------------- | ------------ | --------- | ----------------------------------------------------------- |
+| [state](/docs/states/)        | StateValue   | idle      | Loop until the state changes                                |
+| [level](/docs/level/)         | number       | undefined | Voice level from 0 to 1. Starts in preview if omitted       |
+| [speech](/docs/level/#speech) | SpeechTiming | undefined | Audio position and accent times for nods during speak       |
+| [follow](/docs/gaze/#follow)  | boolean      | false     | Track the pointer in supported states                       |
+| [paused](/docs/controls/)     | boolean      | false     | Freeze the clock and suspend input                          |
+| maxFps                        | number       | undefined | Redraw limit per second while playing. Unlimited if omitted |
 
 ## Callbacks [#callbacks]
 

@@ -32,6 +32,7 @@ const FIELDS = Object.keys({
   size: true,
   paused: true,
   follow: true,
+  maxFps: true,
   level: true,
   speech: true,
   onMaterialError: true,
@@ -56,6 +57,7 @@ interface Scene {
 interface ResolvedOptions {
   readonly scene: Scene;
   readonly level: number | undefined;
+  readonly maxFps: number | undefined;
   readonly speech: SpeechTiming | undefined;
   readonly onRenderStatus: AvatarOptions["onRenderStatus"];
   readonly onMaterialError: AvatarOptions["onMaterialError"];
@@ -113,7 +115,7 @@ function resolveScene(options: AvatarOptions, previous?: Scene): Scene {
 
 function resolveOptions(options: AvatarOptions, previous?: ResolvedOptions): ResolvedOptions {
   checkFields(options, FIELDS, "avatar");
-  const { level, speech, onRenderStatus, onMaterialError } = options;
+  const { level, maxFps, speech, onRenderStatus, onMaterialError } = options;
   if (onRenderStatus !== undefined && typeof onRenderStatus !== "function") {
     throw new TypeError("Expected an onRenderStatus function");
   }
@@ -123,9 +125,13 @@ function resolveOptions(options: AvatarOptions, previous?: ResolvedOptions): Res
   if (level !== undefined) {
     checkNumber(level, "level", 0, 1);
   }
+  if (maxFps !== undefined) {
+    checkNumber(maxFps, "maxFps", Number.MIN_VALUE);
+  }
   return {
     scene: resolveScene(options, previous?.scene),
     level,
+    maxFps,
     speech: speech === undefined ? undefined : resolveSpeech(speech, previous?.speech),
     onRenderStatus,
     onMaterialError,

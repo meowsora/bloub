@@ -115,6 +115,23 @@ test("a touch that begins and ends between frames reaches the material exactly o
   expect(drawBody.mock.calls[1]![0].contact).toBeNull();
 });
 
+test("maxFps limits redraws while playing without slowing or delaying anything else", async () => {
+  const drawBody = vi.fn<(input: BodyInput) => void>();
+  const material = defineMaterial({ create: () => ({ drawBody }) });
+  const avatar = await mount({ material, paused: false, maxFps: 10 });
+  drawBody.mockClear();
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+
+  const clocks = drawBody.mock.calls.map(([input]) => input.clock);
+  expect(clocks.length).toBeGreaterThan(5);
+  expect(clocks.length).toBeLessThanOrEqual(11);
+  expect(clocks.at(-1)! - clocks[0]!).toBeGreaterThan(0.5);
+  expect(() => avatar.update({ material, maxFps: 0 })).toThrow(RangeError);
+
+  avatar.update({ material, size: 96, paused: true, maxFps: 0.1 });
+  await expect.poll(() => drawBody.mock.lastCall?.[0].size, { timeout: 500 }).toBe(96);
+});
+
 test("only playing plush reserves single-finger drags and keeps pinch zoom", async () => {
   const avatar = await mount({ material: "plush", paused: false });
   const { style } = avatar.canvas;

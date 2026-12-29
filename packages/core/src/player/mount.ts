@@ -10,7 +10,7 @@ import type { ResolvedOptions } from "./options.js";
 import { trackPointer } from "./pointer.js";
 import { createSampler } from "./sampler.js";
 import type { GestureRequest } from "./sampler.js";
-import { subscribeFrames } from "./scheduler.js";
+import { createPacer, subscribeFrames } from "./scheduler.js";
 import { createSelection } from "./selection.js";
 import type { AvatarOptions, MountedAvatar, RenderStatus } from "./types.js";
 import { fitBuffer, watchViewport } from "./viewport.js";
@@ -53,6 +53,7 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions = {}): Mo
   let restartPending = false;
   let queuedGesture: GestureRequest | undefined;
   let destroyed = false;
+  const pacer = createPacer();
   let device: DeviceConnection | undefined;
   resize();
   try {
@@ -92,6 +93,7 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions = {}): Mo
   function stop() {
     unsubscribe?.();
     unsubscribe = undefined;
+    pacer.reset();
     sampler.suspend();
     pointer.stop();
   }
@@ -168,6 +170,10 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions = {}): Mo
     if (!canvas.isConnected || !viewport?.visible) {
       return deactivate();
     }
+    // A held frame is a single redraw, so the limit never delays it.
+    if (!options.scene.paused && !pacer.due(ms, options.maxFps)) {
+      return;
+    }
 
     // A single scene owns every callback until its frame finishes.
     rendering = true;
@@ -221,7 +227,10 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions = {}): Mo
     const { size } = options.scene;
     canvas.style.width = `${size}px`;
     canvas.style.height = `${size}px`;
-    fitBuffer(canvas, size);
+    // A resized buffer is blank until the next draw.
+    if (fitBuffer(canvas, size)) {
+      pacer.reset();
+    }
   }
 
   /** Apply the latest eligible trigger to the scene that will actually be sampled. */
@@ -290,6 +299,7 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions = {}): Mo
     viewport = watchViewport(canvas, {
       onResize() {
         if (fitBuffer(canvas, options.scene.size)) {
+          pacer.reset();
           schedule();
         }
       },

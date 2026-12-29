@@ -23,6 +23,7 @@ const options = {
   color: preset as PropType<AvatarOptions["color"]>,
   follow: Boolean as PropType<AvatarOptions["follow"]>,
   paused: Boolean as PropType<AvatarOptions["paused"]>,
+  maxFps: Number as PropType<AvatarOptions["maxFps"]>,
   onMaterialError: Function as PropType<AvatarOptions["onMaterialError"]>,
   onRenderStatus: Function as PropType<AvatarOptions["onRenderStatus"]>,
 } satisfies Record<keyof AvatarOptions, unknown>;
