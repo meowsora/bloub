@@ -22,12 +22,18 @@
 
 | Tool                        | Effect                                                                                   |
 | --------------------------- | ---------------------------------------------------------------------------------------- |
-| p.wave(phase?, cycles?)     | Smooth wave from 0 to 1 and back                                                         |
-| p.bump(a, b, c, d)          | Rise, hold and release between four progress points                                      |
+| p.wave(options?)            | Smooth wave from 0 to 1 and back                                                         |
+| p.bump(options)             | Rise, hold and release between four progress points                                      |
 | p.move(fields)              | Merge body offsets across calls. Use radii for `x` and `y`, clockwise degrees for `turn` |
 | p.aim(target, weight?)      | Blend toward the supplied gaze angles                                                    |
 | p.eye(side, patch, weight?) | Adjust individual eye fields                                                             |
 | p.close(side, amount)       | Close the selected eyes by a fraction                                                    |
+
+`p.wave()` runs one cycle. Use `p.wave({ cycles: 3 })` for three cycles. The optional `phase` shifts the wave in turns and defaults to 0.
+
+`p.bump({ peak: 0.3, release: 0.55 })` rises from 0 to full strength at 30% progress, holds through 55%, then falls to 0. The optional `start` and `end` default to 0 and 1. Use `0 <= start < peak <= release < end <= 1`. Set `peak` and `release` equal to skip the hold.
+
+Existing calls to `p.wave(phase, cycles)` and `p.bump(start, peak, release, end)` still work.
 
 For `move`, `scale` must be positive, `squash` greater than −1 and `ground` between 0 and 1. Read `p.eyes` and `p.gaze`, or adjust `p.gap`. For voice input, `p.level` is the smoothed level and `p.input` is the live input weight. The level can be `undefined`.
 

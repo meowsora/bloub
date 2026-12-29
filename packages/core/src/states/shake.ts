@@ -31,7 +31,7 @@ const shake = createClip({
     const head = frame.direction * swing(progress);
     const lead = GAZE_LEAD * Math.sin(Math.PI * progress);
     const gaze = frame.direction * swing(progress + lead);
-    const hold = frame.bump(0, 0.14, 0.77, 1);
+    const hold = frame.bump({ peak: 0.14, release: 0.77 });
 
     frame.aim(
       frame.gaze.yaw * (1 - GAZE.centering * hold) + GAZE.yaw * gaze * frame.gain,

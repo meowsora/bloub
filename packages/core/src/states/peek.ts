@@ -19,12 +19,12 @@ const peek = createClip({
   takeover: 0.66,
   protectBlink: { until: 0.55 },
   pose(_progress, frame) {
-    const hide = frame.bump(0, 0.19, 0.25, 0.6);
-    const emerge = frame.bump(0.235, 0.501, 0.659, 0.98);
-    const spin = frame.bump(0.303, 0.551, 0.697, 1);
-    const firstLid = frame.bump(0.044, 0.154, 0.2, 0.297);
-    const secondLid = frame.bump(0.061, 0.171, 0.34, 0.477);
-    const gaze = frame.bump(0.169, 0.335, 0.692, 0.916);
+    const hide = frame.bump({ peak: 0.19, release: 0.25, end: 0.6 });
+    const emerge = frame.bump({ start: 0.235, peak: 0.501, release: 0.659, end: 0.98 });
+    const spin = frame.bump({ start: 0.303, peak: 0.551, release: 0.697 });
+    const firstLid = frame.bump({ start: 0.044, peak: 0.154, release: 0.2, end: 0.297 });
+    const secondLid = frame.bump({ start: 0.061, peak: 0.171, release: 0.34, end: 0.477 });
+    const gaze = frame.bump({ start: 0.169, peak: 0.335, release: 0.692, end: 0.916 });
 
     const side = frame.direction;
     const curious = frame.expression === "curious";

@@ -21,11 +21,11 @@ const listen = createClip({
   poster: 0.55,
   pose(_progress, frame) {
     const preview =
-      0.74 * frame.bump(0.04, 0.142, 0.22, 0.38) +
-      frame.bump(0.43, 0.48, 0.65, 0.78) +
-      0.61 * frame.bump(0.79, 0.836, 0.86, 0.98);
+      0.74 * frame.bump({ start: 0.04, peak: 0.142, release: 0.22, end: 0.38 }) +
+      frame.bump({ start: 0.43, peak: 0.48, release: 0.65, end: 0.78 }) +
+      0.61 * frame.bump({ start: 0.79, peak: 0.836, release: 0.86, end: 0.98 });
     const volume = lerp(preview, frame.level ?? 0, frame.input);
-    const breath = frame.wave(0, 2);
+    const breath = frame.wave({ cycles: 2 });
 
     frame.aim(GAZE.yaw + GAZE.lean * volume, GAZE.pitch + GAZE.breath * breath, 0.96, GAZE.roll);
     frame.liftEyes(LIFT.rest + LIFT.extra * volume);

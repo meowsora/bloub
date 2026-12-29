@@ -16,8 +16,10 @@ const glance = createClip({
   direction: "opposite",
   pose(_progress, frame) {
     const side = frame.direction;
-    const gaze = frame.bump(0, 0.271, 0.498, 0.868);
-    const turn = frame.bump(0.1, 0.318, 0.523, 0.963) - 0.073 * frame.bump(0.75, 0.889, 0.889, 1);
+    const gaze = frame.bump({ peak: 0.271, release: 0.498, end: 0.868 });
+    const turn =
+      frame.bump({ start: 0.1, peak: 0.318, release: 0.523, end: 0.963 }) -
+      0.073 * frame.bump({ start: 0.75, peak: 0.889, release: 0.889 });
 
     frame.aim(
       GAZE.yaw * side,
@@ -33,7 +35,7 @@ const glance = createClip({
       ground: 0,
     });
     if (frame.expression === "curious") {
-      frame.liftEyes(0.66 * frame.bump(0.03, 0.16, 0.26, 0.49));
+      frame.liftEyes(0.66 * frame.bump({ start: 0.03, peak: 0.16, release: 0.26, end: 0.49 }));
     }
   },
 });

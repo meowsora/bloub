@@ -19,10 +19,10 @@ const startle = createClip({
   takeover: 0.76,
   protectBlink: { until: 0.62 },
   pose(_progress, frame) {
-    const charge = frame.bump(0, 0.077, 0.077, 0.163);
-    const recoil = frame.bump(0.048, 0.232, 0.406, 0.877);
-    const alert = frame.bump(0.012, 0.158, 0.507, 0.961);
-    const settle = frame.bump(0.64, 0.81, 0.81, 1);
+    const charge = frame.bump({ peak: 0.077, release: 0.077, end: 0.163 });
+    const recoil = frame.bump({ start: 0.048, peak: 0.232, release: 0.406, end: 0.877 });
+    const alert = frame.bump({ start: 0.012, peak: 0.158, release: 0.507, end: 0.961 });
+    const settle = frame.bump({ start: 0.64, peak: 0.81, release: 0.81 });
 
     frame.aim(GAZE.yaw, GAZE.pitch, 0.63 * alert, GAZE.roll);
     if (frame.expression === "smile") {
@@ -45,7 +45,7 @@ const startle = createClip({
       ground: 0,
     });
     if (frame.expression === "surprise") {
-      frame.gap += EYES.gap * frame.bump(0.087, 0.18, 0.42, 0.75);
+      frame.gap += EYES.gap * frame.bump({ start: 0.087, peak: 0.18, release: 0.42, end: 0.75 });
     }
   },
 });

@@ -15,10 +15,10 @@ const tilt = createClip({
   takeover: 0.2,
   pose(_progress, frame) {
     const turn =
-      frame.bump(0.1, 0.338, 0.638, 0.965) -
-      0.107 * frame.bump(0, 0.104, 0.104, 0.212) -
-      0.05 * frame.bump(0.771, 0.889, 0.889, 1);
-    const gaze = frame.bump(0, 0.187, 0.731, 1);
+      frame.bump({ start: 0.1, peak: 0.338, release: 0.638, end: 0.965 }) -
+      0.107 * frame.bump({ peak: 0.104, release: 0.104, end: 0.212 }) -
+      0.05 * frame.bump({ start: 0.771, peak: 0.889, release: 0.889 });
+    const gaze = frame.bump({ peak: 0.187, release: 0.731 });
     const pitch = frame.expression === "curious" ? GAZE.curiousPitch : GAZE.pitch;
 
     frame.aim(
@@ -35,7 +35,7 @@ const tilt = createClip({
       ground: HEAD.ground,
     });
     if (frame.expression === "unsure") {
-      const lift = GAZE.lift * frame.bump(0.08, 0.27, 0.56, 0.94);
+      const lift = GAZE.lift * frame.bump({ start: 0.08, peak: 0.27, release: 0.56, end: 0.94 });
       frame.changeEyes((eye, index) => (index === 0 ? { ...eye, dy: (eye.dy ?? 0) - lift } : eye));
     }
   },

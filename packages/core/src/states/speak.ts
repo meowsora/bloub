@@ -23,8 +23,13 @@ const speak = createClip({
   pose(_progress, frame) {
     const level = frame.level ?? 0;
     // Audio owns the rhythm once connected. A late word has the same weight as the first.
-    const opening = lerp(frame.bump(0, 0.138, 0.188, 0.417), level, frame.input);
-    const ending = (1 - frame.input) * frame.bump(0.456, 0.612, 0.708, 0.963);
+    const opening = lerp(
+      frame.bump({ peak: 0.138, release: 0.188, end: 0.417 }),
+      level,
+      frame.input,
+    );
+    const ending =
+      (1 - frame.input) * frame.bump({ start: 0.456, peak: 0.612, release: 0.708, end: 0.963 });
     frame.aim(
       OPENING.yaw * opening + ENDING.yaw * ending,
       REST_PITCH + OPENING.pitch * opening + ENDING.pitch * ending,
@@ -38,9 +43,14 @@ const speak = createClip({
     frame.shut(lerp(previewBlink, liveBlink, frame.input));
 
     // Keep the foot and the direction of lean stable across the pause.
-    const presence = lerp(frame.bump(0, 0.13, 0.81, 1), level, frame.input);
-    const first = lerp(frame.bump(0.016, 0.166, 0.21, 0.455), level, frame.input);
-    const second = (1 - frame.input) * frame.bump(0.472, 0.648, 0.721, 0.974);
+    const presence = lerp(frame.bump({ peak: 0.13, release: 0.81 }), level, frame.input);
+    const first = lerp(
+      frame.bump({ start: 0.016, peak: 0.166, release: 0.21, end: 0.455 }),
+      level,
+      frame.input,
+    );
+    const second =
+      (1 - frame.input) * frame.bump({ start: 0.472, peak: 0.648, release: 0.721, end: 0.974 });
     frame.move({
       x: FIRST.x * first + SECOND.x * second,
       turn: PRESENCE.turn * presence + FIRST.turn * first + SECOND.turn * second,

@@ -18,16 +18,19 @@ const stretch = createClip({
   takeover: 0.86,
   protectBlink: { until: 0.83 },
   pose(_progress, frame) {
-    const coil = frame.bump(0, 0.135, 0.135, 0.311);
-    const reach = frame.bump(0.148, 0.442, 0.572, 0.827);
-    const bend = frame.bump(0.307, 0.583, 0.616, 0.88);
-    const sigh = frame.bump(0.677, 0.814, 0.82, 1);
-    const closed = frame.bump(0.037, 0.213, 0.627, 0.825);
+    const coil = frame.bump({ peak: 0.135, release: 0.135, end: 0.311 });
+    const reach = frame.bump({ start: 0.148, peak: 0.442, release: 0.572, end: 0.827 });
+    const bend = frame.bump({ start: 0.307, peak: 0.583, release: 0.616, end: 0.88 });
+    const sigh = frame.bump({ start: 0.677, peak: 0.814, release: 0.82 });
+    const closed = frame.bump({ start: 0.037, peak: 0.213, release: 0.627, end: 0.825 });
 
     frame.shut(closed, -1, "reach");
     frame.aim(0, PITCH.lift, closed, 0);
     if (frame.expression === "drowsy") {
-      frame.aim(frame.gaze.yaw, frame.gaze.pitch + PITCH.dip * frame.bump(0.71, 0.806, 0.832, 1));
+      frame.aim(
+        frame.gaze.yaw,
+        frame.gaze.pitch + PITCH.dip * frame.bump({ start: 0.71, peak: 0.806, release: 0.832 }),
+      );
     }
     frame.move({
       x: LEAN * bend,

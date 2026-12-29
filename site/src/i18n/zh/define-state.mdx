@@ -22,12 +22,18 @@
 
 | 工具                        | 作用                                                               |
 | --------------------------- | ------------------------------------------------------------------ |
-| p.wave(phase?, cycles?)     | 从 0 升到 1 再回落的平滑波形                                       |
-| p.bump(a, b, c, d)          | 在四个进度点之间依次进入、保持、退出                               |
+| p.wave(options?)            | 从 0 升到 1 再回落的平滑波形                                       |
+| p.bump(options)             | 在四个进度点之间依次进入、保持、退出                               |
 | p.move(fields)              | 按字段合并多次调用。`x`、`y` 以参考半径为单位，`turn` 为顺时针角度 |
 | p.aim(target, weight?)      | 按权重转向指定视线                                                 |
 | p.eye(side, patch, weight?) | 调整指定眼睛的部分字段                                             |
 | p.close(side, amount)       | 按比例闭合指定眼睛                                                 |
+
+`p.wave()` 默认振荡一次，`p.wave({ cycles: 3 })` 表示振荡三次。可选的 `phase` 按完整周期的比例指定相位偏移，默认为 0。
+
+`p.bump({ peak: 0.3, release: 0.55 })` 从 0 开始上升，在进度 30% 时达到峰值，保持到 55% 后回落至 0。`start` 和 `end` 默认为 0 和 1。参数需满足 `0 <= start < peak <= release < end <= 1`。将 `peak` 和 `release` 设为相同值可以跳过保持阶段。
+
+原有的 `p.wave(phase, cycles)` 和 `p.bump(start, peak, release, end)` 仍然可用。
 
 `move` 的 `scale` 必须为正数，`squash` 大于 −1，`ground` 介于 0 和 1 之间。可以读取 `p.eyes`、`p.gaze`，也可以调整 `p.gap`。`p.level` 为平滑后的语音强度，`p.input` 为实时输入权重。未接入音源时强度可能为 `undefined`。
 

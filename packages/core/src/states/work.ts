@@ -25,8 +25,10 @@ const work = createClip({
       0.63 * ease(progress, 0.524, 0.594) +
       0.29 * ease(progress, 0.684, 0.747) -
       0.92 * ease(progress, 0.809, 0.886);
-    const lineDrop = frame.bump(0.38, 0.457, 0.783, 0.864);
-    const scan = frame.bump(0.109, 0.35, 0.36, 0.526) + frame.bump(0.53, 0.756, 0.8, 0.967);
+    const lineDrop = frame.bump({ start: 0.38, peak: 0.457, release: 0.783, end: 0.864 });
+    const scan =
+      frame.bump({ start: 0.109, peak: 0.35, release: 0.36, end: 0.526 }) +
+      frame.bump({ start: 0.53, peak: 0.756, release: 0.8, end: 0.967 });
 
     frame.aim(
       GAZE.yaw + GAZE.sweep * (firstLine + secondLine),

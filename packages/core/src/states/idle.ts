@@ -16,8 +16,10 @@ const idle = createClip({
   poster: 0,
   follow: true,
   pose(_progress, frame) {
-    const breath = 0.62 * frame.wave(0, 2) + 0.38 * frame.wave(0, 3);
-    const drift = frame.bump(0.12, 0.19, 0.337, 0.43) - frame.bump(0.635, 0.68, 0.81, 0.93);
+    const breath = 0.62 * frame.wave({ cycles: 2 }) + 0.38 * frame.wave({ cycles: 3 });
+    const drift =
+      frame.bump({ start: 0.12, peak: 0.19, release: 0.337, end: 0.43 }) -
+      frame.bump({ start: 0.635, peak: 0.68, release: 0.81, end: 0.93 });
 
     frame.move({
       x: DRIFT.x * drift,

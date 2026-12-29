@@ -15,10 +15,10 @@ const think = createClip({
   morph: 0.32,
   poster: 0.57,
   pose(_progress, frame) {
-    const gaze = frame.bump(0.31, 0.394, 0.675, 0.797);
-    const head = frame.bump(0.325, 0.459, 0.691, 0.867);
-    const dip = frame.bump(0.47, 0.61, 0.69, 0.755);
-    const breath = frame.wave(0.05, 2);
+    const gaze = frame.bump({ start: 0.31, peak: 0.394, release: 0.675, end: 0.797 });
+    const head = frame.bump({ start: 0.325, peak: 0.459, release: 0.691, end: 0.867 });
+    const dip = frame.bump({ start: 0.47, peak: 0.61, release: 0.69, end: 0.755 });
+    const breath = frame.wave({ phase: 0.05, cycles: 2 });
 
     frame.aim(
       GAZE.yaw + GAZE.sweep * gaze,

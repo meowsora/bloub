@@ -13,9 +13,9 @@ const wink = createClip({
   takeover: 0,
   protectBlink: { until: 1, tail: 0.12 },
   pose(_progress, frame) {
-    const closure = frame.bump(0.063, 0.263, 0.45, 0.76);
-    const tip = frame.bump(0.008, 0.339, 0.466, 0.973);
-    const rebound = frame.bump(0.7, 0.837, 0.837, 1);
+    const closure = frame.bump({ start: 0.063, peak: 0.263, release: 0.45, end: 0.76 });
+    const tip = frame.bump({ start: 0.008, peak: 0.339, release: 0.466, end: 0.973 });
+    const rebound = frame.bump({ start: 0.7, peak: 0.837, release: 0.837 });
     const side = frame.expression === "unsure" ? -1 : 1;
 
     frame.shut(closure, Number(side > 0), "wink");

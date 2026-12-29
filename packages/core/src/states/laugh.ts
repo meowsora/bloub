@@ -19,9 +19,9 @@ const laugh = createClip({
   takeover: 0.51,
   protectBlink: { until: 0.8 },
   pose(_progress, frame) {
-    const grin = frame.bump(0, 0.169, 0.636, 0.991);
-    const first = frame.bump(0.054, 0.222, 0.236, 0.379);
-    const second = 0.67 * frame.bump(0.339, 0.501, 0.523, 0.713);
+    const grin = frame.bump({ peak: 0.169, release: 0.636, end: 0.991 });
+    const first = frame.bump({ start: 0.054, peak: 0.222, release: 0.236, end: 0.379 });
+    const second = 0.67 * frame.bump({ start: 0.339, peak: 0.501, release: 0.523, end: 0.713 });
     const beat = first + second;
     const intensity =
       frame.expression === "concern" ? 0.36 : frame.expression === "firm" ? 0.67 : 0.92;

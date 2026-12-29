@@ -66,6 +66,20 @@ type Movement = Partial<Omit<Stance, "ground">> & { ground?: number | "plant" };
 
 type Closure = "blink" | "wink" | keyof typeof LIDS;
 
+/** Normalized progress points. The rise starts at 0 and the release ends at 1 by default. */
+interface BumpTiming {
+  start?: number;
+  peak: number;
+  release: number;
+  end?: number;
+}
+
+/** Phase offset in turns and number of oscillations per clip. */
+interface WaveTiming {
+  phase?: number;
+  cycles?: number;
+}
+
 interface Timing {
   /** Fraction of the clip, from 0 to 1. */
   progress: number;
@@ -84,12 +98,17 @@ function createPose(
   const { look } = appearance;
   const { expression, gain } = profile;
   const { progress, duration, elapsed, takeover } = time;
-  const bump = (start: number, peak: number, release: number, end: number) =>
-    pulse(progress, start, peak, release, end);
-  const wave = (phase = 0, cycles = 1) => (1 - Math.cos(TAU * (cycles * progress + phase))) / 2;
+
+  function bump({ start = 0, peak, release, end = 1 }: BumpTiming) {
+    return pulse(progress, start, peak, release, end);
+  }
+
+  function wave({ phase = 0, cycles = 1 }: WaveTiming) {
+    return (1 - Math.cos(TAU * (cycles * progress + phase))) / 2;
+  }
 
   const base = appearance.stance ?? NEUTRAL;
-  const strength = appearance.stance ? bump(0, TAKEOVER_PEAK, TAKEOVER_RELEASE, 1) : 1;
+  const strength = appearance.stance ? bump({ peak: TAKEOVER_PEAK, release: TAKEOVER_RELEASE }) : 1;
   const displacement = takeover * strength;
   const keep = 1 - displacement;
 
@@ -265,4 +284,4 @@ function createPose(
 type Performance = ReturnType<typeof createPose>;
 
 export { createPose };
-export type { Appearance, Performance, Pose };
+export type { Appearance, Performance, Pose, BumpTiming, WaveTiming };

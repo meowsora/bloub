@@ -25,18 +25,18 @@ const hop = createClip({
   loop: false,
   takeover: 0.82,
   pose(progress, frame) {
-    const coil = frame.bump(0, 0.141, 0.146, 0.305);
-    const push = frame.bump(0.158, 0.322, 0.322, 0.452);
-    const land = frame.bump(0.626, 0.769, 0.769, 0.903);
-    const rebound = frame.bump(0.811, 0.909, 0.909, 1);
+    const coil = frame.bump({ peak: 0.141, release: 0.146, end: 0.305 });
+    const push = frame.bump({ start: 0.158, peak: 0.322, release: 0.322, end: 0.452 });
+    const land = frame.bump({ start: 0.626, peak: 0.769, release: 0.769, end: 0.903 });
+    const rebound = frame.bump({ start: 0.811, peak: 0.909, release: 0.909 });
 
     // Round just the contact frames, leaving the center of the arc ballistic.
     const flight = clamp((progress - TAKEOFF) / AIR_TIME);
     const edge = Math.min(flight, 1 - flight);
     const phase = edge < CONTACT ? (edge ** 2 * (2 - edge / CONTACT)) / CONTACT : edge;
     const height = 4 * phase * (1 - phase);
-    const rise = frame.bump(0.05, 0.25, 0.355, 0.716);
-    const stretch = frame.bump(0.514, 0.621, 0.63, 0.767);
+    const rise = frame.bump({ start: 0.05, peak: 0.25, release: 0.355, end: 0.716 });
+    const stretch = frame.bump({ start: 0.514, peak: 0.621, release: 0.63, end: 0.767 });
 
     frame.aim(frame.gaze.yaw, frame.gaze.pitch + PITCH.rise * rise + PITCH.land * land);
     frame.move({
@@ -52,7 +52,8 @@ const hop = createClip({
       ground: 1 - height,
     });
     if (frame.expression === "smile") {
-      const bend = SMILE_BEND * frame.bump(0.161, 0.355, 0.55, 0.715);
+      const bend =
+        SMILE_BEND * frame.bump({ start: 0.161, peak: 0.355, release: 0.55, end: 0.715 });
       frame.changeEyes((eye) => ({ ...eye, bend: (eye.bend ?? 0) + bend }));
     }
   },

@@ -85,7 +85,7 @@ const customizationSamples = {
   duration: 0.8,
   protectBlink: { until: 0.8 },
   pose(_t, p) {
-    const amount = p.bump(0, 0.3, 0.55, 1);
+    const amount = p.bump({ peak: 0.3, release: 0.55 });
     p.move({ turn: 8 * p.direction * amount });
     p.aim({ pitch: -12 }, amount);
     p.close("both", 0.45 * amount);

@@ -6,7 +6,7 @@ import type { EyeShape, Face, HeadGaze } from "../geometry/face.js";
 import { checkDefinition, checkFields, checkNumber } from "../validation.js";
 import { createClip } from "./define.js";
 import type { Clip } from "./define.js";
-import type { Performance } from "./poses.js";
+import type { BumpTiming, Performance, WaveTiming } from "./poses.js";
 
 /** Opaque clip identity, independent of labels or preset names. */
 const CLIP = Symbol("clip");
@@ -24,7 +24,11 @@ interface MotionPose {
   readonly gaze: HeadGaze;
   readonly eyes: Face["eyes"];
   gap: number;
+  /** Smooth oscillation with phase in turns and one cycle by default. */
+  wave(options: WaveTiming): number;
   wave(phase?: number, cycles?: number): number;
+  /** Rise, hold and fall over normalized progress. The outer bounds default to 0 and 1. */
+  bump(options: BumpTiming): number;
   bump(start: number, peak: number, release: number, end: number): number;
   /** Merge offsets in radii, clockwise turn in degrees and unitless weights. */
   move(fields: Partial<Stance>): void;
@@ -132,8 +136,34 @@ function source<T extends object>(
       ...extras(frame),
       level: frame.level,
       input: frame.input,
-      wave: frame.wave,
-      bump: frame.bump,
+      wave(value: number | WaveTiming = 0, frequency: number = 1) {
+        if (typeof value === "number") {
+          return frame.wave({ phase: value, cycles: frequency });
+        }
+        checkFields(value, ["phase", "cycles"], "wave");
+        const { phase = 0, cycles = 1 } = value;
+        return frame.wave({
+          phase: checkNumber(phase, "phase"),
+          cycles: checkNumber(cycles, "cycles"),
+        });
+      },
+      bump(...args: [BumpTiming] | [number, number, number, number]) {
+        if (args.length === 4) {
+          const [start, peak, release, end] = args;
+          return frame.bump({ start, peak, release, end });
+        }
+        const [timing] = args;
+        checkFields(timing, ["start", "peak", "release", "end"], "bump");
+        const { start = 0, peak, release, end = 1 } = timing;
+        checkNumber(start, "start", 0, 1);
+        checkNumber(peak, "peak", 0, 1);
+        checkNumber(release, "release", 0, 1);
+        checkNumber(end, "end", 0, 1);
+        if (start >= peak || peak > release || release >= end) {
+          throw new RangeError("Expected start < peak <= release < end");
+        }
+        return frame.bump({ start, peak, release, end });
+      },
       get gaze() {
         return frame.gaze;
       },
