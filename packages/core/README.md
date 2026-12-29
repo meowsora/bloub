@@ -16,16 +16,12 @@ import { mountAvatar } from "@meowsora/bloub-core/player";
 const canvas = document.createElement("canvas");
 document.body.append(canvas);
 
-const options = { shape: "cloud", size: 128 };
-const avatar = mountAvatar(canvas, options);
+const avatar = mountAvatar(canvas, { shape: "cloud", size: 128 });
 
 canvas.onclick = () => avatar.play("wink");
 
 export function setThinking(isThinking) {
-  avatar.update({
-    ...options,
-    state: isThinking ? "think" : "idle",
-  });
+  avatar.patch({ state: isThinking ? "think" : "idle" });
 }
 
 export function dispose() {
@@ -34,7 +30,7 @@ export function dispose() {
 }
 ```
 
-`avatar.update(options)` replaces the entire configuration. The example spreads `options` into each update to keep the shape and size. Call `dispose()` to release the player’s resources and remove the canvas.
+`avatar.patch(options)` changes only the supplied fields. Pass `undefined` to clear a field. Use `avatar.update(options)` to replace the entire configuration. Call `dispose()` to release the player’s resources and remove the canvas.
 
 ## Sample a frame
 

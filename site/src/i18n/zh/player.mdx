@@ -4,9 +4,13 @@
 
 <Snippet name="player" />
 
+## patch [#patch]
+
+`avatar.patch(options)` 只修改传入的字段。同一帧内连续调用时，每次都基于上一次有效请求。例如，`avatar.patch({ level: 0.6 })` 会保留原有状态、尺寸和主题。显式传入 `undefined` 可以清除字段。配置按顶层字段浅合并，修改 `speech` 时需要传入完整对象。
+
 ## update [#update]
 
-`avatar.update(options)` 替换整份 [AvatarOptions](/zh/docs/options/) 配置，省略的字段会恢复默认值。示例中的 `setThinking` 通过展开 `options` 保留形状和尺寸。
+`avatar.update(options)` 替换整份 [AvatarOptions](/zh/docs/options/) 配置，省略的字段会恢复默认值。
 
 等效更新会保留播放进度。多次更新可以合并到同一显示帧。在 `pose` 或 `drawBody` 中发起的更新从下一帧生效。当前帧仍使用原来的状态回调和错误回调。
 
@@ -26,4 +30,4 @@
 
 移除或替换画布前调用 `avatar.destroy()`，停止播放并释放事件监听器、观察器和渲染资源。使用 [`BloubBot`](/zh/docs/component/) 时，组件卸载后会自动释放这些资源。
 
-通用的 `AvatarHandle` 提供只读的 `canvas`、`play` 和 `replay`。`MountedAvatar` 还提供 `update` 和 `destroy`。
+通用的 `AvatarHandle` 提供只读的 `canvas`、`play` 和 `replay`。`MountedAvatar` 还提供 `patch`、`update` 和 `destroy`。

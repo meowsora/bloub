@@ -20,16 +20,12 @@ const scripts = {
 const canvas = document.createElement("canvas");
 document.body.append(canvas);
 
-const options = { shape: "cloud", size: 128 };
-const avatar = mountAvatar(canvas, options);
+const avatar = mountAvatar(canvas, { shape: "cloud", size: 128 });
 
 canvas.onclick = () => avatar.play("wink");
 
 export function setThinking(isThinking) {
-  avatar.update({
-    ...options,
-    state: isThinking ? "think" : "idle",
-  });
+  avatar.patch({ state: isThinking ? "think" : "idle" });
 }
 
 export function dispose() {
@@ -44,7 +40,7 @@ document.body.append(canvas);
 ${options};
 
 const avatar = mountAvatar(canvas, options);
-avatar.update({ ...options, theme: "dark" });`,
+avatar.patch({ theme: "dark" });`,
   engine: `import { createEngine } from "@meowsora/bloub-core";
 
 const engine = createEngine({ shape: "cloud", face: "smile", state: "think" });

@@ -1,8 +1,8 @@
 [BloubBot](/docs/component/) and [mountAvatar](/docs/player/) share `AvatarOptions` for appearance, playback and callbacks. In TypeScript, import the type from your component package or `@meowsora/bloub-core/player`.
 
-Every field is optional. Omitting a field or passing `undefined` selects its default. Invalid values throw before the update takes effect.
+Every field is optional. Passing `undefined` selects its default. Omitted fields reset to their defaults except in `patch()`, which preserves them. Invalid values throw before the update takes effect.
 
-This example reuses one configuration and switches to the dark theme. Spread the options onto the component or use `v-bind` in Vue. In Vanilla, [`update()`](/docs/player/#update) replaces the entire configuration, so include the fields you want to keep.
+This example reuses one configuration and switches to the dark theme. Spread the options onto the component or use `v-bind` in Vue. In Vanilla, [`patch()`](/docs/player/#patch) changes just the theme and [`update()`](/docs/player/#update) replaces the entire configuration.
 
 <Snippet name="options" />
 

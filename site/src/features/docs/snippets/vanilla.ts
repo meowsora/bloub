@@ -8,11 +8,10 @@ document.body.append(canvas);`;
 const vanilla = {
   level: `${setup}
 
-const options = { state: "speak", size: 96 };
-const bot = mountAvatar(canvas, options);
+const bot = mountAvatar(canvas, { state: "speak", size: 96 });
 
 export function setLevel(level) {
-  bot.update({ ...options, level });
+  bot.patch({ level });
 }`,
   speech: `${setup}
 
@@ -21,8 +20,7 @@ const secondSentence = 3.12;
 const bot = mountAvatar(canvas, { state: "speak" });
 
 export function syncReply(time, level, ended) {
-  bot.update({
-    state: "speak",
+  bot.patch({
     expression: time < secondSentence ? "concern" : "smile",
     level,
     speech: { time, accents, ended },
@@ -55,7 +53,7 @@ function setPaused(value) {
   paused = value;
   wink.disabled = value;
   pause.textContent = value ? "Resume" : "Pause";
-  bot.update({ state: "think", paused });
+  bot.patch({ paused });
 }`,
   render: `${setup}
 
@@ -85,12 +83,11 @@ export function setShape(id) {
 setShape("cloud");`,
   colors: `${setup}
 
-const options = { shape: "cloud", size: 96 };
-const bot = mountAvatar(canvas, options);
+const bot = mountAvatar(canvas, { shape: "cloud", size: 96 });
 
 export function setTheme(theme) {
   canvas.dataset.theme = theme;
-  bot.update({ ...options, theme });
+  bot.patch({ theme });
 }
 
 setTheme("dark");`,

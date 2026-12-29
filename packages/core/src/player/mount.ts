@@ -37,6 +37,11 @@ function unavailable(
         current = resolveOptions(props, current);
       }
     },
+    patch(props) {
+      if (current) {
+        current = resolveOptions(props, current, "patch");
+      }
+    },
     play() {},
     replay() {},
     destroy() {
@@ -262,6 +267,12 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions = {}): Mo
     }
   }
 
+  function patch(props: AvatarOptions) {
+    if (!destroyed) {
+      request(resolveOptions(props, requested, "patch"));
+    }
+  }
+
   function replay() {
     if (!destroyed) {
       request(requested, true);
@@ -302,7 +313,7 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions = {}): Mo
     throw cause;
   }
 
-  return { canvas, update, replay, play, destroy };
+  return { canvas, update, patch, replay, play, destroy };
 }
 
 export { mountAvatar };

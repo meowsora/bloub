@@ -1,8 +1,8 @@
 [BloubBot](/zh/docs/component/) 和 [mountAvatar](/zh/docs/player/) 共用 `AvatarOptions`，用它配置头像的外观、播放行为和回调。TypeScript 用户可以从对应的组件包或 `@meowsora/bloub-core/player` 导入这个类型。
 
-所有字段都可选。省略字段或传入 `undefined` 时使用默认值。无效参数会在更新生效前抛出异常。
+所有字段都可选。传入 `undefined` 时使用默认值。`patch()` 会保留省略的字段，其他调用会将其恢复为默认值。无效参数会在更新生效前抛出异常。
 
-示例复用一份配置并切换到深色主题。组件可以直接展开配置，Vue 使用 `v-bind`。Vanilla 的 [`update()`](/zh/docs/player/#update) 会替换整份配置，更新时要保留仍需使用的字段。
+示例复用一份配置并切换到深色主题。组件可以直接展开配置，Vue 使用 `v-bind`。Vanilla 示例使用 [`patch()`](/zh/docs/player/#patch) 单独更新主题。要替换整份配置，可调用 [`update()`](/zh/docs/player/#update)。
 
 <Snippet name="options" />
 
