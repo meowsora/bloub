@@ -109,6 +109,10 @@ const customizationSamples = {
         const amount = contact?.pressed ? options.strength : 0;
         const [r, g, b] = colors.body;
         paint.body([r, g + (1 - g) * amount, b]);
+        paint.path("M -16 28 C -10 40 10 40 16 28", {
+          stroke: colors.eyes,
+          strokeWidth: 5,
+        });
         paint.eyes(colors.eyes);
       },
     };

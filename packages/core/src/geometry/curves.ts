@@ -1,13 +1,19 @@
 import type { Point } from "./silhouette.js";
 
-/** A closed run of cubic Béziers. Keep the first anchor of each segment only once. */
-function sampleCubics(controls: readonly Point[], steps: number): Point[] {
+/** Sample each segment up to, but excluding, its final anchor. */
+function sampleCubics(
+  controls: readonly Point[],
+  curveSteps: number,
+  lineSteps = curveSteps,
+): Point[] {
   const points: Point[] = [];
   for (let i = 0; i < controls.length - 1; i += 3) {
     const start = controls[i]!;
     const first = controls[i + 1]!;
     const second = controls[i + 2]!;
     const end = controls[i + 3]!;
+    // The path parser reuses the anchors as both handles of an explicit line.
+    const steps = first === start && second === end ? lineSteps : curveSteps;
 
     for (let j = 0; j < steps; j++) {
       const t = j / steps;

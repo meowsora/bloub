@@ -118,5 +118,5 @@ function sameColors(a: AvatarColors, b: AvatarColors) {
   return a === b || ROLES.every((role) => a[role].every((v, i) => v === b[role][i]));
 }
 
-export { COLORS, DEFAULT_COLOR, defineColor, resolveColor, sameColors };
-export type { Theme, ColorId, PaletteColor, ColorOptions, CustomColor, ColorValue };
+export { COLORS, DEFAULT_COLOR, defineColor, resolveColor, sameColors, isHex, rgb };
+export type { Hex, Theme, ColorId, PaletteColor, ColorOptions, CustomColor, ColorValue };

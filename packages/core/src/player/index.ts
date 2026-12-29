@@ -18,3 +18,4 @@ export type {
   BodyInput,
 } from "../materials/custom.js";
 export type { Paint } from "../webgl/paint.js";
+export type { PathData, PathStyle } from "../webgl/paint-path.js";

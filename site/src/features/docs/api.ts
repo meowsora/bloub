@@ -43,7 +43,7 @@ const player: Section[] = [
     types: "CustomMaterial ConfiguredMaterial MaterialDefinition",
   },
   { id: "define-material", anchor: "create", types: "MaterialContext MaterialRenderer" },
-  { id: "define-material", anchor: "drawbody", types: "BodyInput Paint" },
+  { id: "define-material", anchor: "drawbody", types: "BodyInput Paint PathData PathStyle" },
   { id: "define-material", anchor: "errors", types: "MaterialError" },
 ];
 

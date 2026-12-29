@@ -1,4 +1,4 @@
-Import `defineMaterial` from your component package or, in Vanilla, from `@meowsora/bloub-core/player`. This material adds green to the body while you press the canvas. The built-in `paint` helpers draw the current silhouette and eyes.
+Import `defineMaterial` from your component package or, in Vanilla, from `@meowsora/bloub-core/player`. This material adds green to the body while you press the canvas. The built-in `paint` helpers draw the body, a curved smile and the eyes in order.
 
 <Snippet name="define-material" />
 
@@ -37,7 +37,7 @@ Draw the body and eyes in this callback. Each `BodyInput` belongs to one frame.
 
 | Input             | Meaning                                                                                |
 | ----------------- | -------------------------------------------------------------------------------------- |
-| paint             | `Paint` provides `body(rgb)` and `eyes(rgb)`                                           |
+| paint             | `Paint` provides `body(rgb)`, `path(data, style)` and `eyes(rgb)`                      |
 | colors            | `AvatarColors` has `body` and `eyes`, each an `Rgb` triple with components from 0 to 1 |
 | frame             | Read-only [projected frame](/docs/frame/). The eye list may be empty                   |
 | options, instance | Current parameter values and an identity for per-avatar resources                      |
@@ -52,6 +52,24 @@ Read `state` directly in `drawBody({ paint, colors, state })`. For example, `pai
 Built-in states use their string IDs. For a [custom state](/docs/define-state/), compare the original object by reference, such as `state === waiting`. The first frame of a transition exposes the destination state. A one-time action such as `play("wink")` keeps the selected state.
 
 The context may be shared. Bind your own WebGL resources and use premultiplied alpha. Rebind them after using `paint`. Load trusted rendering code only.
+
+## paint.path [#path]
+
+Use `paint.path(data, style)` inside `drawBody`. Each call follows the animated body transform. Draw a marking after the body, then draw the eyes over it.
+
+`PathData` accepts a string with one contour or an array of `[x, y]` pairs. Use explicit absolute `M`, `L` and cubic `C` commands with spaces or commas between coordinates. Fills close automatically. To close a stroke, append `Z` or repeat the first point. Coordinates start at the body center, with positive Y down and 100 units per reference radius.
+
+| PathStyle      | Meaning                                                                                            |
+| -------------- | -------------------------------------------------------------------------------------------------- |
+| fill, stroke   | Supply at least one `Rgb` triple or six-digit hex color. The stroke draws over the fill.           |
+| strokeWidth    | Positive width in design units, default 1. Requires a stroke.                                      |
+| scaleX, scaleY | Scale around the origin before translation. Negative values mirror the path. Width stays constant. |
+| x, y           | Translation in design units, default 0.                                                            |
+| clip           | Use `"body"` to trim a marking to the silhouette. Omit it for outward details such as whiskers.    |
+
+For example, `paint.path("M -20 -110 L 0 -60 L 20 -110 Z", { fill: "#7587a2", clip: "body" })` paints a stripe. `paint.path([[75, 10], [115, 5]], { stroke: colors.eyes, strokeWidth: 4 })` adds a whisker.
+
+Use at least two points for a stroke or three for a fill. Each draw supports up to 80 points after sampling. Lines add one endpoint each. Cubics share the remaining budget at 3–12 steps per curve. Reuse strings for static paths. Invalid input triggers a material draw error.
 
 ## Cleanup [#cleanup]
 

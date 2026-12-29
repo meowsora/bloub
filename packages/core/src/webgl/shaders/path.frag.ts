@@ -1,4 +1,5 @@
 import { MAX_PATH_POINTS } from "../../constants.js";
+import { bodyProfile } from "./body.frag.js";
 
 const pathDistance: string = /* glsl */ `#version 300 es
 precision highp float;
@@ -16,10 +17,10 @@ uniform float count;
 uniform vec3 tint;
 out vec4 result;
 
-float distanceToPath(vec2 position, out vec2 normal) {
+float distanceToPath(vec2 position, out vec2 normal, bool closed) {
   bool inside = false;
   int n = int(count);
-  vec2 a = points[n - 1];
+  vec2 a = closed ? points[n - 1] : points[0];
   float nearest = MAX_DISTANCE_SQUARED;
   vec2 delta = vec2(0.0);
 
@@ -47,6 +48,10 @@ float distanceToPath(vec2 position, out vec2 normal) {
   return signedDistance;
 }
 
+float distanceToPath(vec2 position, out vec2 normal) {
+  return distanceToPath(position, normal, true);
+}
+
 float distanceToPath(out vec2 normal) {
   return distanceToPath(p, normal);
 }
@@ -64,4 +69,26 @@ void main() {
 }
 `;
 
-export { pathFragment, pathDistance };
+/** Open strokes measure only authored segments. Fills always include the closing edge. */
+const paintFragment =
+  pathDistance +
+  bodyProfile +
+  /* glsl */ `
+uniform bool closed, clipped;
+uniform float halfWidth;
+
+void main() {
+  vec2 normal;
+  float edge = distanceToPath(p, normal, closed);
+  float distanceToInk = halfWidth > 0.0 ? abs(edge) - halfWidth : edge;
+  float pixel = length(vec2(dot(normal, dFdx(p)), dot(normal, dFdy(p))));
+  float w = ANTIALIAS_HALF_WIDTH * max(pixel, MIN_PIXEL_WIDTH);
+  float mask = 1.0 - smoothstep(-w, w, distanceToInk);
+  if (clipped) {
+    mask *= coverage(length(p) - radiusAt(p));
+  }
+  result = vec4(tint, 1.0) * mask;
+}
+`;
+
+export { pathFragment, pathDistance, paintFragment };

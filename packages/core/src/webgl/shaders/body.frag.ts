@@ -1,24 +1,12 @@
 import { RADIAL_SAMPLES, TAU } from "../../constants.js";
 
-const bodyFragment: string = /* glsl */ `#version 300 es
-precision highp float;
-
+/** Share the exact interpolated body boundary between fills and clipped details. */
+const bodyProfile = /* glsl */ `
 const int RADIAL_SAMPLES = ${RADIAL_SAMPLES};
 const float TAU = ${TAU};
-const float ANTIALIAS_HALF_WIDTH = 0.69;
-const float MIN_PIXEL_WIDTH = 1e-6;
 const float ANGLE_EPSILON = 1e-8;
 
-in vec2 p;
 uniform vec4 radii[RADIAL_SAMPLES / 4];
-uniform vec3 ink;
-out vec4 result;
-
-float coverage(float distanceToEdge) {
-  vec2 gradient = vec2(dFdx(distanceToEdge), dFdy(distanceToEdge));
-  float w = ANTIALIAS_HALF_WIDTH * max(length(gradient), MIN_PIXEL_WIDTH);
-  return 1.0 - smoothstep(-w, w, distanceToEdge);
-}
 
 float sampleAt(int index) {
   int wrapped = index & (RADIAL_SAMPLES - 1);
@@ -41,10 +29,28 @@ float radiusAt(vec2 v) {
   return b + t * (m0 + t * (quadratic + t * cubic));
 }
 
+float coverage(float distanceToEdge) {
+  vec2 gradient = vec2(dFdx(distanceToEdge), dFdy(distanceToEdge));
+  float w = ANTIALIAS_HALF_WIDTH * max(length(gradient), MIN_PIXEL_WIDTH);
+  return 1.0 - smoothstep(-w, w, distanceToEdge);
+}
+`;
+
+const bodyFragment = /* glsl */ `#version 300 es
+precision highp float;
+
+const float ANTIALIAS_HALF_WIDTH = 0.69;
+const float MIN_PIXEL_WIDTH = 1e-6;
+
+${bodyProfile}
+in vec2 p;
+uniform vec3 ink;
+out vec4 result;
+
 void main() {
   float mask = coverage(length(p) - radiusAt(p));
   result = vec4(ink, 1.0) * mask;
 }
 `;
 
-export { bodyFragment };
+export { bodyFragment, bodyProfile };

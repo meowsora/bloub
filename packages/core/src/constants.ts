@@ -23,7 +23,7 @@ const TAU = Math.PI * 2;
  */
 const RADIAL_SAMPLES = 512;
 
-/** Eye vertices per path. Supplies MAX_PATH_POINTS in webgl/shaders/path.frag.ts and materials/sticker/body.frag.ts. */
+/** Maximum vertices per eye or painted path. Supplies MAX_PATH_POINTS in webgl/shaders/path.frag.ts and materials/sticker/body.frag.ts. */
 const MAX_PATH_POINTS = 80;
 
 /** Antialiasing padding in device pixels. Covers ANTIALIAS_HALF_WIDTH in the fragment shaders. */

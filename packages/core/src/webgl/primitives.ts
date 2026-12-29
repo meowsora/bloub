@@ -50,13 +50,21 @@ function createPrimitives(gl: WebGL2RenderingContext) {
     );
   }
 
-  function uploadPath(program: Program, points: readonly Point[], margin: number) {
+  function uploadPath(
+    program: Program,
+    points: readonly Point[],
+    margin: number,
+    local?: Omit<Transform, "roll">,
+  ) {
     let left = Infinity;
     let right = -Infinity;
     let top = Infinity;
     let bottom = -Infinity;
     for (let i = 0; i < points.length; i++) {
-      const { x, y } = points[i]!;
+      // Transform cached points directly into the shared upload buffer.
+      const point = points[i]!;
+      const x = local ? point.x * local.scaleX + local.x : point.x;
+      const y = local ? point.y * local.scaleY + local.y : point.y;
       coordinates[i * 2] = x;
       coordinates[i * 2 + 1] = y;
       left = Math.min(left, x);
@@ -65,7 +73,7 @@ function createPrimitives(gl: WebGL2RenderingContext) {
       bottom = Math.max(bottom, y);
     }
 
-    // Limit the distance calculation to the bounding box of this eye.
+    // Limit the distance calculation to the bounding box of this path.
     program.use();
     program.set(
       "bounds",

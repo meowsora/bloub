@@ -61,6 +61,8 @@ export type {
   MaterialError,
   BodyInput,
   Paint,
+  PathData,
+  PathStyle,
   AvatarHandle,
   MaterialId,
   RenderStatus,

@@ -1,4 +1,4 @@
-使用框架时从对应的组件包导入 `defineMaterial`。Vanilla 从 `@meowsora/bloub-core/player` 导入。按下画布时，示例会增加身体颜色中的绿色分量。内置的 `paint` 工具负责绘制当前轮廓和眼睛。
+使用框架时从对应的组件包导入 `defineMaterial`。Vanilla 从 `@meowsora/bloub-core/player` 导入。按下画布时，示例会增加身体颜色中的绿色分量。内置的 `paint` 工具依次绘制身体、微笑曲线和眼睛。
 
 <Snippet name="define-material" />
 
@@ -37,7 +37,7 @@ const strongerTint = tint.with({ strength: 0.8 });
 
 | 输入              | 说明                                                                            |
 | ----------------- | ------------------------------------------------------------------------------- |
-| paint             | `Paint` 提供 `body(rgb)` 和 `eyes(rgb)`                                         |
+| paint             | `Paint` 提供 `body(rgb)`、`path(data, style)` 和 `eyes(rgb)`                    |
 | colors            | `AvatarColors` 包含 `body` 和 `eyes`，每个都是三个分量在 0 到 1 之间的 `Rgb` 值 |
 | frame             | 只读的[投影帧](/zh/docs/frame/)，眼睛列表可能为空                               |
 | options, instance | 当前参数，以及用于区分每个头像的实例对象                                        |
@@ -52,6 +52,24 @@ const strongerTint = tint.with({ strength: 0.8 });
 内置状态返回字符串 ID。[自定义状态](/zh/docs/define-state/)返回原始对象，可用 `state === waiting` 比较引用。过渡的第一帧就能读到目标状态。播放 `play("wink")` 等一次性动作时，选定的状态保持不变。
 
 上下文可能共享。请绑定自己的 WebGL 资源，使用预乘透明度混合。使用 `paint` 后重新绑定自己的资源。只加载可信的渲染代码。
+
+## paint.path [#path]
+
+在 `drawBody` 中调用 `paint.path(data, style)`，路径会跟随身体一起运动。绘制花纹时，先画身体，再画花纹，最后把眼睛画在上面。
+
+`PathData` 接受单条路径字符串或 `[x, y]` 坐标对数组。每段都要写明绝对坐标命令 `M`、`L` 或三次贝塞尔命令 `C`，坐标之间用空格或逗号分隔。填充时自动闭合。要闭合描边，请在末尾加上 `Z` 或重复第一个点。坐标原点位于身体中心，Y 轴向下，100 个设计单位对应一个参考半径。
+
+| PathStyle      | 说明                                                                  |
+| -------------- | --------------------------------------------------------------------- |
+| fill、stroke   | 至少提供一种颜色，支持 `Rgb` 三元组或六位十六进制颜色。先填充再描边。 |
+| strokeWidth    | 描边宽度，单位为设计单位，默认为 1。必须为正数且与描边一起使用。      |
+| scaleX、scaleY | 先围绕原点缩放，再平移。负数表示镜像，描边宽度不变。                  |
+| x、y           | 平移量，单位为设计单位，默认为 0。                                    |
+| clip           | 使用 `"body"` 将花纹裁剪到轮廓内。省略后可以画出伸到脸外的胡须。      |
+
+例如，`paint.path("M -20 -110 L 0 -60 L 20 -110 Z", { fill: "#7587a2", clip: "body" })` 可以画出额头条纹。`paint.path([[75, 10], [115, 5]], { stroke: colors.eyes, strokeWidth: 4 })` 可以添加一根胡须。
+
+描边至少需要两个点，填充至少需要三个点。每条路径采样后最多支持 80 个点。每条直线增加一个端点，三次贝塞尔曲线平分剩余的采样额度，每段采样 3 至 12 步。静态路径可以复用同一个字符串。输入不合法时会触发材质绘制错误。
 
 ## 资源清理 [#cleanup]
 
