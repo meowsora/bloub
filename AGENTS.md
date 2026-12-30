@@ -13,10 +13,10 @@ Follow these standards when working on Bloub.
 7. Do not introduce circular dependencies.
 8. Write Tailwind CSS classes directly on elements. Put only essential shared styles in the CSS entry file. Never store shared class strings in variables.
 9. Bloub does not support server-side rendering (SSR).
-10. Breaking changes are allowed before the first release. Remove legacy code and do not preserve compatibility with incorrect usage.
+10. Breaking changes are always allowed. Never preserve support for old usage patterns. Remove obsolete code and compatibility layers completely, and update all affected call sites, tests, and documentation.
 11. Keep unit, integration, and visual tests in the root `tests/` directory. Run them with `pnpm test`.
 12. Use JSON, TypeScript, or another suitable format for project configuration. Do not use JavaScript.
-13. Prefer tool defaults. Avoid unnecessary overrides such as setting a custom port for Vite.
+13. Prefer tool defaults. Avoid unnecessary overrides such as setting a custom port for Astro.
 14. Use English in every file except localization files in packages that support multiple languages.
 15. Keep all text concise and self-explanatory, including comments and documentation.
 16. Review every export. Remove unused exports unless the package is intended for publication and consumers need them in its public API.
@@ -26,6 +26,8 @@ Follow these standards when working on Bloub.
 20. Prefix standalone async calls with `void` to show that you intentionally ignore the returned promise.
 21. Check whether a bug stems from the architecture or code organization. If so, fix the underlying design even if that requires breaking changes. Avoid accumulating patches and compatibility workarounds.
 22. Never use corner quotation marks (`U+300C` and `U+300D`) anywhere in the repository.
+23. Prefer functional programming. Use classes only when necessary.
+24. Assume callers follow the declared TypeScript types. Avoid runtime checks, compatibility branches, and defensive fallbacks for cases those types already rule out.
 
 ## Git Branch
 
