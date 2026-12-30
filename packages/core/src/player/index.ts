@@ -10,10 +10,10 @@ export { matrix } from "../materials/matrix/index.js";
 export type { MaterialValue, MaterialError } from "../materials/material.js";
 export { defineMaterial } from "../materials/custom.js";
 export type {
-  ConfiguredMaterial,
+  CustomMaterial,
   MaterialDefinition,
   MaterialRenderer,
   MaterialContext,
-  BodyInput,
+  DrawInput,
 } from "../materials/custom.js";
 export type { Paint } from "../webgl/paint.js";

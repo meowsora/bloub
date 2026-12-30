@@ -73,7 +73,7 @@ function createMatrix({ gl, primitives, program }: SurfaceContext): Surface {
   const eyes = program(quadVertex, eyeFragment);
 
   return {
-    drawBody({ frame, colors, pixel, size }) {
+    draw({ frame, colors, pixel, size }) {
       const color = toEmission(colors.body);
       const tint = lerp(PANEL_FLOOR, 1, Math.max(...colors.body));
       const panel: Rgb = [color[0] * tint, color[1] * tint, color[2] * tint];

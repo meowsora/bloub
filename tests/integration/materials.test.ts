@@ -2,14 +2,14 @@ import { expect, onTestFinished, test, vi } from "vitest";
 
 import { defineAction, defineState } from "../../packages/core/src/index.js";
 import { defineMaterial, flat, mountAvatar, plush } from "../../packages/core/src/player/index.js";
-import type { BodyInput } from "../../packages/core/src/player/index.js";
+import type { DrawInput } from "../../packages/core/src/player/index.js";
 import { mount } from "../mount.js";
 
 test("a direct draw callback receives the current palette and reuses the avatar instance", async () => {
   const draw = vi.fn();
   const tint = defineMaterial({
     defaults: { strength: 0.5 },
-    drawBody({ paint, colors, instance, options }) {
+    draw({ paint, colors, instance, options }) {
       paint.body(colors.body);
       paint.eyes(colors.eyes);
       draw(instance, options.strength);
@@ -25,9 +25,9 @@ test("a direct draw callback receives the current palette and reuses the avatar 
 });
 
 test("a failed switch stops rendering and releases both materials", async () => {
-  const drawBody = vi.fn();
+  const draw = vi.fn();
   const dispose = vi.fn();
-  const previous = defineMaterial({ create: () => ({ drawBody, dispose }) });
+  const previous = defineMaterial({ create: () => ({ draw, dispose }) });
   const avatar = await mount({ material: previous });
   const cause = new Error("Material unavailable");
   const cleanup = vi.fn();
@@ -45,7 +45,7 @@ test("a failed switch stops rendering and releases both materials", async () => 
   expect(onMaterialError).toHaveBeenCalledExactlyOnceWith({ phase: "create", material, cause });
   expect(cleanup).toHaveBeenCalledTimes(1);
   expect(dispose).toHaveBeenCalledTimes(1);
-  expect(drawBody).toHaveBeenCalledTimes(1);
+  expect(draw).toHaveBeenCalledTimes(1);
 });
 
 test("a release failure identifies the old material and still runs its cleanup", async () => {
@@ -53,7 +53,7 @@ test("a release failure identifies the old material and still runs its cleanup",
   const dispose = vi.fn();
   const material = defineMaterial({
     create: () => ({
-      drawBody: vi.fn(),
+      draw: vi.fn(),
       release() {
         throw cause;
       },
@@ -73,16 +73,16 @@ test("a release failure identifies the old material and still runs its cleanup",
 });
 
 test("two avatars share GPU resources but release their own instances independently", async () => {
-  const drawBody = vi.fn<(input: BodyInput) => void>();
+  const draw = vi.fn<(input: DrawInput) => void>();
   const release = vi.fn();
   const dispose = vi.fn();
-  const create = vi.fn(() => ({ drawBody, release, dispose }));
+  const create = vi.fn(() => ({ draw, release, dispose }));
   const material = defineMaterial({ create });
   const first = await mount({ material });
   const second = await mount({ material });
 
-  const left = drawBody.mock.calls[0]![0].instance;
-  const right = drawBody.mock.calls[1]![0].instance;
+  const left = draw.mock.calls[0]![0].instance;
+  const right = draw.mock.calls[1]![0].instance;
   expect(create).toHaveBeenCalledTimes(1);
   expect(left).not.toBe(right);
   first.destroy();
@@ -95,31 +95,31 @@ test("two avatars share GPU resources but release their own instances independen
 });
 
 test("changing material parameters reuses the existing instance", async () => {
-  const drawBody = vi.fn<(input: BodyInput<{ depth: number }>) => void>();
-  const material = defineMaterial({ defaults: { depth: 1 }, create: () => ({ drawBody }) });
+  const draw = vi.fn<(input: DrawInput<{ depth: number }>) => void>();
+  const material = defineMaterial({ defaults: { depth: 1 }, create: () => ({ draw }) });
   const avatar = await mount({ material });
-  const instance = drawBody.mock.lastCall![0].instance;
+  const instance = draw.mock.lastCall![0].instance;
 
   avatar.update({ material: material.with({ depth: 2 }), paused: true });
-  await expect.poll(() => drawBody.mock.lastCall?.[0].options.depth).toBe(2);
-  expect(drawBody.mock.lastCall![0].instance).toBe(instance);
+  await expect.poll(() => draw.mock.lastCall?.[0].options.depth).toBe(2);
+  expect(draw.mock.lastCall![0].instance).toBe(instance);
   expect(material.options.depth).toBe(1);
 });
 
 test("paused materials receive the selected state independently of their own options", async () => {
-  const drawBody = vi.fn<(input: BodyInput<{ state: string }>) => void>();
-  const create = vi.fn(() => ({ drawBody }));
+  const draw = vi.fn<(input: DrawInput<{ state: string }>) => void>();
+  const create = vi.fn(() => ({ draw }));
   const material = defineMaterial({ defaults: { state: "blue" }, create });
   const avatar = await mount({ material });
-  const initial = drawBody.mock.lastCall![0];
+  const initial = draw.mock.lastCall![0];
   expect(initial.state).toBe("idle");
 
   const first = defineState({ name: "waiting", duration: 1, pose: () => undefined });
   const second = defineState({ name: "waiting", duration: 2, pose: () => undefined });
   for (const state of ["think", first, new Proxy(first, {}), second] as const) {
     avatar.update({ material, state, paused: true });
-    await expect.poll(() => drawBody.mock.lastCall?.[0].state).toBe(state);
-    const input = drawBody.mock.lastCall![0];
+    await expect.poll(() => draw.mock.lastCall?.[0].state).toBe(state);
+    const input = draw.mock.lastCall![0];
     expect(input.options.state).toBe("blue");
     expect(input.instance).toBe(initial.instance);
   }
@@ -127,30 +127,30 @@ test("paused materials receive the selected state independently of their own opt
 });
 
 test("the first transition frame and an overlapping action use the target state", async () => {
-  const drawBody = vi.fn<(input: BodyInput) => void>();
-  const material = defineMaterial({ create: () => ({ drawBody }) });
+  const draw = vi.fn<(input: DrawInput) => void>();
+  const material = defineMaterial({ create: () => ({ draw }) });
   const avatar = await mount({ material, state: "idle", paused: false });
   const pose = vi.fn();
-  drawBody.mockClear();
+  draw.mockClear();
   avatar.update({ material, state: "work" });
   avatar.play(defineAction({ duration: 1, pose }));
 
   await expect.poll(() => pose).toHaveBeenCalled();
-  await expect.poll(() => drawBody.mock.calls.length).toBeGreaterThan(1);
-  for (const [input] of drawBody.mock.calls) {
+  await expect.poll(() => draw.mock.calls.length).toBeGreaterThan(1);
+  for (const [input] of draw.mock.calls) {
     expect(input.state).toBe("work");
   }
 });
 
 test("a failed draw releases partial resources and replay retries the requested material", async () => {
   const cleanup = vi.fn();
-  const drawBody = vi.fn().mockImplementationOnce(() => {
+  const draw = vi.fn().mockImplementationOnce(() => {
     throw new Error("First frame failed");
   });
   const material = defineMaterial({
     create({ onDispose }) {
       onDispose(cleanup);
-      return { drawBody };
+      return { draw };
     },
   });
   const avatar = await mount({ material: flat });
@@ -160,7 +160,7 @@ test("a failed draw releases partial resources and replay retries the requested 
   expect(cleanup).toHaveBeenCalledTimes(1);
 
   avatar.replay();
-  await expect.poll(() => drawBody.mock.calls.length).toBe(2);
+  await expect.poll(() => draw.mock.calls.length).toBe(2);
   expect(onMaterialError).toHaveBeenCalledTimes(1);
   avatar.destroy();
   expect(cleanup).toHaveBeenCalledTimes(2);
@@ -171,7 +171,7 @@ test("a failed first draw reports an error until a working material is supplied"
   document.body.append(canvas);
   const cause = new Error("First draw failed");
   const material = defineMaterial({
-    drawBody() {
+    draw() {
       throw cause;
     },
   });
@@ -190,13 +190,13 @@ test("a failed first draw reports an error until a working material is supplied"
 });
 
 test("only the last material selected before the next frame is created", async () => {
-  const create = vi.fn(() => ({ drawBody: vi.fn() }));
-  const drawBody = vi.fn();
+  const create = vi.fn(() => ({ draw: vi.fn() }));
+  const draw = vi.fn();
   const avatar = await mount({ material: flat });
 
   avatar.update({ material: defineMaterial({ create }), paused: true });
-  avatar.update({ material: defineMaterial({ drawBody }), paused: true });
-  await expect.poll(() => drawBody).toHaveBeenCalledTimes(1);
+  avatar.update({ material: defineMaterial({ draw }), paused: true });
+  await expect.poll(() => draw).toHaveBeenCalledTimes(1);
   expect(create).not.toHaveBeenCalled();
 });
 
@@ -234,7 +234,7 @@ test("destroying another avatar during release keeps the device alive through cl
       context = gl;
       onDispose(() => cleanup(gl.isContextLost()));
       return {
-        drawBody: vi.fn(),
+        draw: vi.fn(),
         release: () => other.destroy(),
       };
     },
@@ -259,7 +259,7 @@ test("shared material resources stay live until all nested releases return", asy
         events.push("cleanup");
       });
       return {
-        drawBody: vi.fn(),
+        draw: vi.fn(),
         release() {
           destroyNext();
           events.push(gl.isBuffer(buffer) ? "live" : "deleted");

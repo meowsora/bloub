@@ -88,8 +88,8 @@ test("a running gesture keeps its original duration when the expression changes"
   const idle = createEngine();
   const face = defineExpression({ motion: { durationScale: 2 } });
   avatar.play("hop", 0);
-  avatar.setFace(face, 0.1);
-  idle.setFace(face, 0.1);
+  avatar.setExpression(face, 0.1);
+  idle.setExpression(face, 0.1);
 
   expect(avatar.sample(0.4).transform.y).toBeLessThan(idle.sample(0.4).transform.y);
   expect(avatar.sample(1)).toEqual(idle.sample(1));

@@ -4,20 +4,20 @@ Import `defineMaterial` from your component package or, in Vanilla, from `@meows
 
 ## Parameters [#parameters]
 
-Use `drawBody` directly for drawing, or supply `create` for per-device setup and cleanup. Choose exactly one. Optional `name` labels the definition for debugging. Set `contact: true` to receive pointer input.
+Use `draw` directly for drawing, or supply `create` for per-device setup and cleanup. Choose exactly one. Optional `name` labels the definition for debugging. Set `contact: true` to receive pointer input.
 
-Without `defaults`, the result is a `MaterialValue`. Supplying `defaults` returns a `ConfiguredMaterial` with `.with(patch)`. TypeScript checks the patch against the declared defaults. Changing those values reuses the renderer and the avatar’s instance.
+Without `defaults`, the result is a `MaterialValue`. Supplying `defaults` returns a `CustomMaterial` with `.with(patch)`. TypeScript checks the patch against the declared defaults. Changing those values reuses the renderer and the avatar’s instance.
 
 TypeScript infers the parameter type from `defaults`. For an explicit annotation, use `MaterialDefinition` without parameters or `MaterialDefinition<P>` with a required `defaults` object of type `P`.
 
-In both forms, read the current parameters from `options` in `drawBody`. The player does not bind `this` to the material definition in `create` or the top-level `drawBody`.
+In both forms, read the current parameters from `options` in `draw`. The player does not bind `this` to the material definition in `create` or the top-level `draw`.
 
 This example adds blue even to the default black avatar. Set `strength` between `0` and `1` to control the tint.
 
 ```ts
 const tint = defineMaterial({
   defaults: { strength: 0.4 },
-  drawBody({ paint, colors, options }) {
+  draw({ paint, colors, options }) {
     const [r, g, b] = colors.body;
     paint.body([r, g, b + (1 - b) * options.strength]);
     paint.eyes(colors.eyes);
@@ -29,11 +29,11 @@ const strongerTint = tint.with({ strength: 0.8 });
 
 ## create [#create]
 
-The player calls `create({ gl, onDispose })` synchronously for each device. This `MaterialContext` supplies a WebGL 2 context. Return a `MaterialRenderer` with `drawBody`. Register cleanup as soon as you allocate a resource. If initialization fails, registered callbacks still run in reverse order.
+The player calls `create({ gl, onDispose })` synchronously for each device. This `MaterialContext` supplies a WebGL 2 context. Return a `MaterialRenderer` with `draw`. Register cleanup as soon as you allocate a resource. If initialization fails, registered callbacks still run in reverse order.
 
-## drawBody [#drawbody]
+## draw [#draw]
 
-Draw the body and eyes in this callback. Each `BodyInput` belongs to one frame.
+Draw the body and eyes in this callback. Each `DrawInput` belongs to one frame.
 
 | Input             | Meaning                                                                                |
 | ----------------- | -------------------------------------------------------------------------------------- |
@@ -41,13 +41,13 @@ Draw the body and eyes in this callback. Each `BodyInput` belongs to one frame.
 | colors            | `AvatarColors` has `body` and `eyes`, each an `Rgb` triple with components from 0 to 1 |
 | frame             | Read-only [projected frame](/docs/frame/). The eye list may be empty                   |
 | options, instance | Current parameter values and an identity for per-avatar resources                      |
-| clock, still      | Playback seconds and a flag to suspend simulation                                      |
+| time, paused      | Playback seconds and whether playback is paused                                        |
 | state             | Selected `StateValue`, defaulting to `"idle"`                                          |
 | size              | Side length in CSS pixels                                                              |
 | pixel, viewExtent | Reference radii per buffer pixel and across the short canvas side                      |
 | contact           | `{ x, y, pressed }` relative to the center, or `null` when inactive                    |
 
-Read `state` directly in `drawBody({ paint, colors, state })`. For example, `paint.body(state === "work" ? [0.12, 0.45, 0.96] : colors.body)` changes the body color while working. A material's own `options.state` stays independent.
+Read `state` directly in `draw({ paint, colors, state })`. For example, `paint.body(state === "work" ? [0.12, 0.45, 0.96] : colors.body)` changes the body color while working. A material's own `options.state` stays independent.
 
 Built-in states use their string IDs. For a [custom state](/docs/define-state/), compare the original object by reference, such as `state === waiting`. The first frame of a transition exposes the destination state. A one-time action such as `play("wink")` keeps the selected state.
 

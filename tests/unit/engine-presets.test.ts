@@ -32,21 +32,23 @@ test("preset IDs select the same geometry and expression as catalog entries", ()
     expect(createEngine({ shape: shape.id }).sample(0)).toEqual(createEngine({ shape }).sample(0));
   }
   for (const face of EXPRESSIONS) {
-    expect(createEngine({ face: face.id }).sample(0)).toEqual(createEngine({ face }).sample(0));
+    expect(createEngine({ expression: face.id }).sample(0)).toEqual(
+      createEngine({ expression: face }).sample(0),
+    );
     expect(expressionAt(face.id, "center", 32)).toEqual(expressionAt(face, "center", 32));
   }
 });
 
 test("setting IDs preserves transitions from the visible pose", () => {
-  const ids = createEngine({ shape: "cloud", face: "smile" });
-  const objects = createEngine({ shape: "cloud", face: "smile" });
+  const ids = createEngine({ shape: "cloud", expression: "smile" });
+  const objects = createEngine({ shape: "cloud", expression: "smile" });
   ids.setShape("ghost", 1);
-  ids.setFace("curious", 1);
+  ids.setExpression("curious", 1);
   objects.setShape(
     SHAPES.find((shape) => shape.id === "ghost")!,
     1,
   );
-  objects.setFace(
+  objects.setExpression(
     EXPRESSIONS.find((face) => face.id === "curious")!,
     1,
   );
@@ -82,7 +84,7 @@ test("preset IDs and action directions are constrained at the call site", () => 
     ExpressionValue | ShapeValue | StateValue | ActionValue | ViewValue
   >();
   const engine = createEngine();
-  expectTypeOf(engine.setFace).parameter(0).toEqualTypeOf<ExpressionValue>();
+  expectTypeOf(engine.setExpression).parameter(0).toEqualTypeOf<ExpressionValue>();
   expectTypeOf(engine.setShape).parameter(0).toEqualTypeOf<ShapeValue>();
   expectTypeOf(engine.play).parameter(2).toEqualTypeOf<ActionDirection | undefined>();
   expectTypeOf<ActionDirection>().toEqualTypeOf<"left" | "right">();

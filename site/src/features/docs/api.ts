@@ -40,10 +40,10 @@ const player: Section[] = [
   {
     id: "define-material",
     values: "defineMaterial",
-    types: "ConfiguredMaterial MaterialDefinition",
+    types: "CustomMaterial MaterialDefinition",
   },
   { id: "define-material", anchor: "create", types: "MaterialContext MaterialRenderer" },
-  { id: "define-material", anchor: "drawbody", types: "BodyInput Paint" },
+  { id: "define-material", anchor: "draw", types: "DrawInput Paint" },
   { id: "define-material", anchor: "errors", types: "MaterialError" },
 ];
 
@@ -88,7 +88,7 @@ const engine: PackageGroup = {
     { id: "shapes", types: "Shape" },
     { id: "expressions", types: "Expression" },
     { id: "colors", types: "PaletteColor" },
-    { id: "define-material", anchor: "drawbody", types: "Rgb AvatarColors" },
+    { id: "define-material", anchor: "draw", types: "Rgb AvatarColors" },
     { id: "geometry", anchor: "shapegeometry", types: "ShapeGeometry" },
     { id: "geometry", anchor: "face", types: "Face HeadGaze" },
     { id: "geometry", anchor: "eyeshape", types: "EyeShape" },

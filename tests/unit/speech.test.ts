@@ -92,7 +92,9 @@ test("a custom state with a voice accent nods on the stressed word", () => {
   const pose = () => undefined;
   const speaking = defineState({ duration: 1, voice: { accent: "nod" }, pose });
   const silent = defineState({ duration: 1, pose });
-  const [avatar, still] = [speaking, silent].map((state) => createEngine({ state, face }));
+  const [avatar, still] = [speaking, silent].map((state) =>
+    createEngine({ state, expression: face }),
+  );
   const rest = still!.sample(0);
 
   for (const engine of [avatar!, still!]) {

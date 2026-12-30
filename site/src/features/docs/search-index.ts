@@ -54,7 +54,7 @@ const anchors: Partial<Record<Chapter, Record<string, string[]>>> = {
   "define-material": {
     errors: ["onMaterialError"],
     create: ["onDispose"],
-    drawbody: ["drawBody"],
+    draw: ["draw"],
     cleanup: ["release", "dispose"],
   },
   exports: Object.fromEntries(

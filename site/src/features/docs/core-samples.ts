@@ -47,14 +47,14 @@ const avatar = mountAvatar(canvas, options);
 avatar.update({ ...options, theme: "dark" });`,
   engine: `import { createEngine } from "@meowsora/bloub-core";
 
-const engine = createEngine({ shape: "cloud", face: "smile", state: "think" });
+const engine = createEngine({ shape: "cloud", expression: "smile", state: "think" });
 engine.play("wink", 1);
 
 const frame = engine.sample(1.16, 128);`,
   "expression-at": `import { createEngine, expressionAt } from "@meowsora/bloub-core";
 
-const face = expressionAt("smile", "center", 32);
-const engine = createEngine({ face });
+const expression = expressionAt("smile", "center", 32);
+const engine = createEngine({ expression });
 const frame = engine.sample(0);`,
 };
 
@@ -127,7 +127,7 @@ const face = {
   eyes: [eye, eye],
 };
 
-const engine = createEngine({ shape, face });
+const engine = createEngine({ shape, expression: face });
 const frame = engine.sample(0, 96);`,
   motion: `import {
   ACTIONS,
@@ -136,17 +136,17 @@ const frame = engine.sample(0, 96);`,
 } from "@meowsora/bloub-core";
 
 const action = ACTIONS.find((item) => item.id === "nod");
-const face = EXPRESSIONS.find((item) => item.id === "drowsy");
-const offset = action.posterFor(face);
+const expression = EXPRESSIONS.find((item) => item.id === "drowsy");
+const offset = action.posterFor(expression);
 
-const engine = createEngine({ face });
+const engine = createEngine({ expression });
 const start = 1;
 
 engine.play(action.id, start);
 const frame = engine.sample(start + offset, 96);`,
   frame: `import { createEngine } from "@meowsora/bloub-core";
 
-const engine = createEngine({ shape: "cloud", face: "smile", state: "think" });
+const engine = createEngine({ shape: "cloud", expression: "smile", state: "think" });
 const { transform, body, eyes } = engine.sample(0.4, 96);
 
 const outline = body.radii.map((radius, i) => {

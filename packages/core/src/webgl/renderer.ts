@@ -98,7 +98,7 @@ function createRenderer(gl: WebGL2RenderingContext) {
       primitives.bind();
       gl.viewport(0, 0, drawingBufferWidth, drawingBufferHeight);
       gl.clear(gl.COLOR_BUFFER_BIT);
-      entry.surface.drawBody({ ...input, instance, pixel });
+      entry.surface.draw({ ...input, instance, pixel });
     } catch (cause) {
       if (!gl.isContextLost()) {
         onError(entry ? "draw" : "create", cause);

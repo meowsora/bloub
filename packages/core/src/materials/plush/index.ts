@@ -109,8 +109,8 @@ function createPlush(context: SurfaceContext): Surface {
   }
 
   return {
-    drawBody(input) {
-      const { frame, colors, pixel, clock } = input;
+    draw(input) {
+      const { frame, colors, pixel, time } = input;
       const { transform } = frame;
       const scale = Math.sqrt(transform.scaleX * transform.scaleY);
       const pixels = (VIEW_EXTENT * scale) / pixel;
@@ -129,7 +129,7 @@ function createPlush(context: SurfaceContext): Surface {
         );
         surface.set("uScene", transform.x, transform.y, sx, sy);
         surface.set("uTurn", Math.cos(transform.roll), Math.sin(transform.roll));
-        surface.set("uTime", clock);
+        surface.set("uTime", time);
         surface.set("uDrift", ...brush.drift);
         surface.set("uPixel", pixel / Math.min(sx, sy));
         surface.set("uCompact", compact);

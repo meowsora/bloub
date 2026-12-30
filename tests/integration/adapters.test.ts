@@ -8,7 +8,7 @@ import { expect, onTestFinished, test, vi } from "vitest";
 import { createApp, h, ref } from "vue";
 
 import { defineMaterial } from "../../packages/core/src/player/index.js";
-import type { AvatarOptions, BodyInput } from "../../packages/core/src/player/index.js";
+import type { AvatarOptions, DrawInput } from "../../packages/core/src/player/index.js";
 
 async function react(target: HTMLElement, options: AvatarOptions) {
   const { BloubBot } = await import("../../packages/react/src/index.js");
@@ -73,20 +73,20 @@ test.each([
   const target = document.createElement("div");
   document.body.append(target);
   onTestFinished(() => target.remove());
-  const drawBody = vi.fn<(input: BodyInput) => void>();
+  const draw = vi.fn<(input: DrawInput) => void>();
   const release = vi.fn();
-  const material = defineMaterial({ create: () => ({ drawBody, release }) });
+  const material = defineMaterial({ create: () => ({ draw, release }) });
   const adapter = await start(target, { size: 64, paused: true, material });
 
   try {
-    await expect.poll(() => drawBody.mock.lastCall?.[0].size).toBe(64);
+    await expect.poll(() => draw.mock.lastCall?.[0].size).toBe(64);
     const canvas = target.querySelector("canvas");
     expect(canvas).toBeInstanceOf(HTMLCanvasElement);
-    const instance = drawBody.mock.lastCall![0].instance;
+    const instance = draw.mock.lastCall![0].instance;
     adapter.resize(96);
-    await expect.poll(() => drawBody.mock.lastCall?.[0].size).toBe(96);
+    await expect.poll(() => draw.mock.lastCall?.[0].size).toBe(96);
     expect(target.querySelector("canvas")).toBe(canvas);
-    expect(drawBody.mock.lastCall![0].instance).toBe(instance);
+    expect(draw.mock.lastCall![0].instance).toBe(instance);
     expect(release).not.toHaveBeenCalled();
   } finally {
     await adapter.destroy();

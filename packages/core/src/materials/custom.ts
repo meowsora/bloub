@@ -13,14 +13,14 @@ interface MaterialContext {
   onDispose(cleanup: () => void): void;
 }
 
-interface BodyInput<P extends object = object> extends SurfaceInput<P> {
+interface DrawInput<P extends object = object> extends SurfaceInput<P> {
   /** Short canvas side in reference radii. */
   readonly viewExtent: number;
   readonly paint: Paint;
 }
 
 interface MaterialRenderer<P extends object = object> {
-  drawBody: (input: BodyInput<P>) => void;
+  draw: (input: DrawInput<P>) => void;
   release?(instance: object): void;
   dispose?(): void;
 }
@@ -35,17 +35,17 @@ type MaterialSource<P extends object> = {
   readonly name?: string;
   readonly contact?: boolean;
 } & (
-  | { drawBody: (this: void, input: BodyInput<P>) => void; create?: never }
-  | { create: CreateRenderer<P>; drawBody?: never }
+  | { draw: (this: void, input: DrawInput<P>) => void; create?: never }
+  | { create: CreateRenderer<P>; draw?: never }
 );
 
 type MaterialDefinition<P extends object = never> = [P] extends [never]
   ? MaterialSource<object> & { readonly defaults?: never }
   : MaterialSource<P> & { readonly defaults: P };
 
-interface ConfiguredMaterial<P extends object> extends MaterialValue {
+interface CustomMaterial<P extends object> extends MaterialValue {
   readonly options: Readonly<P>;
-  with(options: Partial<P>): ConfiguredMaterial<P>;
+  with(options: Partial<P>): CustomMaterial<P>;
 }
 
 function createCustomFactory<P extends object>(create: CreateRenderer<P>): SurfaceFactory {
@@ -69,10 +69,10 @@ function createCustomFactory<P extends object>(create: CreateRenderer<P>): Surfa
     onDispose(() => boundary.run(() => renderer.dispose?.()));
 
     return {
-      drawBody(input) {
+      draw(input) {
         const paint = prepare(input.frame, input.pixel);
         boundary.run(() =>
-          renderer.drawBody({
+          renderer.draw({
             ...input,
             options: input.options as P,
             viewExtent: VIEW_EXTENT,
@@ -85,7 +85,7 @@ function createCustomFactory<P extends object>(create: CreateRenderer<P>): Surfa
   };
 }
 
-function defineMaterial<P extends object>(definition: MaterialDefinition<P>): ConfiguredMaterial<P>;
+function defineMaterial<P extends object>(definition: MaterialDefinition<P>): CustomMaterial<P>;
 
 function defineMaterial(definition: MaterialDefinition): MaterialValue;
 
@@ -94,12 +94,12 @@ function defineMaterial<P extends object>({
   contact,
   defaults,
   create,
-  drawBody,
+  draw,
 }: MaterialSource<P> & { defaults?: P }): MaterialValue {
-  const factory = createCustomFactory(create ?? (() => ({ drawBody })));
+  const factory = createCustomFactory(create ?? (() => ({ draw })));
   const material = createMaterial(name, factory, contact);
 
-  function configure(options: P): ConfiguredMaterial<P> {
+  function configure(options: P): CustomMaterial<P> {
     return {
       ...material,
       options,
@@ -111,10 +111,4 @@ function defineMaterial<P extends object>({
 }
 
 export { defineMaterial };
-export type {
-  ConfiguredMaterial,
-  MaterialDefinition,
-  MaterialContext,
-  MaterialRenderer,
-  BodyInput,
-};
+export type { CustomMaterial, MaterialDefinition, MaterialContext, MaterialRenderer, DrawInput };

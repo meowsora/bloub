@@ -53,8 +53,8 @@ const aurora = defineMaterial({
   name: "Aurora",
   contact: true,
   defaults: { strength: 0.35 },
-  drawBody({ paint, colors, options, clock, contact }) {
-    const wave = (1 - Math.cos(clock * 1.6)) / 2;
+  draw({ paint, colors, options, time, contact }) {
+    const wave = (1 - Math.cos(time * 1.6)) / 2;
     const amount = Math.min(1, Math.max(0, options.strength));
     const mix = amount * (contact?.pressed ? 1 : wave);
     const [r, g, b] = colors.body;

@@ -29,13 +29,13 @@ const NY = Math.sin(ANGLE);
 const FLEX = 0.012;
 const FREQUENCY = 1.6;
 /** Reflect only the available corner. Keep the entire returned flap clear of both eye paths. */
-function foldPlane(frame: Frame, clock: number) {
+function foldPlane(frame: Frame, time: number) {
   const { radii } = frame.body;
   const along = ({ x, y }: Point) => x * NX + y * NY;
   const reach = Math.max(...SAMPLE_DIRECTIONS.map((ray, i) => radii[i]! * along(ray)));
   const face = Math.max(0, ...frame.eyes.flatMap((eye) => eye.points.map(along)));
   const edge = reach + PAPER;
-  const depth = DEPTH + FLEX * Math.sin(clock * FREQUENCY + frame.transform.roll);
+  const depth = DEPTH + FLEX * Math.sin(time * FREQUENCY + frame.transform.roll);
   const crease = Math.max(edge - depth, (edge + face + CLEARANCE) / 2);
   return [NX, NY, crease, PAPER] as const;
 }
@@ -70,7 +70,7 @@ function createSticker({ gl, primitives, program }: SurfaceContext): Surface {
   }
 
   return {
-    drawBody({ frame, colors, pixel, clock }) {
+    draw({ frame, colors, pixel, time }) {
       const { pose, localPixel } = placeOutline(primitives, body, {
         frame,
         color: colors.body,
@@ -78,8 +78,8 @@ function createSticker({ gl, primitives, program }: SurfaceContext): Surface {
         scale: BODY_SCALE,
       });
       body.set("uInk", ...INK);
-      body.set("uFold", ...foldPlane(frame, clock));
-      body.set("uLight", clock, pose.roll);
+      body.set("uFold", ...foldPlane(frame, time));
+      body.set("uLight", time, pose.roll);
       placeStars(frame.body.radii);
       placeEyes(frame.eyes);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

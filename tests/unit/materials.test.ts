@@ -18,14 +18,14 @@ test("the player requires a material object", () => {
 });
 
 test("built-in and custom materials pass through unchanged", () => {
-  const drawBody = () => undefined;
-  const tint = defineMaterial({ defaults: { strength: 1 }, drawBody });
+  const draw = () => undefined;
+  const tint = defineMaterial({ defaults: { strength: 1 }, draw });
   for (const material of [
     flat,
     plush,
     sticker,
     matrix,
-    defineMaterial({ drawBody }),
+    defineMaterial({ draw }),
     tint,
     tint.with({ strength: 0.5 }),
   ]) {

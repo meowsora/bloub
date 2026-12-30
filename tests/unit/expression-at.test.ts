@@ -53,8 +53,8 @@ test("optical sizing keeps eye geometry exposed by prototype getters", () => {
   const scaled = expressionAt(source, "center", 32);
   const expected = expressionAt(plain, "center", 32);
   expect(scaled.eyes).toEqual(expected.eyes);
-  expect(createEngine({ face: scaled }).sample(0)).toEqual(
-    createEngine({ face: expected }).sample(0),
+  expect(createEngine({ expression: scaled }).sample(0)).toEqual(
+    createEngine({ expression: expected }).sample(0),
   );
   expect(source.eyes[0].width).toBe(plain.eyes[0].width);
 });
@@ -75,8 +75,8 @@ test("a derived expression keeps inherited geometry and applies getter-backed ov
 test("animated poses can adjust eyes supplied through getters", () => {
   const { source, plain } = eyeFixtures();
   for (const state of ["listen", "speak"] as const) {
-    const avatar = createEngine({ face: source, state });
-    const control = createEngine({ face: plain, state });
+    const avatar = createEngine({ expression: source, state });
+    const control = createEngine({ expression: plain, state });
     expect(avatar.sample(0.3, 64)).toEqual(control.sample(0.3, 64));
   }
 });
@@ -134,14 +134,14 @@ test("a private preset ID survives sizing and playback transitions", () => {
     const sized = expressionAt(new Portrait(), view, 32);
     const expected = expressionAt(smile, view, 32);
     expect(sized.id).toBe(smile.id);
-    expect(createEngine({ face: sized }).sample(0)).toEqual(
-      createEngine({ face: expected }).sample(0),
+    expect(createEngine({ expression: sized }).sample(0)).toEqual(
+      createEngine({ expression: expected }).sample(0),
     );
 
     const avatar = createEngine({ state: "think" });
     const control = createEngine({ state: "think" });
-    avatar.setFace(sized, 1);
-    control.setFace(expected, 1);
+    avatar.setExpression(sized, 1);
+    control.setExpression(expected, 1);
     for (const time of [1.1, 1.5, 2]) {
       expect(avatar.sample(time)).toEqual(control.sample(time));
     }
@@ -190,7 +190,9 @@ test("resolving and sizing a face leave unrelated getters alone", () => {
     },
   };
 
-  expect(createEngine({ face }).sample(0)).toEqual(createEngine({ face: plain }).sample(0));
+  expect(createEngine({ expression: face }).sample(0)).toEqual(
+    createEngine({ expression: plain }).sample(0),
+  );
   expect(defineExpression({ from: face }).eyes[0].width).toBe(left.width);
   const sized = expressionAt(face, { yaw: 15 }, 32);
   expect(reads).toBe(0);

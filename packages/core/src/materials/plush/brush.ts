@@ -161,7 +161,7 @@ function advanceLattice({ state, field }: Lattice, { dt, x, y, dx, dy, force }: 
 function createBrush() {
   let lattice: Lattice | undefined;
   let previous: SurfaceInput["contact"] = null;
-  let clock: number | undefined;
+  let sampledAt: number | undefined;
   let touched = -Infinity;
   let pressed = -Infinity;
   let goalX = 0;
@@ -196,17 +196,17 @@ function createBrush() {
   }
 
   function sample(input: SurfaceInput, scene: Transform): BrushFrame {
-    if (input.still) {
+    if (input.paused) {
       previous = null;
       return frame;
     }
-    if (input.clock === clock) {
+    if (input.time === sampledAt) {
       return frame;
     }
 
-    const dt = clock === undefined ? INITIAL_STEP : Math.min(input.clock - clock, MAX_STEP);
-    const drift = lag(scene, clock === undefined ? 0 : dt);
-    clock = input.clock;
+    const dt = sampledAt === undefined ? INITIAL_STEP : Math.min(input.time - sampledAt, MAX_STEP);
+    const drift = lag(scene, sampledAt === undefined ? 0 : dt);
+    sampledAt = input.time;
 
     // A captured pointer can leave the field. Do not join the ends of two strokes.
     const point = input.contact;
@@ -218,17 +218,17 @@ function createBrush() {
     const sweep = distance > MIN_STROKE && distance < MAX_STROKE;
 
     if (point?.pressed) {
-      pressed = clock;
+      pressed = sampledAt;
     }
     previous = point;
-    const force = point ? Math.max(0, 1 - (clock - pressed) * RELEASE_RATE) : 0;
+    const force = point ? Math.max(0, 1 - (sampledAt - pressed) * RELEASE_RATE) : 0;
 
-    if (clock - touched >= FIELD_TTL) {
+    if (sampledAt - touched >= FIELD_TTL) {
       lattice = undefined;
     }
 
     if (force || sweep) {
-      touched = clock;
+      touched = sampledAt;
       lattice ??= {
         state: new Float32Array(NODE_COUNT * NODE_STRIDE),
         field: new Uint8Array(NODE_COUNT * 4),

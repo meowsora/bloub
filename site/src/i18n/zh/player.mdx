@@ -8,7 +8,7 @@
 
 `avatar.update(options)` 替换整份 [AvatarOptions](/zh/docs/options/) 配置，每次都要传入 `material`。省略的可选字段会恢复默认值。示例中的 `setThinking` 通过展开 `options` 保留材质、形状和尺寸。
 
-等效更新会保留播放进度。多次更新可以合并到同一显示帧。在 `pose` 或 `drawBody` 中发起的更新从下一帧生效。当前帧仍使用原来的状态回调和错误回调。
+等效更新会保留播放进度。多次更新可以合并到同一显示帧。在 `pose` 或 `draw` 中发起的更新从下一帧生效。当前帧仍使用原来的状态回调和错误回调。
 
 ## play [#play]
 

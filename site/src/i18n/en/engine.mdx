@@ -10,7 +10,7 @@ Import the engine from `@meowsora/bloub-core` in any framework. To display an av
 | -------------------------------------- | --------------- | ------------------ |
 | [state](/docs/states/)                 | StateValue      | idle               |
 | [shape](/docs/geometry/#shapegeometry) | ShapeValue      | Circle geometry    |
-| [face](/docs/geometry/#face)           | ExpressionValue | Natural expression |
+| [expression](/docs/expressions/)       | ExpressionValue | Natural expression |
 | now                                    | number          | 0 seconds          |
 
 ## setState [#setstate]
@@ -25,9 +25,9 @@ Import the engine from `@meowsora/bloub-core` in any framework. To display an av
 
 `engine.setShape(shape, now)` transitions to a shape ID such as `"ghost"` or a [shape object](/docs/define-shape/).
 
-## setFace [#setface]
+## setExpression [#setexpression]
 
-`engine.setFace(face, now)` transitions to an expression ID such as `"smile"` or a [face object](/docs/define-expression/). It can change gaze independently of the current expression. To prepare a fixed-size face, use [expressionAt](/docs/expression-at/).
+`engine.setExpression(expression, now)` transitions to an expression ID such as `"smile"` or a [face object](/docs/define-expression/). It can change gaze independently of the current expression. To prepare a fixed-size face, use [expressionAt](/docs/expression-at/).
 
 ## setLook [#setlook]
 

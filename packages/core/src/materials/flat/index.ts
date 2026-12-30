@@ -5,7 +5,7 @@ import { createMaterial } from "../material.js";
 const flat = createMaterial("flat", (context) => {
   const prepare = createPainter(context);
   return {
-    drawBody({ frame, colors, pixel }) {
+    draw({ frame, colors, pixel }) {
       const paint = prepare(frame, pixel);
       paint.body(colors.body);
       paint.eyes(colors.eyes);

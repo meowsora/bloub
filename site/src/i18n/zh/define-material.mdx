@@ -4,20 +4,20 @@
 
 ## 参数 [#parameters]
 
-只需绘制时直接提供 `drawBody`。需要为设备初始化和释放资源时使用 `create`。两者必须且只能提供一个。可用 `name` 设置调试名称。设置 `contact: true` 可接收指针输入。
+只需绘制时直接提供 `draw`。需要为设备初始化和释放资源时使用 `create`。两者必须且只能提供一个。可用 `name` 设置调试名称。设置 `contact: true` 可接收指针输入。
 
-省略 `defaults` 时返回 `MaterialValue`。提供 `defaults` 后返回 `ConfiguredMaterial`，可用 `.with(patch)` 覆盖参数。切换参数时会复用渲染器和当前头像的实例。
+省略 `defaults` 时返回 `MaterialValue`。提供 `defaults` 后返回 `CustomMaterial`，可用 `.with(patch)` 覆盖参数。切换参数时会复用渲染器和当前头像的实例。
 
 TypeScript 会根据 `defaults` 推断参数类型。显式标注时，无参数的材质使用 `MaterialDefinition`，有参数的材质使用 `MaterialDefinition<P>`，并且必须提供类型为 `P` 的 `defaults`。
 
-两种写法都在 `drawBody` 中通过 `options` 读取当前参数。播放器不会把 `create` 或顶层 `drawBody` 的 `this` 绑定到材质定义对象。
+两种写法都在 `draw` 中通过 `options` 读取当前参数。播放器不会把 `create` 或顶层 `draw` 的 `this` 绑定到材质定义对象。
 
 下面的示例为头像增加蓝色分量，在默认的黑色头像上也能看到效果。将 `strength` 设为 `0` 到 `1` 之间的值即可调整着色强度。
 
 ```ts
 const tint = defineMaterial({
   defaults: { strength: 0.4 },
-  drawBody({ paint, colors, options }) {
+  draw({ paint, colors, options }) {
     const [r, g, b] = colors.body;
     paint.body([r, g, b + (1 - b) * options.strength]);
     paint.eyes(colors.eyes);
@@ -29,11 +29,11 @@ const strongerTint = tint.with({ strength: 0.8 });
 
 ## create [#create]
 
-播放器在每台设备上同步调用 `create({ gl, onDispose })`。`MaterialContext` 提供 WebGL 2 上下文。返回一个实现了 `drawBody` 的 `MaterialRenderer`。分配资源后立即登记清理回调。即使初始化失败，已登记的回调也会逆序执行。
+播放器在每台设备上同步调用 `create({ gl, onDispose })`。`MaterialContext` 提供 WebGL 2 上下文。返回一个实现了 `draw` 的 `MaterialRenderer`。分配资源后立即登记清理回调。即使初始化失败，已登记的回调也会逆序执行。
 
-## drawBody [#drawbody]
+## draw [#draw]
 
-在这个回调中绘制身体和眼睛。每份 `BodyInput` 只在当前帧内使用。
+在这个回调中绘制身体和眼睛。每份 `DrawInput` 只在当前帧内使用。
 
 | 输入              | 说明                                                                            |
 | ----------------- | ------------------------------------------------------------------------------- |
@@ -41,13 +41,13 @@ const strongerTint = tint.with({ strength: 0.8 });
 | colors            | `AvatarColors` 包含 `body` 和 `eyes`，每个都是三个分量在 0 到 1 之间的 `Rgb` 值 |
 | frame             | 只读的[投影帧](/zh/docs/frame/)，眼睛列表可能为空                               |
 | options, instance | 当前参数，以及用于区分每个头像的实例对象                                        |
-| clock, still      | 播放秒数，以及是否停止推进模拟                                                  |
+| time, paused      | 播放秒数，以及播放是否已暂停                                                    |
 | state             | 当前选定的 `StateValue`，默认为 `"idle"`                                        |
 | size              | 边长，单位为 CSS 像素                                                           |
 | pixel, viewExtent | 每个缓冲像素、画布短边分别对应的参考半径数                                      |
 | contact           | 以画布中心为原点的 `{ x, y, pressed }`，无交互时为 `null`                       |
 
-在 `drawBody({ paint, colors, state })` 中直接读取 `state`。例如，用 `paint.body(state === "work" ? [0.12, 0.45, 0.96] : colors.body)` 在工作时改变身体颜色。材质自己定义的 `options.state` 与播放器状态相互独立。
+在 `draw({ paint, colors, state })` 中直接读取 `state`。例如，用 `paint.body(state === "work" ? [0.12, 0.45, 0.96] : colors.body)` 在工作时改变身体颜色。材质自己定义的 `options.state` 与播放器状态相互独立。
 
 内置状态返回字符串 ID。[自定义状态](/zh/docs/define-state/)返回原始对象，可用 `state === waiting` 比较引用。过渡的第一帧就能读到目标状态。播放 `play("wink")` 等一次性动作时，选定的状态保持不变。
 

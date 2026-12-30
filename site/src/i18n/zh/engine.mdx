@@ -10,7 +10,7 @@
 | ----------------------------------------- | --------------- | ------------ |
 | [state](/zh/docs/states/)                 | StateValue      | idle         |
 | [shape](/zh/docs/geometry/#shapegeometry) | ShapeValue      | 圆形几何数据 |
-| [face](/zh/docs/geometry/#face)           | ExpressionValue | 自然表情     |
+| [expression](/zh/docs/expressions/)       | ExpressionValue | 自然表情     |
 | now                                       | number          | 0 秒         |
 
 ## setState [#setstate]
@@ -25,9 +25,9 @@
 
 `engine.setShape(shape, now)` 平滑过渡到指定形状。可传入 `"ghost"` 等形状 ID 或[形状对象](/zh/docs/define-shape/)。
 
-## setFace [#setface]
+## setExpression [#setexpression]
 
-`engine.setFace(face, now)` 平滑过渡到指定表情。可传入 `"smile"` 等表情 ID 或[面部对象](/zh/docs/define-expression/)。可以单独改变视线，保留当前表情。需要按固定尺寸校正眼形时使用 [expressionAt](/zh/docs/expression-at/)。
+`engine.setExpression(expression, now)` 平滑过渡到指定表情。可传入 `"smile"` 等表情 ID 或[面部对象](/zh/docs/define-expression/)。可以单独改变视线，保留当前表情。需要按固定尺寸校正眼形时使用 [expressionAt](/zh/docs/expression-at/)。
 
 ## setLook [#setlook]
 

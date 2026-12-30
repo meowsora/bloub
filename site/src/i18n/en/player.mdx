@@ -8,7 +8,7 @@ Call `setThinking(true)` when the agent starts thinking and `setThinking(false)`
 
 `avatar.update(options)` replaces every [AvatarOptions](/docs/options/) field. Include `material` in every update. Omitted optional fields return to their defaults. The example spreads `options` into each update to keep the material, shape and size.
 
-Equivalent updates preserve playback. Multiple updates can share a display frame. Updates inside `pose` or `drawBody` take effect on the next frame. The current frame keeps its original status and error callbacks.
+Equivalent updates preserve playback. Multiple updates can share a display frame. Updates inside `pose` or `draw` take effect on the next frame. The current frame keeps its original status and error callbacks.
 
 ## play [#play]
 

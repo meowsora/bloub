@@ -162,10 +162,10 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions): Mounted
           frame,
           colors: scene.colors,
           options: material.options,
-          clock: sampler.clock,
+          time: sampler.clock,
           state: scene.targetState,
           size: scene.size,
-          still: paused,
+          paused,
           contact,
           onError: (step, cause) => reportMaterial({ material, phase: step, cause }),
         });

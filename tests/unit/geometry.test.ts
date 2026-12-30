@@ -25,7 +25,7 @@ test("every preset fits the shader buffers without resizing", () => {
     expectTypeOf(shape.travel).toEqualTypeOf<readonly [number, number]>();
   }
   for (const face of EXPRESSIONS) {
-    const frame = createEngine({ face }).sample(0, 32);
+    const frame = createEngine({ expression: face }).sample(0, 32);
     expect(frame.eyes, face.id).toHaveLength(2);
     for (const eye of frame.eyes) {
       expect(eye.points, face.id).toHaveLength(PATH_POINTS);

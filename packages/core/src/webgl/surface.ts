@@ -25,15 +25,16 @@ interface SurfaceInput<P extends object = object> {
   /** Reference radii per buffer pixel. */
   readonly pixel: number;
   /** Playback time in seconds. */
-  readonly clock: number;
+  readonly time: number;
   /** Selected state ID or original custom state. Transitions expose the target and actions keep it. */
   readonly state: StateValue;
-  readonly still: boolean;
+  /** Hold any simulation while true. */
+  readonly paused: boolean;
   readonly contact: Contact | null;
 }
 
 interface Surface {
-  drawBody(input: SurfaceInput): void;
+  draw(input: SurfaceInput): void;
   release?(instance: object): void;
 }
 

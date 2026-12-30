@@ -19,7 +19,7 @@ interface EngineOptions {
   /** Resting body, built in or custom. Defaults to the circle. */
   shape?: ShapeValue;
   /** Resting face, built in or custom. Defaults to natural. */
-  face?: ExpressionValue;
+  expression?: ExpressionValue;
   /** Time in seconds at which the starting state begins. Defaults to zero. */
   now?: number;
 }
@@ -27,11 +27,11 @@ interface EngineOptions {
 /** All times are in seconds on a monotonic clock owned by the caller. */
 interface AvatarEngine {
   /** Enter a new loop, blending from the visible pose. */
-  setState(id: StateValue, now: number): void;
+  setState(state: StateValue, now: number): void;
   /** Play one action over the current loop. Sleep ignores actions. */
-  play(id: ActionValue, now: number, direction?: ActionDirection): void;
+  play(action: ActionValue, now: number, direction?: ActionDirection): void;
   setShape(shape: ShapeValue, now: number): void;
-  setFace(face: ExpressionValue, now: number): void;
+  setExpression(expression: ExpressionValue, now: number): void;
   /** Replace the look. Omitted fields reset to natural gaze, drift and blinking. */
   setLook(look?: Partial<Look>): void;
   /** Normalized input at the given time in seconds (default last sample). Omitting a live level fades to silence. */
@@ -45,13 +45,13 @@ interface AvatarEngine {
 function createEngine({
   state = DEFAULT_STATE,
   shape = DEFAULT_SHAPE,
-  face = DEFAULT_EXPRESSION,
+  expression = DEFAULT_EXPRESSION,
   now = 0,
 }: EngineOptions = {}): AvatarEngine {
   let sampledAt = checkNumber(now, "time");
   const engine = createPlaybackEngine({
     state: resolveState(state),
-    face: resolveExpression(face),
+    face: resolveExpression(expression),
     shape: resolveShape(shape),
     now,
   });
@@ -62,11 +62,12 @@ function createEngine({
   return {
     setState: (value, time) =>
       engine.setState(resolveState(value), checkNumber(time, "time"), level),
-    play(id, time, direction) {
-      engine.play({ clip: resolveAction(id), direction }, checkNumber(time, "time"));
+    play(action, time, direction) {
+      engine.play({ clip: resolveAction(action), direction }, checkNumber(time, "time"));
     },
     setShape: (value, time) => engine.setShape(resolveShape(value), checkNumber(time, "time")),
-    setFace: (value, time) => engine.setFace(resolveExpression(value), checkNumber(time, "time")),
+    setExpression: (value, time) =>
+      engine.setFace(resolveExpression(value), checkNumber(time, "time")),
     setLook(fields) {
       const look = { ...NATURAL_LOOK, ...fields };
       for (const key of ["yaw", "pitch", "spin"] as const) {

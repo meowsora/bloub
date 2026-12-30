@@ -59,7 +59,7 @@ test("raw faces and blink targets resolve missing eye fields before animation", 
       }
     },
   });
-  const frame = createEngine({ face, state }).sample(0);
+  const frame = createEngine({ expression: face, state }).sample(0);
   expect(frame.eyes[0]?.height).toBeCloseTo(0.2);
 });
 
@@ -68,7 +68,9 @@ test("an application ID on a plain face does not select a motion profile", () =>
   const face = { id: "portrait", gaze, gap, eyes };
   const plain = { gaze, gap, eyes };
   expect(expressionAt(face, "center", 32)).toEqual(expressionAt(plain, "center", 32));
-  expect(createEngine({ face }).sample(0)).toEqual(createEngine({ face: plain }).sample(0));
+  expect(createEngine({ expression: face }).sample(0)).toEqual(
+    createEngine({ expression: plain }).sample(0),
+  );
   for (const action of ACTIONS) {
     expect(action.durationFor(face)).toBe(action.durationFor(plain));
   }
@@ -80,7 +82,7 @@ test("copying a custom expression keeps its style and resolves replacement eye d
   const copy = { ...base, eyes: [eye, eye] as const };
   const face = expressionAt(copy, "center", 32);
   expect(face.eyes[0]).toMatchObject({ dy: 0, bend: 0, oval: 0 });
-  expect(createEngine({ face: copy }).sample(0, 32).eyes).toHaveLength(2);
+  expect(createEngine({ expression: copy }).sample(0, 32).eyes).toHaveLength(2);
   for (const action of ACTIONS) {
     expect(action.durationFor(face)).toBe(action.durationFor(base));
   }

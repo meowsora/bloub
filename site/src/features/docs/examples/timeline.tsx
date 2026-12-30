@@ -55,7 +55,7 @@ function Comparison({
   const seek = useRef<(time: number) => void>(() => {});
 
   useLayoutEffect(() => {
-    const options = { face, state: state.id, shape };
+    const options = { expression: face, state: state.id, shape };
     let base = createEngine(options);
     let overlay = createEngine(options);
     let previous = -Infinity;

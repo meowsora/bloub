@@ -105,7 +105,7 @@ const customizationSamples = {
         source: `const glow = defineMaterial({
   contact: true,
   defaults: { strength: 0.4 },
-  drawBody({ paint, colors, options, contact }) {
+  draw({ paint, colors, options, contact }) {
     const amount = contact?.pressed ? options.strength : 0;
     const [r, g, b] = colors.body;
     paint.body([r, g + (1 - g) * amount, b]);
