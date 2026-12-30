@@ -28,6 +28,8 @@ Follow these standards when working on Bloub.
 22. Never use corner quotation marks (`U+300C` and `U+300D`) anywhere in the repository.
 23. Prefer functional programming. Use classes only when necessary.
 24. Assume callers follow the declared TypeScript types. Avoid runtime checks, compatibility branches, and defensive fallbacks for cases those types already rule out.
+25. Do not repeat work. Reuse the result of a check or calculation while its inputs remain unchanged.
+26. Write concise, elegant code with a clear visual structure. Simplify aggressively. Avoid overly defensive code, compatibility layers, redundancy, and overengineering.
 
 ## Git Branch
 
