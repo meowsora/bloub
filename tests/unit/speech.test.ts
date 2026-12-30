@@ -7,7 +7,9 @@ import {
   createEngine,
   defineExpression,
   defineState,
+  EXPRESSIONS,
 } from "../../packages/core/src/index.js";
+import type { StatePose } from "../../packages/core/src/index.js";
 import { resolveAction } from "../../packages/core/src/motion/registry.js";
 import { flat } from "../../packages/core/src/player/index.js";
 import { resolveOptions } from "../../packages/core/src/player/options.js";
@@ -121,4 +123,43 @@ test("speech timing and the voice rate are validated at the boundary", () => {
   expect(() => defineState({ duration: 1, voice: { rate: 0 }, pose: () => undefined })).toThrow(
     RangeError,
   );
+});
+
+test.each(["wink", "peek", "startle", "laugh"] as const)(
+  "a %s accent keeps its eyes while the audio is held or slowed down",
+  (accent) => {
+    const createSpeaker = (blinks: boolean) =>
+      createEngine({
+        state: defineState({
+          duration: 2,
+          voice: { accent },
+          pose: (_, p) => blinks && p.blink({ at: 1.5, duration: 0.2 }),
+        }),
+      });
+    const peak = ACTIONS.find((action) => action.id === accent)!.posterFor(EXPRESSIONS[0]!);
+
+    for (const speed of [0, 0.02]) {
+      const [avatar, control] = [createSpeaker(true), createSpeaker(false)];
+      for (let time = 0; time < 4; time += 0.02) {
+        const audio = time < peak ? time : peak + (time - peak) * speed;
+        for (const engine of [avatar, control]) {
+          engine.setSpeech({ time: audio, accents: [peak] }, time);
+        }
+        expect(avatar.sample(time).eyes, `${speed}x at ${time}`).toEqual(control.sample(time).eyes);
+      }
+    }
+  },
+);
+
+test("automatic blinks return once the audio finishes a held accent", () => {
+  const pose = (_: number, p: StatePose) => p.blink({ at: 1.5, duration: 0.2 });
+  const avatar = createEngine({
+    state: defineState({ duration: 2, voice: { accent: "wink" }, pose }),
+  });
+  const open = avatar.sample(0).eyes[0]!.height;
+  avatar.setSpeech({ time: 0, accents: [0.2] }, 0);
+  avatar.setSpeech({ time: 0.2, accents: [0.2] }, 0.2);
+  avatar.setSpeech({ time: 0.2, accents: [0.2] }, 3);
+  avatar.setSpeech(undefined, 3);
+  expect(avatar.sample(5.5).eyes[0]!.height).toBeLessThan(open / 2);
 });

@@ -197,11 +197,6 @@ function createPlaybackEngine(options: PlaybackOptions) {
       departure = undefined;
     }
 
-    const protection = clip.protectBlink;
-    const until = protection ? now + duration * protection.until + (protection.tail ?? 0) : now;
-    activeLoop.protect(now, until);
-    previous?.protect?.(now, until);
-
     activeAction = {
       clip,
       duration,
@@ -211,7 +206,20 @@ function createPlaybackEngine(options: PlaybackOptions) {
       startedAt: audio?.start ?? now,
       audioTime: audio?.time,
     };
+    protectBlinks(activeAction, now);
     return frame;
+  }
+
+  /** Hold back automatic blinks for the rest of the protected part, measured on the action's clock. */
+  function protectBlinks(action: ActiveAction, now: number) {
+    const { clip, startedAt, duration, audioTime = now } = action;
+    const protection = clip.protectBlink;
+    const elapsed = audioTime - startedAt;
+    const until = protection
+      ? Math.max(now, now - elapsed + duration * protection.until + (protection.tail ?? 0))
+      : now;
+    activeLoop.protect(now, until);
+    departureAt(now)?.protect?.(now, until);
   }
 
   /** Follow the audio clock. An action requested on the same frame takes priority over an accent. */
@@ -235,6 +243,10 @@ function createPlaybackEngine(options: PlaybackOptions) {
       } else {
         activeAction.audioTime = speech.time;
       }
+    }
+    // A held or slowed accent also holds its blink protection.
+    if (activeAction) {
+      protectBlinks(activeAction, now);
     }
     if (accent && speech?.start !== undefined && !skipAccent && !actionAt(now)) {
       play({ clip: accent }, now, { start: speech.start, time: speech.time });

@@ -88,8 +88,8 @@ A state's `voice` declares the rate of its level filter and an optional accent a
 the same clock through recovery. Ordinary actions and the loop keep their display clock.
 Ignore backward clock corrections up to 1/30 s. Larger rewinds start a new pass. A forward
 seek skips expired accents. Manual actions take priority over new accents. A paused clock
-holds the accent. When `speech.ended` is true, the display clock finishes it and the player
-fades the level to zero.
+holds the accent and its blink protection. When `speech.ended` is true, the display clock
+finishes it and the player fades the level to zero.
 
 Entering a state interrupts an action. Sleep ignores new triggers. A protected interval
 skips blinks that start inside it and lets an earlier blink finish. Each loop in
