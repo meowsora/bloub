@@ -1,6 +1,6 @@
 import { demoSize } from "@/constants";
 
-const setup = `import { mountAvatar } from "@meowsora/bloub-core/player";
+const setup = `import { mountAvatar, flat } from "@meowsora/bloub-core/player";
 
 const canvas = document.createElement("canvas");
 document.body.append(canvas);`;
@@ -8,7 +8,7 @@ document.body.append(canvas);`;
 const vanilla = {
   level: `${setup}
 
-const options = { state: "speak", size: 96 };
+const options = { material: flat, state: "speak", size: 96 };
 const bot = mountAvatar(canvas, options);
 
 export function setLevel(level) {
@@ -18,10 +18,11 @@ export function setLevel(level) {
 
 const accents = [2.29, 3.94, 6.46];
 const secondSentence = 3.12;
-const bot = mountAvatar(canvas, { state: "speak" });
+const bot = mountAvatar(canvas, { material: flat, state: "speak" });
 
 export function syncReply(time, level, ended) {
   bot.update({
+    material: flat,
     state: "speak",
     expression: time < secondSentence ? "concern" : "smile",
     level,
@@ -30,7 +31,7 @@ export function syncReply(time, level, ended) {
 }`,
   controls: `${setup}
 
-const bot = mountAvatar(canvas, { state: "think" });
+const bot = mountAvatar(canvas, { material: flat, state: "think" });
 let paused = false;
 
 function button(label, action) {
@@ -55,7 +56,7 @@ function setPaused(value) {
   paused = value;
   wink.disabled = value;
   pause.textContent = value ? "Resume" : "Pause";
-  bot.update({ state: "think", paused });
+  bot.update({ material: flat, state: "think", paused });
 }`,
   render: `${setup}
 
@@ -63,6 +64,7 @@ const message = document.createElement("span");
 canvas.after(message);
 
 const bot = mountAvatar(canvas, {
+  material: flat,
   size: 80,
   onRenderStatus(status) {
     if (status === "unavailable" || status === "error") {
@@ -76,16 +78,16 @@ const bot = mountAvatar(canvas, {
 });`,
   shapes: `${setup}
 
-const bot = mountAvatar(canvas);
+const bot = mountAvatar(canvas, { material: flat });
 
 export function setShape(id) {
-  bot.update({ shape: id, expression: "smile" });
+  bot.update({ material: flat, shape: id, expression: "smile" });
 }
 
 setShape("cloud");`,
   colors: `${setup}
 
-const options = { shape: "cloud", size: 96 };
+const options = { material: flat, shape: "cloud", size: 96 };
 const bot = mountAvatar(canvas, options);
 
 export function setTheme(theme) {

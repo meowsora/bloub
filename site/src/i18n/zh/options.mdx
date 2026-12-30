@@ -1,6 +1,6 @@
 [BloubBot](/zh/docs/component/) 和 [mountAvatar](/zh/docs/player/) 共用 `AvatarOptions`，用它配置头像的外观、播放行为和回调。TypeScript 用户可以从对应的组件包或 `@meowsora/bloub-core/player` 导入这个类型。
 
-所有字段都可选。省略字段或传入 `undefined` 时使用默认值。无效参数会在更新生效前抛出异常。
+只有 `material` 必填。其余字段省略或传入 `undefined` 时使用默认值。播放器会在更新生效前检查数值范围。
 
 示例复用一份配置并切换到深色主题。组件可以直接展开配置，Vue 使用 `v-bind`。Vanilla 的 [`update()`](/zh/docs/player/#update) 会替换整份配置，更新时要保留仍需使用的字段。
 
@@ -17,7 +17,7 @@
 | [shape](/zh/docs/shapes/)           | ShapeValue      | circle   | 内置形状或自定义轮廓                  |
 | [color](/zh/docs/colors/)           | ColorValue      | 形状配色 | 预设、六位十六进制色或自定义配色      |
 | [theme](/zh/docs/colors/#theme)     | Theme           | light    | 选择浅色或深色配色                    |
-| [material](/zh/docs/materials/)     | MaterialValue   | flat     | 内置材质或自定义渲染器                |
+| [material](/zh/docs/materials/)     | MaterialValue   | 必填     | 导入的内置材质或自定义材质            |
 | [expression](/zh/docs/expressions/) | ExpressionValue | natural  | 基础表情                              |
 | [view](/zh/docs/gaze/)              | ViewValue       | auto     | 视线预设或部分角度                    |
 | size                                | number          | 320      | 边长，单位为 CSS 像素，必须为有限正数 |
@@ -37,4 +37,4 @@
 两个回调的默认值都是 `undefined`。
 
 - [onRenderStatus](/zh/docs/render/) 接收 `(status: RenderStatus, cause?: unknown)`。渲染状态变化时触发，首次绘制完成后会收到 `ready`。
-- [onMaterialError](/zh/docs/define-material/#errors) 接收 `(error: MaterialError)`。材质发生错误时触发，即使播放器可以自动恢复也会通知。
+- [onMaterialError](/zh/docs/define-material/#errors) 接收 `(error: MaterialError)`。材质在渲染或清理时出错，都会触发此回调。

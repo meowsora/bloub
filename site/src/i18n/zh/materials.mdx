@@ -1,21 +1,21 @@
 import MaterialDemo from "@/features/docs/examples/materials";
 
-所有内置材质都通过 ID 选择。例如，使用毛绒材质时，React 写作 `material="plush"`，原生 JavaScript 写作 `{ material: "plush" }`。
+从组件包或 `@meowsora/bloub-core/player` 导入所需的材质对象，传给必填的 `material`。例如，导入 `plush` 后，React 写作 `material={plush}`，Vanilla 写作 `{ material: plush }`。支持 tree shaking 的打包工具可以移除未使用的材质。
 
 <MaterialDemo locale={props.locale} client:visible />
 
 ## 内置材质 [#built-in-materials]
 
-| MaterialId | 效果                                                     |
-| ---------- | -------------------------------------------------------- |
-| `flat`     | 平面。纯色填充，眼睛与底色形成对比。默认材质。           |
-| `plush`    | 毛绒。纤维随尺寸变化，支持[梳毛](#brushing)。            |
-| `sticker`  | 贴纸。白边包住印花，亮带扫过表面，右下角微微卷起。       |
-| `matrix`   | 点阵。深色面板上的灯点组成眼睛，缩小时眼形逐渐连成一体。 |
+| 导出名    | 效果                                                     |
+| --------- | -------------------------------------------------------- |
+| `flat`    | 平面。纯色填充，眼睛与底色形成对比。                     |
+| `plush`   | 毛绒。纤维随尺寸变化，支持[梳毛](#brushing)。            |
+| `sticker` | 贴纸。白边包住印花，亮带扫过表面，右下角微微卷起。       |
+| `matrix`  | 点阵。深色面板上的灯点组成眼睛，缩小时眼形逐渐连成一体。 |
 
 ## 切换材质 [#switching-materials]
 
-`BloubBot` 与 `mountAvatar` 共用 `MATERIALS`。播放器内置 `flat`，首次使用 `plush`、`sticker` 或 `matrix` 时才加载对应的渲染器。
+需要在两种材质之间切换时，导入这两个对象即可。例如，将 `material` 设为 `isActive ? plush : flat`。
 
 切换材质时会保留动画进度。已就绪的画布不会重复报告 `ready`。
 

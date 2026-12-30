@@ -1,4 +1,4 @@
-import { ACTIONS, EXPRESSIONS, SHAPES, STATES } from "@meowsora/bloub-react";
+import { ACTIONS, EXPRESSIONS, SHAPES, STATES, flat } from "@meowsora/bloub-react";
 import type { ActionDirection } from "@meowsora/bloub-react";
 import { useState } from "react";
 
@@ -28,7 +28,14 @@ const initialIndex = combinations.findIndex(
 
 function SceneCode({ face, shape, state, action, direction, size }: Scene) {
   const theme = useTheme();
-  const options = { shape: shape.id, expression: face.id, state: state.id, theme, size };
+  const options = {
+    material: flat,
+    shape: shape.id,
+    expression: face.id,
+    state: state.id,
+    theme,
+    size,
+  };
 
   return <Code {...avatarExamples(options, { action: action.id, direction })} />;
 }

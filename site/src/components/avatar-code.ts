@@ -48,17 +48,25 @@ function playExamples(action: ActionId | Definition, direction?: ActionDirection
   };
 }
 
-function avatarExamples(options: AvatarOptions, example: ExampleOptions = {}): Examples {
+function avatarExamples(
+  { material, ...options }: Partial<AvatarOptions>,
+  example: ExampleOptions = {},
+): Examples {
   const { definition, direction } = example;
   const action = definition?.prop === "action" ? definition : example.action;
   const helper = definition && helpers[definition.prop];
-  const imports = ["BloubBot", helper, action && "type AvatarHandle"].filter(Boolean).join(", ");
+  const imports = ["BloubBot", material?.name, helper, action && "type AvatarHandle"]
+    .filter(Boolean)
+    .join(", ");
   const source = definition ? "\n\n" + definition.source : "";
   const indented = source.replace(/^./gm, "  $&");
   const fields = Object.entries(options)
     .filter(([, value]) => value !== undefined)
     .map(([name, value]) => ({ name, code: literal(value), value }));
 
+  if (material) {
+    fields.unshift({ name: "material", code: material.name, value: undefined });
+  }
   if (definition && definition.prop !== "action") {
     fields.unshift({ name: definition.prop, code: definition.name, value: undefined });
   }
@@ -85,7 +93,9 @@ function avatarExamples(options: AvatarOptions, example: ExampleOptions = {}): E
     helper && helper !== "defineMaterial"
       ? `import { ${helper} } from "@meowsora/bloub-core";\n`
       : "";
-  const player = helper === "defineMaterial" ? "defineMaterial, mountAvatar" : "mountAvatar";
+  const player = ["mountAvatar", material?.name, helper === "defineMaterial" && helper]
+    .filter(Boolean)
+    .join(", ");
   const vanilla = `${coreImport}import { ${player} } from "@meowsora/bloub-core/player";${source}
 
 const canvas = document.createElement("canvas");

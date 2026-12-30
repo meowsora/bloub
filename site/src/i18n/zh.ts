@@ -34,7 +34,6 @@ const zh: typeof en = {
   lost: "正在恢复预览…",
   unavailable: "实时预览需要 WebGL 2。",
   renderError: "头像预览渲染失败。",
-  materialError: "无法显示所选材质。",
   sleeping: "切换到非休眠状态后即可触发动作。",
   resume: "继续播放后可以触发动作。",
 

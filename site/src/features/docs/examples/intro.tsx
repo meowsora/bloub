@@ -1,3 +1,4 @@
+import { flat } from "@meowsora/bloub-react";
 import type { ShapeId, StateId } from "@meowsora/bloub-react";
 import { useState } from "react";
 
@@ -26,6 +27,7 @@ function Intro() {
 
   const options = (agent: (typeof cast)[number]) => ({
     ...agent,
+    material: flat,
     expression: galleryExpressions[agent.shape],
     follow: supportsFollow(agent.state),
     theme,

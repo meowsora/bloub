@@ -8,15 +8,17 @@ pnpm add @meowsora/bloub-core
 
 ## Display an avatar
 
+Import `flat`, `plush`, `sticker`, or `matrix` from the player and pass it as `material`. You can also pass a material created with `defineMaterial()`.
+
 This Vanilla example starts with an idle cloud. Call `setThinking(true)` when the agent starts thinking and `setThinking(false)` when it finishes. Click the cloud to make it wink.
 
 ```js
-import { mountAvatar } from "@meowsora/bloub-core/player";
+import { mountAvatar, flat } from "@meowsora/bloub-core/player";
 
 const canvas = document.createElement("canvas");
 document.body.append(canvas);
 
-const options = { shape: "cloud", size: 128 };
+const options = { material: flat, shape: "cloud", size: 128 };
 const avatar = mountAvatar(canvas, options);
 
 canvas.onclick = () => avatar.play("wink");
@@ -34,7 +36,7 @@ export function dispose() {
 }
 ```
 
-`avatar.update(options)` replaces the entire configuration. The example spreads `options` into each update to keep the shape and size. Call `dispose()` to release the player’s resources and remove the canvas.
+`avatar.update(options)` replaces the entire configuration. The example spreads `options` into each update to keep the material, shape, and size. Call `dispose()` to release the player’s resources and remove the canvas.
 
 ## Sample a frame
 

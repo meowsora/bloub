@@ -2,7 +2,10 @@ import {
   DEFAULT_SHAPE,
   DEFAULT_EXPRESSION,
   DEFAULT_STATE,
-  DEFAULT_MATERIAL,
+  flat,
+  plush,
+  sticker,
+  matrix,
   DEFAULT_COLOR,
   SHAPES,
   EXPRESSIONS,
@@ -10,7 +13,6 @@ import {
 } from "@meowsora/bloub-react";
 import type {
   ColorId,
-  MaterialId,
   ShapeId,
   StateId,
   ExpressionId,
@@ -20,10 +22,14 @@ import type {
 
 import { previewSize } from "./constants";
 
+const materials = [flat, plush, sticker, matrix] as const;
+
+type BuiltInMaterial = (typeof materials)[number];
+
 interface Preset {
   shape: ShapeId;
   color: ColorId | `#${string}`;
-  material: MaterialId;
+  material: BuiltInMaterial;
   expression: ExpressionId;
   state: StateId;
 }
@@ -40,7 +46,7 @@ type Update = (patch: Partial<Settings>) => void;
 
 const defaultPreset: Preset = {
   shape: DEFAULT_SHAPE,
-  material: DEFAULT_MATERIAL,
+  material: flat,
   expression: DEFAULT_EXPRESSION,
   state: DEFAULT_STATE,
   color: DEFAULT_COLOR,
@@ -85,5 +91,13 @@ function shuffled(current: Preset): Preset {
   };
 }
 
-export { defaultPreset, initialSettings, avatarOptions, shuffled, supportsFollow, supportsLevel };
-export type { Preset, Settings, Update };
+export {
+  materials,
+  defaultPreset,
+  initialSettings,
+  avatarOptions,
+  shuffled,
+  supportsFollow,
+  supportsLevel,
+};
+export type { BuiltInMaterial, Preset, Settings, Update };

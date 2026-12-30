@@ -1,4 +1,5 @@
-import type { MaterialError } from "../materials/custom.js";
+import { SURFACE } from "../materials/value.js";
+import type { MaterialError } from "../materials/value.js";
 import type { ActionDirection } from "../states/define.js";
 import { resolveAction } from "../states/index.js";
 import type { ActionValue } from "../states/index.js";
@@ -11,7 +12,6 @@ import { trackPointer } from "./pointer.js";
 import { createSampler } from "./sampler.js";
 import type { GestureRequest } from "./sampler.js";
 import { subscribeFrames } from "./scheduler.js";
-import { createSelection } from "./selection.js";
 import type { AvatarOptions, MountedAvatar, RenderStatus } from "./types.js";
 import { fitBuffer, watchViewport } from "./viewport.js";
 
@@ -46,7 +46,7 @@ function unavailable(
 }
 
 /** Mount an avatar on a canvas. Call destroy before discarding the canvas. */
-function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions = {}): MountedAvatar {
+function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions): MountedAvatar {
   let options = resolveOptions(initial);
   let requested = options;
   let rendering = false;
@@ -64,17 +64,10 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions = {}): Mo
     return unavailable(canvas, options);
   }
 
-  const { disconnect } = device;
+  const { draw, renew, disconnect } = device;
   const sampler = createSampler(idleOffsetMs / 1000);
   idleOffsetMs = (idleOffsetMs + BLINK_STEP_MS) % BLINK_RANGE_MS;
   const pointer = trackPointer(canvas);
-  const material = createSelection(device, {
-    get destroyed() {
-      return destroyed;
-    },
-    refresh: schedule,
-    report: materialError,
-  });
   let viewport: ReturnType<typeof watchViewport> | undefined;
   let unsubscribe: (() => void) | undefined;
   let status: RenderStatus | undefined;
@@ -134,18 +127,7 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions = {}): Mo
 
   function restored() {
     contextLost = false;
-    material.select(options.scene.material);
     schedule();
-  }
-
-  function track() {
-    const { paused, follow } = options.scene;
-    const { contactMaterial } = material;
-    if (!paused && (follow || contactMaterial)) {
-      pointer.start(contactMaterial);
-    } else {
-      pointer.stop();
-    }
   }
 
   /** All changes share one display tick, including resize and audio updates. */
@@ -153,14 +135,18 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions = {}): Mo
     if (inactive()) {
       return deactivate();
     }
-    // Keep the first trigger while waiting for visibility or a material.
-    if (!viewport?.visible || !material.drawable) {
+    if (!viewport?.visible) {
       return stop();
     }
-    if (options.scene.paused) {
+    const { paused, follow, material } = options.scene;
+    if (paused) {
       sampler.suspend();
     }
-    track();
+    if (!paused && (follow || material.contact)) {
+      pointer.start(material.contact);
+    } else {
+      pointer.stop();
+    }
     unsubscribe ??= subscribeFrames(tick);
   }
 
@@ -185,36 +171,41 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions = {}): Mo
 
   function render(ms: number) {
     const { scene } = options;
+    const { material } = scene;
     if (scene.paused) {
-      // Draw the poster or updated appearance once.
       stop();
     }
 
     const point = pointer.read(scene.follow && scene.state.follow);
-    const { contactMaterial } = material;
     // A gesture triggered by this frame's callbacks belongs to the next sample.
     const gesture = queuedGesture;
     queuedGesture = undefined;
-    let result: ReturnType<typeof material.draw>;
+    let presented: boolean;
     try {
       const frame = sampler.sample(options, ms, point?.gaze ?? null, gesture);
-      result = material.draw(frame, scene, sampler.clock, point?.contact ?? null);
+      if (destroyed) {
+        return;
+      }
+      presented = draw(frame, scene.colors, {
+        create: material[SURFACE],
+        options: material.options,
+        clock: sampler.clock,
+        state: scene.targetState,
+        size: scene.size,
+        still: scene.paused,
+        contact: point?.contact ?? null,
+        onError: (phase, cause) => materialError({ material, phase, cause }),
+      });
     } catch (cause) {
       stop();
       report("error", cause);
       return;
     }
 
-    if (result === "lost") {
-      lost();
-    } else if (result === "loading") {
-      stop();
-    } else if (result === "ready" && !destroyed) {
-      if (contactMaterial !== material.contactMaterial) {
-        track();
-      }
-      report("ready");
+    if (!presented) {
+      return lost();
     }
+    report("ready");
   }
 
   function resize() {
@@ -248,11 +239,11 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions = {}): Mo
     }
     if (restart) {
       sampler.rewind();
+      renew();
     }
     if (scene.size !== previous.size) {
       resize();
     }
-    material.select(scene.material, restart);
     schedule();
   }
 
@@ -295,7 +286,6 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions = {}): Mo
       },
       onVisibilityChange: schedule,
     });
-    material.select(options.scene.material);
     schedule();
   } catch (cause) {
     destroy();

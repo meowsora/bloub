@@ -1,10 +1,11 @@
 import { expect, test } from "vitest";
 
+import { flat } from "../../packages/core/src/player/index.js";
 import { resolveOptions } from "../../packages/core/src/player/options.js";
 import { createSampler } from "../../packages/core/src/player/sampler.js";
 
 test("a backward frame neither rewinds playback nor adds time on recovery", () => {
-  const options = resolveOptions({});
+  const options = resolveOptions({ material: flat });
   const sampler = createSampler();
   const sample = (ms: number) => sampler.sample(options, ms, null, undefined);
 
@@ -17,7 +18,7 @@ test("a backward frame neither rewinds playback nor adds time on recovery", () =
 });
 
 test("suspension starts a fresh timestamp baseline without resetting playback", () => {
-  const options = resolveOptions({});
+  const options = resolveOptions({ material: flat });
   const sampler = createSampler();
   sampler.sample(options, 100, null, undefined);
   sampler.sample(options, 120, null, undefined);

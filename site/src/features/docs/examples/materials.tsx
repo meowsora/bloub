@@ -1,5 +1,5 @@
-import { DEFAULT_MATERIAL, MATERIALS } from "@meowsora/bloub-react";
-import type { BloubBotProps, MaterialId } from "@meowsora/bloub-react";
+import { flat } from "@meowsora/bloub-react";
+import type { BloubBotProps } from "@meowsora/bloub-react";
 import { useState } from "react";
 
 import { Avatar } from "@/components/avatar";
@@ -7,6 +7,8 @@ import { SliderField } from "@/components/ui/slider";
 import { SwitchField } from "@/components/ui/switch";
 import { minSize } from "@/constants";
 import { localized, useText } from "@/i18n";
+import { materials } from "@/settings";
+import type { BuiltInMaterial } from "@/settings";
 import { useTheme } from "@/theme";
 
 import { Demo, DemoButton, ExampleCode, Toolbar } from "../demo";
@@ -16,7 +18,7 @@ const materialSize = 180;
 function MaterialDemo() {
   const t = useText();
   const theme = useTheme();
-  const [material, setMaterial] = useState<MaterialId>(DEFAULT_MATERIAL);
+  const [material, setMaterial] = useState<BuiltInMaterial>(flat);
   const [size, setSize] = useState(materialSize);
   const [follow, setFollow] = useState(true);
 
@@ -40,9 +42,13 @@ function MaterialDemo() {
         }
       >
         <Toolbar role="group" aria-label={t.material}>
-          {MATERIALS.map((id) => (
-            <DemoButton key={id} aria-pressed={id === material} onClick={() => setMaterial(id)}>
-              {id}
+          {materials.map((item) => (
+            <DemoButton
+              key={item.name}
+              aria-pressed={item === material}
+              onClick={() => setMaterial(item)}
+            >
+              {item.name}
             </DemoButton>
           ))}
         </Toolbar>

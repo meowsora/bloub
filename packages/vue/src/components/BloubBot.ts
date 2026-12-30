@@ -11,7 +11,7 @@ const preset = [String, Object];
 
 /** Declare every player option so only canvas attributes fall through to the DOM. */
 const options = {
-  material: preset as PropType<AvatarOptions["material"]>,
+  material: { type: Object as PropType<AvatarOptions["material"]>, required: true },
   state: preset as PropType<AvatarOptions["state"]>,
   level: Number as PropType<AvatarOptions["level"]>,
   speech: Object as PropType<AvatarOptions["speech"]>,
@@ -25,7 +25,7 @@ const options = {
   paused: Boolean as PropType<AvatarOptions["paused"]>,
   onMaterialError: Function as PropType<AvatarOptions["onMaterialError"]>,
   onRenderStatus: Function as PropType<AvatarOptions["onRenderStatus"]>,
-} satisfies Record<keyof AvatarOptions, unknown>;
+} as const satisfies Record<keyof AvatarOptions, unknown>;
 
 /** Render a transparent canvas and expose playback controls through a template ref. */
 const BloubBot = defineComponent({

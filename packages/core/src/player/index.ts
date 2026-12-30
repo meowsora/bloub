@@ -3,18 +3,17 @@ export { mountAvatar } from "./mount.js";
 export type { SpeechTiming } from "./speech.js";
 export type { AvatarHandle, AvatarOptions, MountedAvatar, RenderStatus } from "./types.js";
 
-export { MATERIALS } from "../material.js";
-export type { MaterialId } from "../material.js";
-export { DEFAULT_MATERIAL } from "../materials/index.js";
+export { flat } from "../materials/flat/index.js";
+export { plush } from "../materials/plush/index.js";
+export { sticker } from "../materials/sticker/index.js";
+export { matrix } from "../materials/matrix/index.js";
+export type { MaterialValue, MaterialError } from "../materials/value.js";
 export { defineMaterial } from "../materials/custom.js";
 export type {
-  MaterialValue,
-  CustomMaterial,
   ConfiguredMaterial,
   MaterialDefinition,
   MaterialRenderer,
   MaterialContext,
-  MaterialError,
   BodyInput,
 } from "../materials/custom.js";
 export type { Paint } from "../webgl/paint.js";

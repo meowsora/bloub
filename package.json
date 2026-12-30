@@ -26,6 +26,7 @@
     "playwright": "^1.66.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "rolldown": "^1.6.0",
     "solid-js": "^2.0.6",
     "svelte": "^5.63.0",
     "typescript": "^7.1.2",

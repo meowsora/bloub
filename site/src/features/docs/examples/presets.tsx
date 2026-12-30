@@ -1,4 +1,4 @@
-import { COLORS, EXPRESSIONS, SHAPES, STATES } from "@meowsora/bloub-react";
+import { COLORS, EXPRESSIONS, SHAPES, STATES, flat } from "@meowsora/bloub-react";
 import type { BloubBotProps, View } from "@meowsora/bloub-react";
 import { useState } from "react";
 
@@ -21,6 +21,7 @@ function Presets({ name }: { name: keyof typeof choices }) {
   const theme = useTheme();
 
   const options: BloubBotProps = {
+    material: flat,
     [name]: choices[name][index]!.id,
     view: name === "expression" ? view : undefined,
     theme,

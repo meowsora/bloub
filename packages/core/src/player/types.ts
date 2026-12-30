@@ -1,7 +1,7 @@
 import type { ColorValue, Theme } from "../catalog/colors.js";
 import type { ExpressionValue, ViewValue } from "../catalog/expressions.js";
 import type { ShapeValue } from "../catalog/shapes.js";
-import type { MaterialValue, MaterialError } from "../materials/custom.js";
+import type { MaterialValue, MaterialError } from "../materials/value.js";
 import type { ActionDirection } from "../states/define.js";
 import type { ActionValue, StateValue } from "../states/index.js";
 import type { SpeechTiming } from "./speech.js";
@@ -11,11 +11,8 @@ type RenderStatus = "ready" | "lost" | "unavailable" | "error";
 
 /** Appearance and animation definitions with playback controls. */
 interface AvatarOptions {
-  /**
-   * Choose a preset ID or a custom material. Switching preserves playback.
-   * Plush supports brushing independently of follow.
-   */
-  material?: MaterialValue | undefined;
+  /** An imported material or the result of defineMaterial(). Switching preserves playback. */
+  material: MaterialValue;
   /** Animation state. Defaults to idle. */
   state?: StateValue | undefined;
   /** Normalized voice level. Each loop previews until its first input, then omissions fade to silence. */
@@ -38,7 +35,7 @@ interface AvatarOptions {
   follow?: boolean | undefined;
   /** Suspend playback and input. Mounting paused shows the state's poster. */
   paused?: boolean | undefined;
-  /** Custom material or loader failure, including recoverable fallbacks. */
+  /** Rendering or cleanup failure for a material. */
   onMaterialError?: ((error: MaterialError) => void) | undefined;
   /** Called once per renderer status change, with the cause of a failure if there is one. */
   onRenderStatus?: ((status: RenderStatus, cause?: unknown) => void) | undefined;

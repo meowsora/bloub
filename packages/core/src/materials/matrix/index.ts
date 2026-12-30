@@ -7,8 +7,12 @@ import type { Program } from "../../webgl/program.js";
 import { quadVertex } from "../../webgl/shaders/quad.vert.js";
 import type { Surface, SurfaceInput } from "../../webgl/surface.js";
 import { placeOutline } from "../outline.js";
+import { createMaterial } from "../value.js";
 import { bodyFragment } from "./body.frag.js";
 import { eyeFragment } from "./eyes.frag.js";
+
+/** Illuminated dots on a dark panel. */
+const matrix = createMaterial("matrix", createMatrix);
 
 /** Fraction of the body scale remaining inside the display casing. */
 const BODY_SCALE = 0.972;
@@ -109,4 +113,4 @@ function createMatrix(gl: WebGL2RenderingContext, primitives: Primitives): Surfa
   return { drawBody, dispose };
 }
 
-export { createMatrix };
+export { matrix };

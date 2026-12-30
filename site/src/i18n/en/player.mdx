@@ -1,4 +1,4 @@
-`mountAvatar(canvas, initial?)` draws an animated avatar on a WebGL 2 canvas and returns a `MountedAvatar`. Add the canvas to the page first. The player manages its drawing context and pixel dimensions.
+`mountAvatar(canvas, options)` draws an animated avatar on a WebGL 2 canvas and returns a `MountedAvatar`. Add the canvas to the page first. The player manages its drawing context and pixel dimensions.
 
 Call `setThinking(true)` when the agent starts thinking and `setThinking(false)` when it finishes. Click the cloud to make it wink.
 
@@ -6,7 +6,7 @@ Call `setThinking(true)` when the agent starts thinking and `setThinking(false)`
 
 ## update [#update]
 
-`avatar.update(options)` replaces every [AvatarOptions](/docs/options/) field. Missing fields return to their defaults. The example spreads `options` into each update to keep the shape and size.
+`avatar.update(options)` replaces every [AvatarOptions](/docs/options/) field. Include `material` in every update. Omitted optional fields return to their defaults. The example spreads `options` into each update to keep the material, shape and size.
 
 Equivalent updates preserve playback. Multiple updates can share a display frame. Updates inside `pose` or `drawBody` take effect on the next frame. The current frame keeps its original status and error callbacks.
 

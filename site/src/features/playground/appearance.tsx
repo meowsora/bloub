@@ -1,4 +1,4 @@
-import { COLORS, SHAPES } from "@meowsora/bloub-react";
+import { COLORS, SHAPES, plush } from "@meowsora/bloub-react";
 import { CheckIcon } from "lucide-react";
 import { memo, useState } from "react";
 
@@ -150,7 +150,7 @@ function Appearance({ settings, update }: { settings: Settings; update: Update }
       <div>
         <div className="control-field">
           <span>{t.material}</span>
-          {material === "plush" && !paused && <small className="control-note">{t.brushTip}</small>}
+          {material === plush && !paused && <small className="control-note">{t.brushTip}</small>}
         </div>
         <Materials value={material} onChange={(next) => update({ material: next })} />
       </div>

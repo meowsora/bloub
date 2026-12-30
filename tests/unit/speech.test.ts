@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 
 import { createEnvelope } from "../../packages/core/src/animation/envelope.js";
 import { ACTIONS, defineExpression } from "../../packages/core/src/index.js";
+import { flat } from "../../packages/core/src/player/index.js";
 import { resolveOptions } from "../../packages/core/src/player/options.js";
 import { createSampler } from "../../packages/core/src/player/sampler.js";
 import { advanceSpeech } from "../../packages/core/src/player/speech.js";
@@ -56,7 +57,12 @@ test("removing a live level fades from the current value even during a rise", ()
 });
 
 function speech(time: number, ended = false) {
-  return resolveOptions({ state: "speak", level: 0, speech: { time, accents: [1], ended } });
+  return resolveOptions({
+    material: flat,
+    state: "speak",
+    level: 0,
+    speech: { time, accents: [1], ended },
+  });
 }
 
 test("a stopped audio clock holds the nod until playback ends", () => {

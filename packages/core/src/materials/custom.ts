@@ -1,15 +1,12 @@
 import { VIEW_EXTENT } from "../constants.js";
 import type { AvatarColors, Frame } from "../drawing.js";
-import type { MaterialId } from "../material.js";
 import type { StateValue } from "../states/index.js";
-import { checkDefinition, checkFields, checkObject } from "../validation.js";
 import { createBoundary } from "../webgl/boundary.js";
 import { createPainter } from "../webgl/paint.js";
 import type { Paint } from "../webgl/paint.js";
-import type { Contact, Surface, SurfaceFactory } from "../webgl/surface.js";
-
-/** Hidden factory identity is shared by all parameter selections of one definition. */
-const FACTORY = Symbol("material");
+import type { Contact, SurfaceFactory } from "../webgl/surface.js";
+import { createMaterial } from "./value.js";
+import type { MaterialValue } from "./value.js";
 
 interface MaterialContext {
   readonly gl: WebGL2RenderingContext;
@@ -36,7 +33,6 @@ interface BodyInput<P extends object = object> {
 }
 
 interface MaterialRenderer<P extends object = object> {
-  /** A function property lets strictFunctionTypes check the options required by the callback. */
   drawBody: (input: BodyInput<P>) => void;
   release?(instance: object): void;
   dispose?(): void;
@@ -60,24 +56,9 @@ type MaterialDefinition<P extends object = never> = [P] extends [never]
   ? MaterialSource<object> & { readonly defaults?: never }
   : MaterialSource<P> & { readonly defaults: P };
 
-interface CustomMaterial {
-  readonly name: string;
-  readonly options: object;
-  readonly contact: boolean;
-  readonly [FACTORY]: SurfaceFactory;
-}
-
-interface ConfiguredMaterial<P extends object> extends CustomMaterial {
+interface ConfiguredMaterial<P extends object> extends MaterialValue {
   readonly options: Readonly<P>;
   with(options: Partial<P>): ConfiguredMaterial<P>;
-}
-
-type MaterialValue = MaterialId | CustomMaterial;
-
-interface MaterialError {
-  readonly phase: "load" | "create" | "draw" | "release" | "dispose";
-  readonly material: MaterialValue;
-  readonly cause: unknown;
 }
 
 function customFactory<P extends object>(create: CreateRenderer<P>): SurfaceFactory {
@@ -95,55 +76,36 @@ function customFactory<P extends object>(create: CreateRenderer<P>): SurfaceFact
           errors.push(error);
         }
       }
-      cleanups.length = 0;
       if (errors.length) {
         throw new AggregateError(errors, "Material cleanup failed");
       }
     }
+
     const renderer = boundary.run(() => {
       try {
-        const result = create({
-          gl,
-          onDispose(fn) {
-            if (typeof fn !== "function") {
-              throw new TypeError("Expected a material cleanup function");
-            }
-            cleanups.push(fn);
-          },
-        });
-        if (typeof result?.dispose === "function") {
-          cleanups.push(() => result.dispose?.());
-        }
-        if (typeof result?.drawBody !== "function") {
-          throw new TypeError("Expected create() to return a renderer with drawBody()");
-        }
-        for (const key of ["dispose", "release"] as const) {
-          if (result[key] !== undefined && typeof result[key] !== "function") {
-            throw new TypeError(`Expected a material ${key} function`);
-          }
-        }
-        return result;
-      } catch (error) {
+        return create({ gl, onDispose: (fn) => cleanups.push(fn) });
+      } catch (cause) {
         try {
           cleanup();
         } catch (failure) {
-          throw new AggregateError([error, failure], "Material creation and cleanup failed");
+          throw new AggregateError([cause, failure], "Material creation and cleanup failed");
         }
-        throw error;
+        throw cause;
       }
     });
+    if (renderer.dispose) {
+      cleanups.push(renderer.dispose.bind(renderer));
+    }
+    const release = renderer.release?.bind(renderer);
 
-    const surface: Surface = {
+    return {
       drawBody(frame, colors, pixel, input) {
-        const { settings, owner, clock, size, still, contact } = input;
-        if (typeof settings === "string") {
-          throw new Error("Expected custom material settings");
-        }
+        const { options, owner, clock, size, still, contact } = input;
         boundary.run(() =>
           renderer.drawBody({
             instance: owner,
             state: input.state,
-            options: settings.options as P,
+            options: options as P,
             clock,
             size,
             still,
@@ -157,67 +119,47 @@ function customFactory<P extends object>(create: CreateRenderer<P>): SurfaceFact
         );
       },
       release(instance) {
-        if (renderer.release) {
-          boundary.run(() => renderer.release?.(instance));
+        if (release) {
+          boundary.run(() => release(instance));
         }
       },
       dispose() {
         boundary.run(cleanup);
       },
     };
-    return surface;
   };
 }
 
 function defineMaterial<P extends object>(definition: MaterialDefinition<P>): ConfiguredMaterial<P>;
 
-function defineMaterial(definition: MaterialDefinition): CustomMaterial;
+function defineMaterial(definition: MaterialDefinition): MaterialValue;
 
-function defineMaterial<P extends object>(
-  definition: MaterialSource<P> & { defaults?: P },
-): CustomMaterial {
-  checkDefinition(definition, ["name", "defaults", "create", "drawBody", "contact"], "material");
-  const { name = "custom", contact = false, defaults, create, drawBody } = definition;
-  if (typeof contact !== "boolean") {
-    throw new TypeError("Expected a boolean material contact flag");
-  }
-  const hasBoth = "drawBody" in definition && "create" in definition;
-  if (hasBoth || typeof (drawBody ?? create) !== "function") {
-    throw new TypeError("Expected exactly one material function, drawBody or create");
-  }
+function defineMaterial<P extends object>({
+  name = "custom",
+  contact,
+  defaults,
+  create,
+  drawBody,
+}: MaterialSource<P> & { defaults?: P }): MaterialValue {
   const factory = customFactory(drawBody ? () => ({ drawBody }) : create);
-  const base = { name, contact, [FACTORY]: factory };
-  if (defaults === undefined) {
-    return Object.freeze({ ...base, options: Object.freeze({}) });
-  }
-  checkObject(defaults, "material defaults");
-  const keys = Object.keys(defaults);
+  const material = createMaterial(name, factory, contact);
 
-  function select(options: P): ConfiguredMaterial<P> {
-    return Object.freeze({
-      ...base,
-      options: Object.freeze(options),
-      with(patch: Partial<P>) {
-        checkFields(patch, keys, "material options");
-        return select({ ...options, ...patch });
-      },
-    });
+  function configure(options: P): ConfiguredMaterial<P> {
+    return {
+      ...material,
+      options,
+      with: (patch) => configure({ ...options, ...patch }),
+    };
   }
-  return select({ ...defaults });
+
+  return defaults ? configure({ ...defaults }) : material;
 }
 
-function factoryOf(material: CustomMaterial) {
-  return material?.[FACTORY];
-}
-
-export { defineMaterial, factoryOf };
+export { defineMaterial };
 export type {
-  MaterialValue,
-  CustomMaterial,
   ConfiguredMaterial,
   MaterialDefinition,
   MaterialContext,
   MaterialRenderer,
-  MaterialError,
   BodyInput,
 };

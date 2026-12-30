@@ -1,7 +1,6 @@
 import { MAX_PATH_POINTS, RADIAL_SAMPLES, VIEW_EXTENT } from "../constants.js";
 import type { AvatarColors, Frame } from "../drawing.js";
 import { createPrimitives } from "./primitives.js";
-import { SurfaceInitError } from "./surface.js";
 import type { Surface, SurfaceBinding, SurfaceFactory, SurfaceInput } from "./surface.js";
 
 function checkCapacity(frame: Frame) {
@@ -15,10 +14,10 @@ function checkCapacity(frame: Frame) {
   }
 }
 
-/** GPU programs are shared. Each instance has its own cleanup listener. */
+/** GPU programs are shared. Each instance has its own error listener. */
 interface SharedSurface {
   readonly surface: Surface;
-  readonly owners: Map<object, SurfaceInput["onCleanupError"]>;
+  readonly owners: Map<object, SurfaceInput["onError"]>;
   releaseDepth: number;
 }
 
@@ -27,18 +26,14 @@ function createRenderer(gl: WebGL2RenderingContext) {
   const surfaces = new Map<SurfaceFactory, SharedSurface>();
 
   function acquire(input: SurfaceInput) {
-    const { create, owner, onCleanupError } = input;
+    const { create, owner, onError } = input;
     let entry = surfaces.get(create);
     if (!entry) {
-      try {
-        entry = { surface: create(gl, primitives), owners: new Map(), releaseDepth: 0 };
-      } catch (error) {
-        throw new SurfaceInitError(error);
-      }
+      entry = { surface: create(gl, primitives), owners: new Map(), releaseDepth: 0 };
       surfaces.set(create, entry);
     }
     // Register before drawing so a partially initialized instance can be released.
-    entry.owners.set(owner, onCleanupError);
+    entry.owners.set(owner, onError);
     return entry.surface;
   }
 
@@ -82,14 +77,21 @@ function createRenderer(gl: WebGL2RenderingContext) {
 
   function draw(frame: Frame, colors: AvatarColors, input: SurfaceInput) {
     checkCapacity(frame);
-    const surface = acquire(input);
-    const { drawingBufferWidth, drawingBufferHeight } = gl;
-    const pixel = VIEW_EXTENT / Math.min(drawingBufferWidth, drawingBufferHeight);
-    primitives.bind();
-    gl.viewport(0, 0, drawingBufferWidth, drawingBufferHeight);
-    gl.clear(gl.COLOR_BUFFER_BIT);
-
-    surface.drawBody(frame, colors, pixel, input);
+    let surface: Surface | undefined;
+    try {
+      surface = acquire(input);
+      const { drawingBufferWidth, drawingBufferHeight } = gl;
+      const pixel = VIEW_EXTENT / Math.min(drawingBufferWidth, drawingBufferHeight);
+      primitives.bind();
+      gl.viewport(0, 0, drawingBufferWidth, drawingBufferHeight);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      surface.drawBody(frame, colors, pixel, input);
+    } catch (cause) {
+      if (!gl.isContextLost()) {
+        input.onError(surface ? "draw" : "create", cause);
+      }
+      throw cause;
+    }
   }
 
   return { draw, dispose, release };

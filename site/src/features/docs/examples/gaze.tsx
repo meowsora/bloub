@@ -1,3 +1,4 @@
+import { flat } from "@meowsora/bloub-react";
 import type { BloubBotProps, View } from "@meowsora/bloub-react";
 import { useState } from "react";
 
@@ -19,6 +20,7 @@ function GazeDemo() {
   const [orientation, orient] = useState({ yaw: 12, pitch: 6, roll: 0 });
   const [follow, setFollow] = useState(true);
   const options: BloubBotProps = {
+    material: flat,
     view: view === "custom" ? orientation : view,
     follow,
     theme: useTheme(),

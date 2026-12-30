@@ -14,7 +14,6 @@ interface DeviceConnection {
   draw(frame: Frame, colors: AvatarColors, input: Omit<SurfaceInput, "owner">): boolean;
   /** Start a fresh instance on the next draw, retaining any shared programs. */
   renew(): void;
-  release(): void;
   disconnect(): void;
 }
 
@@ -188,31 +187,23 @@ function createDevice(gl: WebGL2RenderingContext, onRelease?: () => void) {
         fresh = true;
       },
       draw(frame, colors, input) {
-        if (!outputs.has(connection)) {
-          return false;
-        }
-        // Settings can change without replacing the live instance.
         const { create } = input;
-        if (!fresh && binding?.create === create) {
-          return draw(canvas, output, frame, colors, { ...input, owner: binding.owner });
-        }
-
-        const owner = {};
-        let presented = false;
+        const previous = binding;
+        const next = !fresh && previous?.create === create ? previous : { create, owner: {} };
+        binding = next;
+        fresh = false;
         try {
-          presented = draw(canvas, output, frame, colors, { ...input, owner });
-          return presented;
+          return draw(canvas, output, frame, colors, { ...input, owner: next.owner });
+        } catch (cause) {
+          release();
+          throw cause;
         } finally {
-          if (presented) {
-            release();
-            binding = { create, owner };
-            fresh = false;
-          } else {
-            renderer?.release({ create, owner });
+          // Acquire the new owner first so replay can reuse the shared programs.
+          if (previous && previous !== next) {
+            renderer?.release(previous);
           }
         }
       },
-      release,
       disconnect,
     };
   }

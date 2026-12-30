@@ -1,3 +1,5 @@
+import { flat } from "@meowsora/bloub-react";
+
 import { avatarExamples } from "@/components/avatar-code";
 import type { Examples } from "@/components/code";
 
@@ -7,7 +9,7 @@ type CustomizationPage = (typeof groups.customization)[number];
 
 const customizationSamples = {
   "define-shape": avatarExamples(
-    { size: 128 },
+    { material: flat, size: 128 },
     {
       definition: {
         prop: "shape",
@@ -22,7 +24,7 @@ const customizationSamples = {
     },
   ),
   "define-color": avatarExamples(
-    { theme: "dark" },
+    { material: flat, theme: "dark" },
     {
       definition: {
         prop: "color",
@@ -36,7 +38,7 @@ const customizationSamples = {
     },
   ),
   "define-expression": avatarExamples(
-    { size: 96 },
+    { material: flat, size: 96 },
     {
       definition: {
         prop: "expression",
@@ -54,7 +56,7 @@ const customizationSamples = {
     },
   ),
   "define-state": avatarExamples(
-    { follow: true },
+    { material: flat, follow: true },
     {
       definition: {
         prop: "state",
@@ -75,7 +77,7 @@ const customizationSamples = {
     },
   ),
   "define-action": avatarExamples(
-    { state: "think" },
+    { material: flat, state: "think" },
     {
       direction: "left",
       definition: {
@@ -103,15 +105,11 @@ const customizationSamples = {
         source: `const glow = defineMaterial({
   contact: true,
   defaults: { strength: 0.4 },
-  create() {
-    return {
-      drawBody({ paint, colors, options, contact }) {
-        const amount = contact?.pressed ? options.strength : 0;
-        const [r, g, b] = colors.body;
-        paint.body([r, g + (1 - g) * amount, b]);
-        paint.eyes(colors.eyes);
-      },
-    };
+  drawBody({ paint, colors, options, contact }) {
+    const amount = contact?.pressed ? options.strength : 0;
+    const [r, g, b] = colors.body;
+    paint.body([r, g + (1 - g) * amount, b]);
+    paint.eyes(colors.eyes);
   },
 });
 

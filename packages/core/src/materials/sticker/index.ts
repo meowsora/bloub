@@ -6,7 +6,11 @@ import { createProgram } from "../../webgl/program.js";
 import { quadVertex } from "../../webgl/shaders/quad.vert.js";
 import type { Surface, SurfaceInput } from "../../webgl/surface.js";
 import { placeOutline } from "../outline.js";
+import { createMaterial } from "../value.js";
 import { bodyFragment } from "./body.frag.js";
+
+/** Die-cut sticker with a reflective fold. */
+const sticker = createMaterial("sticker", createSticker);
 
 /** Fraction of the original shape inside the white border. */
 const BODY_SCALE = 0.923;
@@ -113,4 +117,4 @@ function createSticker(gl: WebGL2RenderingContext, primitives: Primitives): Surf
   return { drawBody, dispose: body.dispose };
 }
 
-export { createSticker };
+export { sticker };

@@ -11,7 +11,7 @@ pnpm add @meowsora/bloub-react
 The example sets `state` to `"think"` when `isThinking` is true and `"idle"` otherwise. Click **Wink** to play a gesture without changing the state.
 
 ```tsx
-import { BloubBot, type AvatarHandle } from "@meowsora/bloub-react";
+import { BloubBot, flat, type AvatarHandle } from "@meowsora/bloub-react";
 import { useRef } from "react";
 
 export function AgentAvatar({ isThinking }: { isThinking: boolean }) {
@@ -19,7 +19,13 @@ export function AgentAvatar({ isThinking }: { isThinking: boolean }) {
 
   return (
     <>
-      <BloubBot ref={bot} shape="cloud" size={128} state={isThinking ? "think" : "idle"} />
+      <BloubBot
+        ref={bot}
+        material={flat}
+        shape="cloud"
+        size={128}
+        state={isThinking ? "think" : "idle"}
+      />
 
       <button type="button" onClick={() => bot.current?.play("wink")}>
         Wink

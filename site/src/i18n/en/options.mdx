@@ -1,6 +1,6 @@
 [BloubBot](/docs/component/) and [mountAvatar](/docs/player/) share `AvatarOptions` for appearance, playback and callbacks. In TypeScript, import the type from your component package or `@meowsora/bloub-core/player`.
 
-Every field is optional. Omitting a field or passing `undefined` selects its default. Invalid values throw before the update takes effect.
+Only `material` is required. Other fields use their defaults when omitted or set to `undefined`. The player checks numeric ranges before applying an update.
 
 This example reuses one configuration and switches to the dark theme. Spread the options onto the component or use `v-bind` in Vue. In Vanilla, [`update()`](/docs/player/#update) replaces the entire configuration, so include the fields you want to keep.
 
@@ -17,7 +17,7 @@ See [Component props](/docs/props/) for canvas styling and refs.
 | [shape](/docs/shapes/)           | ShapeValue      | circle      | Preset or custom outline                   |
 | [color](/docs/colors/)           | ColorValue      | Shape color | Preset, six-digit hex or custom palette    |
 | [theme](/docs/colors/#theme)     | Theme           | light       | Select the light or dark palette           |
-| [material](/docs/materials/)     | MaterialValue   | flat        | Built-in finish or custom renderer         |
+| [material](/docs/materials/)     | MaterialValue   | Required    | Imported or custom material                |
 | [expression](/docs/expressions/) | ExpressionValue | natural     | Resting face                               |
 | [view](/docs/gaze/)              | ViewValue       | auto        | Gaze preset or partial angles              |
 | size                             | number          | 320         | Positive, finite side length in CSS pixels |
@@ -37,4 +37,4 @@ See [Component props](/docs/props/) for canvas styling and refs.
 Both callbacks default to `undefined`.
 
 - [onRenderStatus](/docs/render/) receives `(status: RenderStatus, cause?: unknown)` when the rendering status changes. The first successful draw reports `ready`.
-- [onMaterialError](/docs/define-material/#errors) receives `(error: MaterialError)` when a material fails, even if the player can recover automatically.
+- [onMaterialError](/docs/define-material/#errors) receives `(error: MaterialError)` when a material fails during rendering or cleanup.

@@ -1,6 +1,6 @@
 import { VIEW_EXTENT } from "../constants.js";
 import type { Point } from "../geometry/silhouette.js";
-import type { MaterialValue } from "../materials/custom.js";
+import type { MaterialValue } from "../materials/value.js";
 
 /** Scales pointer offsets from the center to ±SENSITIVITY / 2 at the canvas edges. */
 const SENSITIVITY = 1.7;
@@ -12,7 +12,7 @@ interface Position extends Point {
 /** Read layout once for gaze and contact, which use different coordinate scales. */
 function trackPointer(canvas: HTMLCanvasElement) {
   let tracking: AbortController | undefined;
-  let contactMaterial: MaterialValue | undefined;
+  let contact: MaterialValue["contact"] = false;
   let ownsTouchAction = false;
   let gaze: Point | null = null;
   let position: Position | null = null;
@@ -25,7 +25,7 @@ function trackPointer(canvas: HTMLCanvasElement) {
     if (!touch && (event.type === "pointerenter" || event.type === "pointermove")) {
       gaze = { x, y };
     }
-    if (!contactMaterial || !event.isPrimary) {
+    if (!contact || !event.isPrimary) {
       return;
     }
 
@@ -49,13 +49,13 @@ function trackPointer(canvas: HTMLCanvasElement) {
     }
   }
 
-  /** Reserve one-finger drags for the coat while respecting the host's touch policy. */
-  function setContact(material?: MaterialValue) {
-    if (material === contactMaterial) {
+  /** Reserve one-finger drags while respecting the host's touch policy. */
+  function setContact(next: MaterialValue["contact"]) {
+    if (next === contact) {
       return;
     }
-    contactMaterial = material;
-    if (!material) {
+    contact = next;
+    if (!contact) {
       position = null;
       tap = null;
     }
@@ -65,14 +65,14 @@ function trackPointer(canvas: HTMLCanvasElement) {
       style.touchAction = "";
     }
     ownsTouchAction =
-      material === "plush" && !style.touchAction && getComputedStyle(canvas).touchAction === "auto";
+      contact === "drag" && !style.touchAction && getComputedStyle(canvas).touchAction === "auto";
     if (ownsTouchAction) {
       style.touchAction = "pinch-zoom";
     }
   }
 
-  function start(material: MaterialValue | undefined) {
-    setContact(material);
+  function start(mode: MaterialValue["contact"]) {
+    setContact(mode);
     if (tracking) {
       return;
     }
@@ -89,7 +89,7 @@ function trackPointer(canvas: HTMLCanvasElement) {
   function stop() {
     tracking?.abort();
     tracking = undefined;
-    setContact();
+    setContact(false);
     gaze = null;
   }
 

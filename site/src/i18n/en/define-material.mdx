@@ -6,7 +6,7 @@ Import `defineMaterial` from your component package or, in Vanilla, from `@meows
 
 Use `drawBody` directly for drawing, or supply `create` for per-device setup and cleanup. Choose exactly one. Optional `name` labels the definition for debugging. Set `contact: true` to receive pointer input.
 
-Without `defaults`, the result is a `CustomMaterial`. Supplying `defaults` returns a `ConfiguredMaterial` with `.with(patch)`. Only declared keys are accepted. Changing those values reuses the renderer and the avatar’s instance.
+Without `defaults`, the result is a `MaterialValue`. Supplying `defaults` returns a `ConfiguredMaterial` with `.with(patch)`. TypeScript checks the patch against the declared defaults. Changing those values reuses the renderer and the avatar’s instance.
 
 TypeScript infers the parameter type from `defaults`. For an explicit annotation, use `MaterialDefinition` without parameters or `MaterialDefinition<P>` with a required `defaults` object of type `P`.
 
@@ -59,4 +59,4 @@ Use `release(instance)` for per-avatar resources when replacing a material, repl
 
 ## Error recovery [#errors]
 
-`onMaterialError({ material, phase, cause })` reports a `MaterialError` during `load`, `create`, `draw`, `release` or `dispose`. If a new material fails, the player tries the last successful choice and falls back to `flat` if needed. Call [replay()](/docs/player/#replay) to retry the requested material. Use [onRenderStatus](/docs/options/#callbacks) to monitor the canvas.
+`onMaterialError({ material, phase, cause })` identifies the material and the failed phase. A `create` or `draw` failure stops playback and [onRenderStatus](/docs/options/#callbacks) reports `error`. Pass another material or call [replay()](/docs/player/#replay) to retry. A `release` or `dispose` failure during a switch leaves the new material running.

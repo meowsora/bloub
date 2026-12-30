@@ -13,30 +13,30 @@ See the [package guide](README.md) for usage.
 
 Each module in `src/` may import directly from the dependencies listed below.
 
-| Module                                                | May depend on                                                                                                                                      |
-| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `constants`, `math`, `material`, `validation`, `warn` | No internal dependencies                                                                                                                           |
-| `geometry/`                                           | `constants`, `math`                                                                                                                                |
-| `drawing`                                             | Types from `geometry`                                                                                                                              |
-| `catalog/`                                            | `constants`, `geometry`, `drawing`, `validation`                                                                                                   |
-| `states/`                                             | `catalog`, `constants`, `geometry`, `math`, `validation`                                                                                           |
-| `animation/`                                          | `states`, `catalog`, `constants`, `geometry`, `drawing`, `math`, `validation`                                                                      |
-| `webgl/`                                              | `drawing`, `constants`, types from `geometry` and `material`                                                                                       |
-| `materials/`                                          | `drawing`, `constants`, `math`, `webgl`, `validation`, types from `material`                                                                       |
-| `player/`                                             | `animation`, `catalog`, `constants`, `drawing`, `materials`, `math`, `states`, `validation`, `warn`, `webgl`, types from `geometry` and `material` |
-| `index.ts`                                            | `animation`, `states`, `catalog`, `geometry`, `drawing`                                                                                            |
+| Module                                    | May depend on                                                                                                                       |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `constants`, `math`, `validation`, `warn` | No internal dependencies                                                                                                            |
+| `geometry/`                               | `constants`, `math`                                                                                                                 |
+| `drawing`                                 | Types from `geometry`                                                                                                               |
+| `catalog/`                                | `constants`, `geometry`, `drawing`, `validation`                                                                                    |
+| `states/`                                 | `catalog`, `constants`, `geometry`, `math`, `validation`                                                                            |
+| `animation/`                              | `states`, `catalog`, `constants`, `geometry`, `drawing`, `math`, `validation`                                                       |
+| `webgl/`                                  | `drawing`, `constants`, types from `geometry` and `states`                                                                          |
+| `materials/`                              | `drawing`, `constants`, `math`, `webgl`, types from `states`                                                                        |
+| `player/`                                 | `animation`, `catalog`, `constants`, `drawing`, `materials`, `math`, `states`, `validation`, `warn`, `webgl`, types from `geometry` |
+| `index.ts`                                | `animation`, `states`, `catalog`, `geometry`, `drawing`                                                                             |
 
 - Keep the file and module graphs acyclic, including type queries, dynamic imports and re-exports.
   Import definitions directly. Internal modules must never import a public entry point, generated
   output or a framework adapter.
 - Within `player/`, only `sampler.ts` may import `animation/playback.ts`. The engine and renderer share
-  the types in `drawing.ts`. WebGL must have no path to `animation`, `catalog` or `states`.
+  the types in `drawing.ts`. WebGL must have no runtime dependency on `animation`, `catalog` or `states`.
 - Only consumers outside `states/` may import the state registry. Each concrete clip describes
   its own timing and can use shared pose helpers. Clips must never import each other.
-- The player entry also re-exports `MATERIALS` from `material.ts`. This list defines
-  `MaterialId` and the display order. The default flat painter is always available.
-  `materials/index.ts` loads the other finishes on demand. Browser APIs belong in `player/`,
-  `webgl/` and material implementations.
+- The player and framework entry points re-export `flat`, `plush`, `sticker` and `matrix` from
+  separate modules. Each material carries its factory and pointer policy. Keep concrete materials
+  out of the player implementation so bundlers can remove unused renderers and shaders.
+  Browser APIs belong in `player/`, `webgl/` and material implementations.
 
 ## From options to a frame
 
@@ -104,9 +104,9 @@ All frame coordinates must be finite. Colors, time and pointer contact travel se
 
 ## Player lifecycle
 
-`player/options.ts` validates a full replacement before the mount accepts it. Omitted values
-use defaults. Each update resolves the supplied values before reusing equivalent colors,
-faces and materials. Shape geometry and speech accent arrays are immutable inputs.
+`player/options.ts` resolves a full replacement on each update. TypeScript requires a material
+object and checks option types. The player checks numeric ranges and reuses equivalent colors
+and faces. A paused player compares materials by reference.
 
 `player/mount.ts` owns the pointer, observers and device connection. `scheduler.ts` shares
 one display callback across mounts. Each tick uses one scene, including its listeners.
@@ -139,21 +139,15 @@ position and reads layout only when the state follows the pointer or the materia
 
 ## Materials and WebGL
 
-`player/selection.ts` ignores superseded imports and keeps the last settings that presented
-a frame. If a draw fails, the player retries the same sample with those settings, then `flat`.
-A failed initial import also falls back to `flat`. Replay retries the requested material.
-`onMaterialError` reports the failed phase. Destroy cancels queued notifications.
-`onRenderStatus` reports status changes.
+The player draws the scene's material directly. A creation or draw failure stops playback
+and reports `error`. Update the material or call `replay()` to retry. `onMaterialError`
+identifies the material and phase, including failures during cleanup.
 
 `webgl/device.ts` shares an offscreen WebGL 2 device per document when bitmap transfer is
-available. It can also render directly into a canvas. Each connection owns its material
-instance. Parameter changes reuse it. Replay and factory changes replace it after a successful
-draw. `webgl/renderer.ts` shares programs by factory until the last instance is released.
-
-Context loss discards GPU resources and instance identities. The selection keeps the
-requested material, any pending replacement and the last working settings. On restoration
-it retries the request if neither a pending nor a working material remains. A working
-fallback stays active until the user changes the material or calls `replay()`.
+available. It can also render directly into a canvas. Each connection owns one material
+instance. Parameter changes reuse it. Replay and factory changes start a new instance.
+`webgl/renderer.ts` shares programs by factory until the last instance is released.
+Context loss discards GPU resources and instances. Restoration redraws the current scene.
 
 A custom factory is synchronous. `webgl/boundary.ts` restores the renderer's GL state around
 trusted callbacks. `paint.body` and `paint.eyes` draw the current frame. The flat material

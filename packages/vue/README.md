@@ -12,7 +12,7 @@ The example sets `state` to `"think"` when `isThinking` is true and `"idle"` oth
 
 ```vue
 <script setup lang="ts">
-import { BloubBot, type AvatarHandle } from "@meowsora/bloub-vue";
+import { BloubBot, flat, type AvatarHandle } from "@meowsora/bloub-vue";
 import { useTemplateRef } from "vue";
 
 defineProps<{ isThinking: boolean }>();
@@ -20,7 +20,13 @@ const bot = useTemplateRef<AvatarHandle>("bot");
 </script>
 
 <template>
-  <BloubBot ref="bot" shape="cloud" :size="128" :state="isThinking ? 'think' : 'idle'" />
+  <BloubBot
+    ref="bot"
+    :material="flat"
+    shape="cloud"
+    :size="128"
+    :state="isThinking ? 'think' : 'idle'"
+  />
 
   <button type="button" @click="bot?.play('wink')">Wink</button>
 </template>

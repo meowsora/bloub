@@ -1,6 +1,5 @@
 import type { AvatarColors, Frame } from "../drawing.js";
 import type { Point } from "../geometry/silhouette.js";
-import type { MaterialId } from "../material.js";
 import type { StateValue } from "../states/index.js";
 import type { Primitives } from "./primitives.js";
 
@@ -9,7 +8,9 @@ interface Contact extends Point {
   readonly pressed: boolean;
 }
 
-/** One player owns this binding until a replacement has been presented. */
+type SurfaceErrorPhase = "create" | "draw" | "release" | "dispose";
+
+/** A material instance belongs to one player. */
 interface SurfaceBinding {
   readonly create: SurfaceFactory;
   readonly owner: object;
@@ -17,14 +18,14 @@ interface SurfaceBinding {
 
 /** Presentation data for a single draw. */
 interface SurfaceInput extends SurfaceBinding {
-  readonly settings: MaterialId | { readonly options: object };
+  readonly options: object;
   /** Same optical size as expressionAt, in CSS pixels before device scaling. */
   readonly size: number;
   readonly clock: number;
   readonly state: StateValue;
   readonly still: boolean;
   readonly contact: Contact | null;
-  readonly onCleanupError: (phase: "release" | "dispose", cause: unknown) => void;
+  readonly onError: (phase: SurfaceErrorPhase, cause: unknown) => void;
 }
 
 interface Surface {
@@ -35,11 +36,4 @@ interface Surface {
 
 type SurfaceFactory = (gl: WebGL2RenderingContext, primitives: Primitives) => Surface;
 
-class SurfaceInitError extends Error {
-  constructor(cause: unknown) {
-    super("Material initialization failed", { cause });
-  }
-}
-
-export { SurfaceInitError };
-export type { Contact, Surface, SurfaceBinding, SurfaceFactory, SurfaceInput };
+export type { Contact, Surface, SurfaceBinding, SurfaceErrorPhase, SurfaceFactory, SurfaceInput };

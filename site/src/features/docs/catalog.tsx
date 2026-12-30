@@ -6,7 +6,6 @@ import {
   STATES,
   DEFAULT_COLOR,
   DEFAULT_EXPRESSION,
-  DEFAULT_MATERIAL,
   DEFAULT_SHAPE,
   DEFAULT_STATE,
 } from "@meowsora/bloub-react";
@@ -84,7 +83,6 @@ function Catalog({
         DEFAULT_COLOR,
         DEFAULT_EXPRESSION,
         DEFAULT_STATE,
-        DEFAULT_MATERIAL,
       }),
   }[name]();
 

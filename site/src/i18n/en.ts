@@ -33,7 +33,6 @@ const en = {
   lost: "Restoring the preview…",
   unavailable: "Live previews require WebGL 2.",
   renderError: "The preview could not be rendered.",
-  materialError: "The selected material could not be displayed.",
   sleeping: "Switch out of sleep to play a gesture.",
   resume: "Resume to play a gesture.",
 

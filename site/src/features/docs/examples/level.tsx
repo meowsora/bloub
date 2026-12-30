@@ -1,3 +1,4 @@
+import { flat } from "@meowsora/bloub-react";
 import type { AvatarHandle, BloubBotProps } from "@meowsora/bloub-react";
 import { useRef, useState } from "react";
 
@@ -16,7 +17,14 @@ function LevelDemo() {
   const [state, setState] = useState<"speak" | "listen">("speak");
   const [level, setLevel] = useState<number>();
 
-  const options: BloubBotProps = { shape: "squircle", theme, size: demoSize, state, level };
+  const options: BloubBotProps = {
+    material: flat,
+    shape: "squircle",
+    theme,
+    size: demoSize,
+    state,
+    level,
+  };
 
   function previewVoice() {
     if (level !== undefined) {

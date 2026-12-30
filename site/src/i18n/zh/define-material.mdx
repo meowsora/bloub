@@ -6,7 +6,7 @@
 
 只需绘制时直接提供 `drawBody`。需要为设备初始化和释放资源时使用 `create`。两者必须且只能提供一个。可用 `name` 设置调试名称。设置 `contact: true` 可接收指针输入。
 
-省略 `defaults` 时返回 `CustomMaterial`。提供 `defaults` 后返回 `ConfiguredMaterial`，可用 `.with(patch)` 覆盖已声明的字段。切换参数时会复用渲染器和当前头像的实例。
+省略 `defaults` 时返回 `MaterialValue`。提供 `defaults` 后返回 `ConfiguredMaterial`，可用 `.with(patch)` 覆盖参数。切换参数时会复用渲染器和当前头像的实例。
 
 TypeScript 会根据 `defaults` 推断参数类型。显式标注时，无参数的材质使用 `MaterialDefinition`，有参数的材质使用 `MaterialDefinition<P>`，并且必须提供类型为 `P` 的 `defaults`。
 
@@ -59,4 +59,4 @@ const strongerTint = tint.with({ strength: 0.8 });
 
 ## 错误恢复 [#errors]
 
-`onMaterialError({ material, phase, cause })` 报告 `load`、`create`、`draw`、`release` 或 `dispose` 阶段的 `MaterialError`。新材质失败时，播放器会尝试上次成功的配置，必要时退回 `flat`。调用 [replay()](/zh/docs/player/#replay) 可重试指定材质。用 [onRenderStatus](/zh/docs/options/#callbacks) 监听画布状态。
+`onMaterialError({ material, phase, cause })` 会告知出错的材质、阶段和原因。`create` 或 `draw` 失败时，播放器停止播放，[onRenderStatus](/zh/docs/options/#callbacks) 报告 `error`。可以更换材质，或调用 [replay()](/zh/docs/player/#replay) 重试。切换时，旧材质的 `release` 或 `dispose` 失败不会中断新材质的播放。

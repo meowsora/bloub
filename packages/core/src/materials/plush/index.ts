@@ -5,6 +5,7 @@ import type { Primitives } from "../../webgl/primitives.js";
 import type { Program } from "../../webgl/program.js";
 import { quadVertex } from "../../webgl/shaders/quad.vert.js";
 import type { Surface, SurfaceInput } from "../../webgl/surface.js";
+import { createMaterial } from "../value.js";
 import { createBrushes } from "./brush.js";
 import { createCoat } from "./cache.js";
 import { RESOLUTION } from "./constants.js";
@@ -15,6 +16,9 @@ import { eyeFragment } from "./shaders/eyes.frag.js";
 import { liveFragment } from "./shaders/guard.frag.js";
 import { liveVertex } from "./shaders/guard.vert.js";
 import { quad } from "./shaders/quad.vert.js";
+
+/** Fur that responds to pointer movement and touch drags. */
+const plush = createMaterial("plush", createPlush, "drag");
 
 /** Contact shadow padding in body radii. Covers CONTACT_WIDTH.y in shaders/eyes.frag.ts. */
 const EYE_PADDING = 0.08;
@@ -170,4 +174,4 @@ function setup(
   return { drawBody, dispose: resources.dispose };
 }
 
-export { createPlush };
+export { plush };

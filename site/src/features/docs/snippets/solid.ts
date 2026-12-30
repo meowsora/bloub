@@ -1,18 +1,19 @@
 import { demoSize } from "@/constants";
 
 const solid = {
-  component: `import { BloubBot } from "@meowsora/bloub-solid";
+  component: `import { BloubBot, flat } from "@meowsora/bloub-solid";
 
 export function AgentAvatar(props: { isThinking: boolean }) {
   return (
     <BloubBot
+      material={flat}
       shape="cloud"
       size={128}
       state={props.isThinking ? "think" : "idle"}
     />
   );
 }`,
-  props: `import { BloubBot, type AvatarHandle } from "@meowsora/bloub-solid";
+  props: `import { BloubBot, flat, type AvatarHandle } from "@meowsora/bloub-solid";
 
 export function Assistant() {
   let bot: AvatarHandle | undefined;
@@ -27,6 +28,7 @@ export function Assistant() {
         ref={(handle) => {
           bot = handle;
         }}
+        material={flat}
         class="agent-avatar"
         style={{ "background-color": "#eef2ff" }}
       />
@@ -35,16 +37,17 @@ export function Assistant() {
     </>
   );
 }`,
-  level: `import { BloubBot } from "@meowsora/bloub-solid";
+  level: `import { BloubBot, flat } from "@meowsora/bloub-solid";
 
 export const Speaker = (props: { level?: number }) => (
   <BloubBot
+    material={flat}
     state="speak"
     level={props.level}
     size={96}
   />
 );`,
-  speech: `import { BloubBot } from "@meowsora/bloub-solid";
+  speech: `import { BloubBot, flat } from "@meowsora/bloub-solid";
 
 const accents = [2.29, 3.94, 6.46];
 const secondSentence = 3.12;
@@ -58,6 +61,7 @@ type ReplyProps = {
 export function Reply(props: ReplyProps) {
   return (
     <BloubBot
+      material={flat}
       state="speak"
       expression={props.time < secondSentence ? "concern" : "smile"}
       level={props.level}
@@ -65,7 +69,7 @@ export function Reply(props: ReplyProps) {
     />
   );
 }`,
-  controls: `import { BloubBot, type AvatarHandle } from "@meowsora/bloub-solid";
+  controls: `import { BloubBot, flat, type AvatarHandle } from "@meowsora/bloub-solid";
 import { createSignal } from "solid-js";
 
 export function Preview() {
@@ -83,6 +87,7 @@ export function Preview() {
         ref={(handle) => {
           bot = handle;
         }}
+        material={flat}
         state="think"
         paused={paused()}
       />
@@ -102,7 +107,7 @@ export function Preview() {
     </>
   );
 }`,
-  render: `import { BloubBot, type RenderStatus } from "@meowsora/bloub-solid";
+  render: `import { BloubBot, flat, type RenderStatus } from "@meowsora/bloub-solid";
 import { createSignal, Show } from "solid-js";
 
 export function StatusAvatar() {
@@ -116,6 +121,7 @@ export function StatusAvatar() {
       fallback={<span>Preview unavailable</span>}
     >
       <BloubBot
+        material={flat}
         size={80}
         onRenderStatus={(next) => setStatus(next)}
       />
@@ -126,22 +132,24 @@ export function StatusAvatar() {
     </Show>
   );
 }`,
-  shapes: `import { BloubBot, type ShapeId } from "@meowsora/bloub-solid";
+  shapes: `import { BloubBot, flat, type ShapeId } from "@meowsora/bloub-solid";
 
 export function Character(props: { id: ShapeId }) {
   return (
     <BloubBot
+      material={flat}
       shape={props.id}
       expression="smile"
     />
   );
 }`,
-  colors: `import { BloubBot, type Theme } from "@meowsora/bloub-solid";
+  colors: `import { BloubBot, flat, type Theme } from "@meowsora/bloub-solid";
 
 export function ThemedAvatar(props: { theme: Theme }) {
   return (
     <div data-theme={props.theme}>
       <BloubBot
+        material={flat}
         shape="cloud"
         theme={props.theme}
         size={96}

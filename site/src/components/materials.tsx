@@ -1,24 +1,24 @@
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
-import { MATERIALS } from "@meowsora/bloub-react";
-import type { MaterialId } from "@meowsora/bloub-react";
 import { cn } from "cn";
 
 import { useText } from "../i18n";
+import { materials } from "../settings";
+import type { BuiltInMaterial } from "../settings";
 
 function Materials({
   value,
   onChange,
   tabs = false,
 }: {
-  value: MaterialId;
-  onChange: (id: MaterialId) => void;
+  value: BuiltInMaterial;
+  onChange: (material: BuiltInMaterial) => void;
   tabs?: boolean;
 }) {
   const t = useText();
 
   return (
-    <RadioGroup<MaterialId>
+    <RadioGroup<BuiltInMaterial>
       className={
         tabs
           ? "flex h-full gap-4 min-[24rem]:gap-5 wide:gap-7 xl:gap-8"
@@ -28,12 +28,12 @@ function Materials({
       aria-label={t.material}
       onValueChange={onChange}
     >
-      {MATERIALS.map((m) => (
+      {materials.map((material) => (
         <Radio.Root
           nativeButton
           render={<button type="button" />}
-          value={m}
-          key={m}
+          value={material}
+          key={material.name}
           className={cn(
             "relative inline-flex items-center justify-center min-w-0 font-medium text-muted-foreground hover:text-foreground aria-checked:text-foreground",
             tabs
@@ -41,7 +41,7 @@ function Materials({
               : "h-9.5 flex-1 rounded-lg px-0.75 text-xs aria-checked:bg-popover aria-checked:shadow-xs wide:h-7.5",
           )}
         >
-          {t.materialNames[m]}
+          {t.materialNames[material.name]}
         </Radio.Root>
       ))}
     </RadioGroup>

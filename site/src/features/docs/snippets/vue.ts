@@ -2,20 +2,21 @@ import { demoSize } from "@/constants";
 
 const vue = {
   component: `<script setup lang="ts">
-import { BloubBot } from "@meowsora/bloub-vue";
+import { BloubBot, flat } from "@meowsora/bloub-vue";
 
 defineProps<{ isThinking: boolean }>();
 </script>
 
 <template>
   <BloubBot
+    :material="flat"
     shape="cloud"
     :size="128"
     :state="isThinking ? 'think' : 'idle'"
   />
 </template>`,
   props: `<script setup lang="ts">
-import { BloubBot, type AvatarHandle } from "@meowsora/bloub-vue";
+import { BloubBot, flat, type AvatarHandle } from "@meowsora/bloub-vue";
 import { useTemplateRef } from "vue";
 
 const bot = useTemplateRef<AvatarHandle>("bot");
@@ -28,6 +29,7 @@ function findAvatar() {
 <template>
   <BloubBot
     ref="bot"
+    :material="flat"
     class="agent-avatar"
     :style="{ backgroundColor: '#eef2ff' }"
   />
@@ -35,20 +37,21 @@ function findAvatar() {
   <button @click="findAvatar">Find avatar</button>
 </template>`,
   level: `<script setup lang="ts">
-import { BloubBot } from "@meowsora/bloub-vue";
+import { BloubBot, flat } from "@meowsora/bloub-vue";
 
 defineProps<{ level?: number }>();
 </script>
 
 <template>
   <BloubBot
+    :material="flat"
     state="speak"
     :level="level"
     :size="96"
   />
 </template>`,
   speech: `<script setup lang="ts">
-import { BloubBot } from "@meowsora/bloub-vue";
+import { BloubBot, flat } from "@meowsora/bloub-vue";
 
 defineProps<{
   time: number;
@@ -62,6 +65,7 @@ const secondSentence = 3.12;
 
 <template>
   <BloubBot
+    :material="flat"
     state="speak"
     :expression="time < secondSentence ? 'concern' : 'smile'"
     :level="level"
@@ -69,7 +73,7 @@ const secondSentence = 3.12;
   />
 </template>`,
   controls: `<script setup lang="ts">
-import { BloubBot, type AvatarHandle } from "@meowsora/bloub-vue";
+import { BloubBot, flat, type AvatarHandle } from "@meowsora/bloub-vue";
 import { ref, useTemplateRef } from "vue";
 
 const bot = useTemplateRef<AvatarHandle>("bot");
@@ -84,6 +88,7 @@ function replay() {
 <template>
   <BloubBot
     ref="bot"
+    :material="flat"
     state="think"
     :paused="paused"
   />
@@ -102,7 +107,7 @@ function replay() {
   <button @click="replay">Replay</button>
 </template>`,
   render: `<script setup lang="ts">
-import { BloubBot, type RenderStatus } from "@meowsora/bloub-vue";
+import { BloubBot, flat, type RenderStatus } from "@meowsora/bloub-vue";
 import { ref } from "vue";
 
 const status = ref<RenderStatus>();
@@ -115,6 +120,7 @@ const status = ref<RenderStatus>();
 
   <BloubBot
     v-else
+    :material="flat"
     :size="80"
     @render-status="status = $event"
   />
@@ -122,19 +128,20 @@ const status = ref<RenderStatus>();
   <span v-if="status === 'lost'">Recovering…</span>
 </template>`,
   shapes: `<script setup lang="ts">
-import { BloubBot, type ShapeId } from "@meowsora/bloub-vue";
+import { BloubBot, flat, type ShapeId } from "@meowsora/bloub-vue";
 
 defineProps<{ id: ShapeId }>();
 </script>
 
 <template>
   <BloubBot
+    :material="flat"
     :shape="id"
     expression="smile"
   />
 </template>`,
   colors: `<script setup lang="ts">
-import { BloubBot, type Theme } from "@meowsora/bloub-vue";
+import { BloubBot, flat, type Theme } from "@meowsora/bloub-vue";
 
 defineProps<{ theme: Theme }>();
 </script>
@@ -142,6 +149,7 @@ defineProps<{ theme: Theme }>();
 <template>
   <div :data-theme="theme">
     <BloubBot
+      :material="flat"
       shape="cloud"
       :theme="theme"
       :size="96"

@@ -1,4 +1,4 @@
-`mountAvatar(canvas, initial?)` 在 WebGL 2 画布上绘制动态头像，返回 `MountedAvatar`。先把画布插入页面，播放器会管理绘制上下文和像素尺寸。
+`mountAvatar(canvas, options)` 在 WebGL 2 画布上绘制动态头像，返回 `MountedAvatar`。先把画布插入页面，播放器会管理绘制上下文和像素尺寸。
 
 当 Agent 开始思考时调用 `setThinking(true)`，结束时调用 `setThinking(false)`。点击云朵可以让它眨一次单眼。
 
@@ -6,7 +6,7 @@
 
 ## update [#update]
 
-`avatar.update(options)` 替换整份 [AvatarOptions](/zh/docs/options/) 配置，省略的字段会恢复默认值。示例中的 `setThinking` 通过展开 `options` 保留形状和尺寸。
+`avatar.update(options)` 替换整份 [AvatarOptions](/zh/docs/options/) 配置，每次都要传入 `material`。省略的可选字段会恢复默认值。示例中的 `setThinking` 通过展开 `options` 保留材质、形状和尺寸。
 
 等效更新会保留播放进度。多次更新可以合并到同一显示帧。在 `pose` 或 `drawBody` 中发起的更新从下一帧生效。当前帧仍使用原来的状态回调和错误回调。
 

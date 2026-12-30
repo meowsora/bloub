@@ -8,13 +8,14 @@ import {
   defineShape,
   defineState,
 } from "../../packages/core/src/index.js";
+import { flat } from "../../packages/core/src/player/index.js";
 import { resolveOptions } from "../../packages/core/src/player/options.js";
 
 test("materials cannot replace a color or change a channel in a shared palette", () => {
   const custom = defineColor({ body: "#123456", dark: { eyes: "#abcdef" } });
   for (const color of ["blue", custom, "#123456"] as const) {
     for (const theme of ["light", "dark"] as const) {
-      const { colors } = resolveOptions({ color, theme }).scene;
+      const { colors } = resolveOptions({ material: flat, color, theme }).scene;
       for (const role of ["body", "eyes"] as const) {
         const rgb = colors[role];
         expect(Reflect.set(colors, role, rgb)).toBe(false);
@@ -45,13 +46,17 @@ test("engine and player reject invalid voice levels without clamping them", () =
   const avatar = createEngine();
   for (const level of [-0.1, 1.1, NaN]) {
     expect(() => avatar.setLevel(level)).toThrow(RangeError);
-    expect(() => resolveOptions({ level })).toThrow(RangeError);
+    expect(() => resolveOptions({ material: flat, level })).toThrow(RangeError);
   }
 });
 
 test("speech timing rejects negative time and out-of-order accents", () => {
-  expect(() => resolveOptions({ speech: { time: -1, accents: [] } })).toThrow(RangeError);
-  expect(() => resolveOptions({ speech: { time: 0, accents: [1, 0.5] } })).toThrow(RangeError);
+  expect(() => resolveOptions({ material: flat, speech: { time: -1, accents: [] } })).toThrow(
+    RangeError,
+  );
+  expect(() => resolveOptions({ material: flat, speech: { time: 0, accents: [1, 0.5] } })).toThrow(
+    RangeError,
+  );
 });
 
 test("the poster must be inside the loop and gestures must have positive duration", () => {

@@ -23,12 +23,16 @@ Choose one package for your app and follow the [quick start](https://bloub.meows
 This React example maps your app’s `isThinking` flag to the `state` prop. The cloud looks up while the agent thinks.
 
 ```jsx
-import { BloubBot } from "@meowsora/bloub-react";
+import { BloubBot, flat } from "@meowsora/bloub-react";
 
 export function AgentAvatar({ isThinking }) {
-  return <BloubBot shape="cloud" size={128} state={isThinking ? "think" : "idle"} />;
+  return (
+    <BloubBot material={flat} shape="cloud" size={128} state={isThinking ? "think" : "idle"} />
+  );
 }
 ```
+
+Import the materials you use from your package. The four built-in options are `flat`, `plush`, `sticker`, and `matrix`. Bundlers can drop unused materials.
 
 Vue, Svelte, and Solid also use `BloubBot`. For Vanilla, pass the same options to [`mountAvatar`](https://bloub.meowsora.com/docs/player/).
 

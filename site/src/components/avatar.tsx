@@ -1,5 +1,5 @@
-import { BloubBot, DEFAULT_MATERIAL } from "@meowsora/bloub-react";
-import type { BloubBotProps, MaterialValue, RenderStatus } from "@meowsora/bloub-react";
+import { BloubBot } from "@meowsora/bloub-react";
+import type { BloubBotProps, RenderStatus } from "@meowsora/bloub-react";
 import { useState } from "react";
 
 import { previewSize } from "../constants";
@@ -10,16 +10,9 @@ function Avatar({ tiny = false, ...props }: BloubBotProps & { tiny?: boolean }) 
   const t = useText();
   const theme = useTheme();
   const [status, report] = useState<RenderStatus>();
-  const [failed, setFailed] = useState<MaterialValue>();
-  const material = props.material ?? DEFAULT_MATERIAL;
-
-  if (failed && failed !== material) {
-    setFailed(undefined);
-  }
-
   const unavailable = status === "error" || status === "unavailable";
   const messages = { error: t.renderError, unavailable: t.unavailable, lost: t.lost };
-  const message = status && status !== "ready" ? messages[status] : failed && t.materialError;
+  const message = status && status !== "ready" && messages[status];
   const size = props.size ?? previewSize;
 
   return (
@@ -31,12 +24,7 @@ function Avatar({ tiny = false, ...props }: BloubBotProps & { tiny?: boolean }) 
         theme={theme}
         {...props}
         className={unavailable ? "invisible" : props.className}
-        onRenderStatus={(next) => report(next)}
-        onMaterialError={({ phase }) => {
-          if (phase === "load" || phase === "create" || phase === "draw") {
-            setFailed(material);
-          }
-        }}
+        onRenderStatus={report}
       />
 
       {unavailable && (

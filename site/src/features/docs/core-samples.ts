@@ -7,7 +7,7 @@ type CorePage = (typeof groups.core)[number];
 const options = `const options = {
   size: 120,
   shape: "ghost",
-  material: "sticker",
+  material: sticker,
   expression: "curious",
   state: "think",
 }`;
@@ -15,12 +15,12 @@ const options = `const options = {
 const typedOptions = `${options} satisfies AvatarOptions;`;
 
 const scripts = {
-  player: `import { mountAvatar } from "@meowsora/bloub-core/player";
+  player: `import { mountAvatar, flat } from "@meowsora/bloub-core/player";
 
 const canvas = document.createElement("canvas");
 document.body.append(canvas);
 
-const options = { shape: "cloud", size: 128 };
+const options = { material: flat, shape: "cloud", size: 128 };
 const avatar = mountAvatar(canvas, options);
 
 canvas.onclick = () => avatar.play("wink");
@@ -36,7 +36,7 @@ export function dispose() {
   avatar.destroy();
   canvas.remove();
 }`,
-  options: `import { mountAvatar } from "@meowsora/bloub-core/player";
+  options: `import { mountAvatar, sticker } from "@meowsora/bloub-core/player";
 
 const canvas = document.createElement("canvas");
 document.body.append(canvas);
@@ -62,7 +62,7 @@ const coreSamples = {
   ...scripts,
   options: {
     vanilla: scripts.options,
-    react: `import { BloubBot, type AvatarOptions } from "@meowsora/bloub-react";
+    react: `import { BloubBot, sticker, type AvatarOptions } from "@meowsora/bloub-react";
 
 ${typedOptions}
 
@@ -72,7 +72,7 @@ export const Avatar = () => (
     theme="dark"
   />
 );`,
-    solid: `import { BloubBot, type AvatarOptions } from "@meowsora/bloub-solid";
+    solid: `import { BloubBot, sticker, type AvatarOptions } from "@meowsora/bloub-solid";
 
 ${typedOptions}
 
@@ -83,7 +83,7 @@ export const Avatar = () => (
   />
 );`,
     vue: `<script setup lang="ts">
-import { BloubBot, type AvatarOptions } from "@meowsora/bloub-vue";
+import { BloubBot, sticker, type AvatarOptions } from "@meowsora/bloub-vue";
 
 ${typedOptions}
 </script>
@@ -95,7 +95,7 @@ ${typedOptions}
   />
 </template>`,
     svelte: `<script lang="ts">
-  import { BloubBot, type AvatarOptions } from "@meowsora/bloub-svelte";
+  import { BloubBot, sticker, type AvatarOptions } from "@meowsora/bloub-svelte";
 
 ${typedOptions.replace(/^./gm, "  $&")}
 </script>

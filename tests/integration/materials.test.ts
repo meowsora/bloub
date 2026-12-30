@@ -1,7 +1,7 @@
-import { expect, test, vi } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 
 import { defineAction, defineState } from "../../packages/core/src/index.js";
-import { defineMaterial } from "../../packages/core/src/player/index.js";
+import { defineMaterial, flat, mountAvatar, plush } from "../../packages/core/src/player/index.js";
 import type { BodyInput } from "../../packages/core/src/player/index.js";
 import { mount } from "../mount.js";
 
@@ -24,28 +24,52 @@ test("a direct draw callback receives the current palette and reuses the avatar 
   expect(draw.mock.lastCall![0]).toBe(instance);
 });
 
-test("a failed material switch redraws the last working material", async () => {
+test("a failed switch stops rendering and releases both materials", async () => {
   const drawBody = vi.fn();
-  const material = defineMaterial({ create: () => ({ drawBody }) });
-  const avatar = await mount({ material });
+  const dispose = vi.fn();
+  const previous = defineMaterial({ create: () => ({ drawBody, dispose }) });
+  const avatar = await mount({ material: previous });
   const cause = new Error("Material unavailable");
-  const broken = defineMaterial({
-    create() {
+  const cleanup = vi.fn();
+  const material = defineMaterial({
+    create({ onDispose }) {
+      onDispose(cleanup);
       throw cause;
     },
   });
   const onMaterialError = vi.fn();
-  drawBody.mockClear();
-  avatar.update({ material: broken, paused: true, onMaterialError });
+  const onRenderStatus = vi.fn();
+  avatar.update({ material, paused: true, onMaterialError, onRenderStatus });
+
+  await expect.poll(() => onRenderStatus).toHaveBeenCalledExactlyOnceWith("error", cause);
+  expect(onMaterialError).toHaveBeenCalledExactlyOnceWith({ phase: "create", material, cause });
+  expect(cleanup).toHaveBeenCalledTimes(1);
+  expect(dispose).toHaveBeenCalledTimes(1);
+  expect(drawBody).toHaveBeenCalledTimes(1);
+});
+
+test("a release failure identifies the old material and still runs its cleanup", async () => {
+  const cause = new Error("Release failed");
+  const dispose = vi.fn();
+  const material = defineMaterial({
+    create: () => ({
+      drawBody: vi.fn(),
+      release() {
+        throw cause;
+      },
+      dispose,
+    }),
+  });
+  const avatar = await mount({ material });
+  const onMaterialError = vi.fn();
+  const onRenderStatus = vi.fn();
+  avatar.update({ material: flat, paused: true, onMaterialError, onRenderStatus });
 
   await expect
     .poll(() => onMaterialError)
-    .toHaveBeenCalledWith({
-      phase: "create",
-      material: broken,
-      cause,
-    });
-  expect(drawBody).toHaveBeenCalledTimes(1);
+    .toHaveBeenCalledExactlyOnceWith({ phase: "release", material, cause });
+  expect(dispose).toHaveBeenCalledTimes(1);
+  expect(onRenderStatus).not.toHaveBeenCalled();
 });
 
 test("two avatars share GPU resources but release their own instances independently", async () => {
@@ -129,7 +153,7 @@ test("a failed draw releases partial resources and replay retries the requested 
       return { drawBody };
     },
   });
-  const avatar = await mount({ material: "flat" });
+  const avatar = await mount({ material: flat });
   const onMaterialError = vi.fn();
   avatar.update({ material, paused: true, onMaterialError });
   await expect.poll(() => onMaterialError.mock.lastCall?.[0].phase).toBe("draw");
@@ -142,22 +166,42 @@ test("a failed draw releases partial resources and replay retries the requested 
   expect(cleanup).toHaveBeenCalledTimes(2);
 });
 
-test("a late plush import cannot replace a newer material", async () => {
-  const drawBody = vi.fn();
-  const release = vi.fn();
-  const material = defineMaterial({ create: () => ({ drawBody, release }) });
-  const avatar = await mount({ material: "flat" });
+test("a failed first draw reports an error until a working material is supplied", async () => {
+  const canvas = document.createElement("canvas");
+  document.body.append(canvas);
+  const cause = new Error("First draw failed");
+  const material = defineMaterial({
+    drawBody() {
+      throw cause;
+    },
+  });
+  const onMaterialError = vi.fn();
+  const onRenderStatus = vi.fn();
+  const avatar = mountAvatar(canvas, { material, paused: true, onMaterialError, onRenderStatus });
+  onTestFinished(() => {
+    avatar.destroy();
+    canvas.remove();
+  });
 
-  avatar.update({ material: "plush", paused: true });
-  avatar.update({ material, paused: true });
-  await vi.dynamicImportSettled();
-  await new Promise(requestAnimationFrame);
-  expect(drawBody).toHaveBeenCalledTimes(1);
-  expect(release).not.toHaveBeenCalled();
+  await expect.poll(() => onRenderStatus).toHaveBeenCalledExactlyOnceWith("error", cause);
+  expect(onMaterialError).toHaveBeenCalledExactlyOnceWith({ material, phase: "draw", cause });
+  avatar.update({ material: flat, paused: true, onRenderStatus });
+  await expect.poll(() => onRenderStatus.mock.lastCall?.[0]).toBe("ready");
+});
+
+test("only the last material selected before the next frame is created", async () => {
+  const create = vi.fn(() => ({ drawBody: vi.fn() }));
+  const drawBody = vi.fn();
+  const avatar = await mount({ material: flat });
+
+  avatar.update({ material: defineMaterial({ create }), paused: true });
+  avatar.update({ material: defineMaterial({ drawBody }), paused: true });
+  await expect.poll(() => drawBody).toHaveBeenCalledTimes(1);
+  expect(create).not.toHaveBeenCalled();
 });
 
 test("plush fur moves under the pointer and settles with follow off", async () => {
-  const options = { material: "plush", state: "think", follow: false, size: 96 } as const;
+  const options = { material: plush, state: "think", follow: false, size: 96 } as const;
   const brushed = await mount({ ...options, paused: true });
   const control = await mount({ ...options, paused: true });
   const { canvas } = brushed;
@@ -182,7 +226,7 @@ test("plush fur moves under the pointer and settles with follow off", async () =
 });
 
 test("destroying another avatar during release keeps the device alive through cleanup", async () => {
-  const other = await mount({ material: "flat" });
+  const other = await mount({ material: flat });
   const cleanup = vi.fn();
   let context: WebGL2RenderingContext | undefined;
   const material = defineMaterial({

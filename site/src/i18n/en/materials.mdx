@@ -1,21 +1,21 @@
 import MaterialDemo from "@/features/docs/examples/materials";
 
-Choose a built-in material by its ID, for example `material="plush"` in React or `{ material: "plush" }` in Vanilla.
+Import a material from your component package or `@meowsora/bloub-core/player` and pass the object as the required `material` option. For example, import `plush` and use `material={plush}` in React or `{ material: plush }` in Vanilla. Bundlers with tree shaking can drop unused materials.
 
 <MaterialDemo locale={props.locale} client:visible />
 
 ## Built-in materials
 
-| MaterialId | Appearance                                                                        |
-| ---------- | --------------------------------------------------------------------------------- |
-| `flat`     | A solid fill with contrasting eyes. The default.                                  |
-| `plush`    | Fibers adapt to size. Supports [brushing](#brushing).                             |
-| `sticker`  | A white die-cut edge, moving reflection and curled corner.                        |
-| `matrix`   | A dark panel with individually lit dots. Small eyes blend into continuous shapes. |
+| Export    | Appearance                                                                        |
+| --------- | --------------------------------------------------------------------------------- |
+| `flat`    | A solid fill with contrasting eyes.                                               |
+| `plush`   | Fibers adapt to size. Supports [brushing](#brushing).                             |
+| `sticker` | A white die-cut edge, moving reflection and curled corner.                        |
+| `matrix`  | A dark panel with individually lit dots. Small eyes blend into continuous shapes. |
 
 ## Switching materials
 
-`BloubBot` and `mountAvatar` share `MATERIALS`. The player includes `flat` and loads `plush`, `sticker` and `matrix` on first use.
+To switch between two materials, import both objects and set `material` to an expression such as `isActive ? plush : flat`.
 
 Changing materials preserves the motion clock and does not repeat `ready` when the canvas is already active.
 

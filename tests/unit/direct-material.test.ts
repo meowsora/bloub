@@ -54,7 +54,4 @@ test("definitions require exactly one rendering entry point", () => {
   const create = () => ({ drawBody });
   expectTypeOf({ drawBody, create }).not.toMatchTypeOf<MaterialDefinition>();
   expectTypeOf({}).not.toMatchTypeOf<MaterialDefinition>();
-  for (const input of [{}, { drawBody, create }, { drawBody: 1 }, { create: 1 }]) {
-    expect(() => Reflect.apply(defineMaterial, undefined, [input])).toThrow(TypeError);
-  }
 });

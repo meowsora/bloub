@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 
-import { defineMaterial, mountAvatar } from "../../packages/core/src/player/index.js";
+import { defineMaterial, flat, mountAvatar, plush } from "../../packages/core/src/player/index.js";
 import type { BodyInput, RenderStatus } from "../../packages/core/src/player/index.js";
 import { mount } from "../mount.js";
 
@@ -24,7 +24,7 @@ test("invalid updates leave the current player and size intact", async () => {
   const material = defineMaterial({ create: () => ({ drawBody }) });
   const avatar = await mount({ size: 80, material });
 
-  expect(() => avatar.update({ size: 120, level: -1 })).toThrow(RangeError);
+  expect(() => avatar.update({ material, size: 120, level: -1 })).toThrow(RangeError);
   expect(avatar.canvas.style.width).toBe("80px");
   avatar.replay();
   await expect.poll(() => drawBody.mock.calls.length).toBe(2);
@@ -71,7 +71,7 @@ test("the player reports unavailable when the canvas already has a 2D context", 
   const canvas = document.createElement("canvas");
   canvas.getContext("2d");
   const onRenderStatus = vi.fn();
-  const avatar = mountAvatar(canvas, { onRenderStatus });
+  const avatar = mountAvatar(canvas, { material: flat, onRenderStatus });
   await Promise.resolve();
   expect(onRenderStatus.mock.lastCall?.[0]).toBe("unavailable");
   avatar.destroy();
@@ -116,29 +116,29 @@ test("a touch that begins and ends between frames reaches the material exactly o
 });
 
 test("only playing plush reserves single-finger drags and keeps pinch zoom", async () => {
-  const avatar = await mount({ material: "plush", paused: false });
+  const avatar = await mount({ material: plush, paused: false });
   const { style } = avatar.canvas;
   expect(style.touchAction).toBe("pinch-zoom");
 
-  avatar.update({ material: "plush", paused: true });
+  avatar.update({ material: plush, paused: true });
   expect(style.touchAction).toBe("");
-  avatar.update({ material: "plush" });
+  avatar.update({ material: plush });
   expect(style.touchAction).toBe("pinch-zoom");
 
-  const material = defineMaterial({ contact: true, drawBody: vi.fn() });
+  const material = defineMaterial({ name: "plush", contact: true, drawBody: vi.fn() });
   avatar.update({ material });
   expect(style.touchAction).toBe("");
-  avatar.update({ material: "plush" });
+  avatar.update({ material: plush });
   expect(style.touchAction).toBe("pinch-zoom");
   avatar.destroy();
   expect(style.touchAction).toBe("");
 });
 
 test("plush respects the canvas owner's touch policy", async () => {
-  const avatar = await mount({ material: "plush" });
+  const avatar = await mount({ material: plush });
   const { style } = avatar.canvas;
   style.touchAction = "pan-y";
-  avatar.update({ material: "plush" });
+  avatar.update({ material: plush });
   expect(style.touchAction).toBe("pan-y");
   avatar.destroy();
   expect(style.touchAction).toBe("pan-y");

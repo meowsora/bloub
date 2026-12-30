@@ -46,12 +46,11 @@ export type {
   Theme,
   View,
 } from "@meowsora/bloub-core";
-export { defineMaterial, DEFAULT_MATERIAL, MATERIALS } from "@meowsora/bloub-core/player";
+export { defineMaterial, flat, plush, sticker, matrix } from "@meowsora/bloub-core/player";
 export type {
   AvatarOptions,
   SpeechTiming,
   MaterialValue,
-  CustomMaterial,
   ConfiguredMaterial,
   MaterialDefinition,
   MaterialRenderer,
@@ -60,6 +59,5 @@ export type {
   BodyInput,
   Paint,
   AvatarHandle,
-  MaterialId,
   RenderStatus,
 } from "@meowsora/bloub-core/player";

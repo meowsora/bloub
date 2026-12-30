@@ -12,13 +12,19 @@ The example sets `state` to `"think"` when `isThinking` is true and `"idle"` oth
 
 ```svelte
 <script lang="ts">
-  import { BloubBot, type AvatarHandle } from "@meowsora/bloub-svelte";
+  import { BloubBot, flat, type AvatarHandle } from "@meowsora/bloub-svelte";
 
   let { isThinking }: { isThinking: boolean } = $props();
   let bot: AvatarHandle;
 </script>
 
-<BloubBot bind:this={bot} shape="cloud" size={128} state={isThinking ? "think" : "idle"} />
+<BloubBot
+  bind:this={bot}
+  material={flat}
+  shape="cloud"
+  size={128}
+  state={isThinking ? "think" : "idle"}
+/>
 
 <button type="button" onclick={() => bot.play("wink")}>Wink</button>
 ```

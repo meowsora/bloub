@@ -2,18 +2,19 @@ import { demoSize } from "@/constants";
 
 const svelte = {
   component: `<script lang="ts">
-  import { BloubBot } from "@meowsora/bloub-svelte";
+  import { BloubBot, flat } from "@meowsora/bloub-svelte";
 
   let { isThinking }: { isThinking: boolean } = $props();
 </script>
 
 <BloubBot
+  material={flat}
   shape="cloud"
   size={128}
   state={isThinking ? "think" : "idle"}
 />`,
   props: `<script lang="ts">
-  import { BloubBot, type AvatarHandle } from "@meowsora/bloub-svelte";
+  import { BloubBot, flat, type AvatarHandle } from "@meowsora/bloub-svelte";
 
   let bot: AvatarHandle;
 
@@ -24,24 +25,26 @@ const svelte = {
 
 <BloubBot
   bind:this={bot}
+  material={flat}
   class="agent-avatar"
   style="background-color: #eef2ff"
 />
 
 <button onclick={findAvatar}>Find avatar</button>`,
   level: `<script lang="ts">
-  import { BloubBot } from "@meowsora/bloub-svelte";
+  import { BloubBot, flat } from "@meowsora/bloub-svelte";
 
   let { level }: { level?: number } = $props();
 </script>
 
 <BloubBot
+  material={flat}
   state="speak"
   {level}
   size={96}
 />`,
   speech: `<script lang="ts">
-  import { BloubBot } from "@meowsora/bloub-svelte";
+  import { BloubBot, flat } from "@meowsora/bloub-svelte";
 
   type ReplyProps = {
     time: number;
@@ -56,13 +59,14 @@ const svelte = {
 </script>
 
 <BloubBot
+  material={flat}
   state="speak"
   expression={time < secondSentence ? "concern" : "smile"}
   {level}
   speech={{ time, accents, ended }}
 />`,
   controls: `<script lang="ts">
-  import { BloubBot, type AvatarHandle } from "@meowsora/bloub-svelte";
+  import { BloubBot, flat, type AvatarHandle } from "@meowsora/bloub-svelte";
 
   let bot: AvatarHandle;
   let paused = $state(false);
@@ -75,6 +79,7 @@ const svelte = {
 
 <BloubBot
   bind:this={bot}
+  material={flat}
   state="think"
   {paused}
 />
@@ -96,7 +101,7 @@ const svelte = {
 
 <button onclick={replay}>Replay</button>`,
   render: `<script lang="ts">
-  import { BloubBot, type RenderStatus } from "@meowsora/bloub-svelte";
+  import { BloubBot, flat, type RenderStatus } from "@meowsora/bloub-svelte";
 
   let status = $state<RenderStatus>();
 </script>
@@ -105,6 +110,7 @@ const svelte = {
   <span>Preview unavailable</span>
 {:else}
   <BloubBot
+    material={flat}
     size={80}
     onRenderStatus={(next) => {
       status = next;
@@ -115,23 +121,25 @@ const svelte = {
   {/if}
 {/if}`,
   shapes: `<script lang="ts">
-  import { BloubBot, type ShapeId } from "@meowsora/bloub-svelte";
+  import { BloubBot, flat, type ShapeId } from "@meowsora/bloub-svelte";
 
   let { id }: { id: ShapeId } = $props();
 </script>
 
 <BloubBot
+  material={flat}
   shape={id}
   expression="smile"
 />`,
   colors: `<script lang="ts">
-  import { BloubBot, type Theme } from "@meowsora/bloub-svelte";
+  import { BloubBot, flat, type Theme } from "@meowsora/bloub-svelte";
 
   let { theme }: { theme: Theme } = $props();
 </script>
 
 <div data-theme={theme}>
   <BloubBot
+    material={flat}
     shape="cloud"
     {theme}
     size={96}

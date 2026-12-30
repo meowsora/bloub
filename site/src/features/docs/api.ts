@@ -36,11 +36,11 @@ const player: Section[] = [
   { id: "options", types: "AvatarOptions" },
   { id: "level", anchor: "speech", types: "SpeechTiming" },
   { id: "render", types: "RenderStatus" },
-  { id: "materials", values: "MATERIALS DEFAULT_MATERIAL", types: "MaterialId MaterialValue" },
+  { id: "materials", values: "flat plush sticker matrix", types: "MaterialValue" },
   {
     id: "define-material",
     values: "defineMaterial",
-    types: "CustomMaterial ConfiguredMaterial MaterialDefinition",
+    types: "ConfiguredMaterial MaterialDefinition",
   },
   { id: "define-material", anchor: "create", types: "MaterialContext MaterialRenderer" },
   { id: "define-material", anchor: "drawbody", types: "BodyInput Paint" },

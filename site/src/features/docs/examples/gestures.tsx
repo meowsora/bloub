@@ -1,4 +1,4 @@
-import { ACTIONS } from "@meowsora/bloub-react";
+import { ACTIONS, flat } from "@meowsora/bloub-react";
 import type { ActionDirection, AvatarHandle } from "@meowsora/bloub-react";
 import { RotateCcwIcon } from "lucide-react";
 import { useRef, useState } from "react";
@@ -30,7 +30,7 @@ function Gestures() {
       <Demo
         preview={
           <>
-            <Avatar ref={ref} size={demoSize} />
+            <Avatar material={flat} ref={ref} size={demoSize} />
             <small>
               {t.actionNames[action.id]} · {action.duration} s
             </small>

@@ -1,3 +1,4 @@
+import { flat } from "@meowsora/bloub-react";
 import type { StateId } from "@meowsora/bloub-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
@@ -17,7 +18,13 @@ const firstSize = 128;
 function QuickStart({ children }: { children: ReactNode }) {
   const t = useText();
   const [state, setState] = useState<StateId>("idle");
-  const options = { shape: "cloud", state, size: firstSize, theme: useTheme() } as const;
+  const options = {
+    material: flat,
+    shape: "cloud",
+    state,
+    size: firstSize,
+    theme: useTheme(),
+  } as const;
 
   return (
     <>

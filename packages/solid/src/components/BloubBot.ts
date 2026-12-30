@@ -35,7 +35,6 @@ function BloubBot(props: BloubBotProps) {
     () => {
       const next = { ...options };
       next.view = deep(next.view);
-      next.material = deep(next.material);
       next.speech = deep(next.speech);
       return next;
     },
