@@ -1,7 +1,7 @@
 import { STANDARD_TRAVEL } from "../constants.js";
 import { lerp } from "../math.js";
 import { checkNumber } from "../validation.js";
-import { radialProfile } from "./profiles.js";
+import { sampleProfile } from "./radial-profile.js";
 import { blendRadii } from "./silhouette.js";
 
 /** All distances are in units of the reference circle's radius. */
@@ -23,7 +23,7 @@ type FittedShape = Required<ShapeGeometry>;
 function fitShape(shape: ShapeGeometry): FittedShape {
   const { radii, safeRadii, zoom, shiftY, faceY = 0, travel = STANDARD_TRAVEL } = shape;
   return {
-    ...radialProfile(radii, safeRadii),
+    ...sampleProfile(radii, safeRadii),
     zoom: checkNumber(zoom, "zoom", Number.MIN_VALUE),
     shiftY: checkNumber(shiftY, "shiftY"),
     faceY: checkNumber(faceY, "faceY"),

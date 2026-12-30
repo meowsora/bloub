@@ -1,10 +1,10 @@
-import { outline } from "../outline.glsl.js";
-import { grid } from "./grid.glsl.js";
+import { outlineGlsl } from "../outline.glsl.js";
+import { gridGlsl } from "./grid.glsl.js";
 
 /** Graphite display, tinted glass, inset emitters and a machined rim. */
 const bodyFragment =
-  outline +
-  grid +
+  outlineGlsl +
+  gridGlsl +
   /* glsl */ `
 const float RIM = .034;
 const float TRIM = .009;

@@ -1,10 +1,10 @@
 import { PATH_POINTS } from "../../constants.js";
-import { outline } from "../outline.glsl.js";
+import { outlineGlsl } from "../outline.glsl.js";
 import { STARS } from "./constants.js";
 
 /** A laminated print and the mirrored reverse of its lifted corner. */
 const bodyFragment =
-  outline +
+  outlineGlsl +
   /* glsl */ `
 const vec3 PINK = vec3(1., .53, .77);
 const vec3 LILAC = vec3(.78, .68, 1.);

@@ -1,5 +1,5 @@
 import { PATH_POINTS } from "../constants.js";
-import type { Frame, Rgb, Transform } from "../drawing.js";
+import type { Frame, Rgb, Transform } from "../frame.js";
 import type { Point } from "../geometry/silhouette.js";
 import { createProgram } from "./program.js";
 import type { Program } from "./program.js";
@@ -24,9 +24,9 @@ function createPrimitives(gl: WebGL2RenderingContext) {
     const cos = Math.cos(roll);
     const sin = Math.sin(roll);
     program.use();
-    program.set("model", cos * scaleX, sin * scaleX, -sin * scaleY, cos * scaleY);
+    program.set("uModel", cos * scaleX, sin * scaleX, -sin * scaleY, cos * scaleY);
     program.set(
-      "view",
+      "uView",
       x,
       y,
       2 / (pixel * gl.drawingBufferWidth),
@@ -50,13 +50,13 @@ function createPrimitives(gl: WebGL2RenderingContext) {
 
     // Limit the distance calculation to the bounding box of this eye.
     program.set(
-      "bounds",
+      "uBounds",
       (left + right) / 2,
       (top + bottom) / 2,
       (right - left) / 2 + margin,
       (bottom - top) / 2 + margin,
     );
-    program.setArray("points", coordinates, 2);
+    program.setArray("uPoints", coordinates, 2);
   }
 
   function drawEyes(
@@ -67,7 +67,7 @@ function createPrimitives(gl: WebGL2RenderingContext) {
     margin: number,
   ) {
     place(path, transform, pixel);
-    path.set("tint", ...color);
+    path.set("uTint", ...color);
     for (const eye of eyes) {
       uploadPath(path, eye.points, margin);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

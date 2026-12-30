@@ -1,4 +1,4 @@
-import { createActionClip } from "./define.js";
+import { createActionClip } from "../clip.js";
 
 /** Head offsets in radii, turn and rebound in degrees and squash ratio. */
 const HEAD = { x: 0.018, y: -0.017, turn: 3.6, rebound: 0.52, squash: 0.012 };
@@ -7,18 +7,18 @@ const HEAD = { x: 0.018, y: -0.017, turn: 3.6, rebound: 0.52, squash: 0.012 };
 const wink = createActionClip({
   id: "wink",
   duration: 0.48,
-  morph: 0.18,
+  transition: 0.18,
   poster: 0.35,
   protectBlink: { until: 1, tail: 0.12 },
   softFor: ["smile"],
-  pose(_progress, frame) {
-    const closure = frame.bump(0.063, 0.263, 0.45, 0.76);
-    const tip = frame.bump(0.008, 0.339, 0.466, 0.973);
-    const rebound = frame.bump(0.7, 0.837, 0.837, 1);
-    const side = frame.expression === "unsure" ? -1 : 1;
+  pose(_progress, rig) {
+    const closure = rig.bump(0.063, 0.263, 0.45, 0.76);
+    const tip = rig.bump(0.008, 0.339, 0.466, 0.973);
+    const rebound = rig.bump(0.7, 0.837, 0.837, 1);
+    const side = rig.expression === "unsure" ? -1 : 1;
 
-    frame.shut(closure, Number(side > 0), "wink");
-    frame.move({
+    rig.shut(closure, Number(side > 0), "wink");
+    rig.move({
       x: side * HEAD.x * tip,
       y: HEAD.y * tip,
       turn: side * (HEAD.turn * tip - HEAD.rebound * rebound),

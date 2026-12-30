@@ -1,11 +1,11 @@
-import { pathDistance } from "../../../webgl/shaders/path.frag.js";
+import { pathDistanceGlsl } from "../../../webgl/shaders/path.frag.js";
 import { CONTACT_WIDTH } from "../constants.js";
-import { lightDirection } from "./common.glsl.js";
+import { lightDirectionGlsl } from "./common.glsl.js";
 
 /** Evaluate the projected path in the output pixels, above both layers of fur. */
 const eyeFragment =
-  pathDistance +
-  lightDirection +
+  pathDistanceGlsl +
+  lightDirectionGlsl +
   /* glsl */ `
 const vec3 HASH_SCALE = vec3(.1031, .1030, .0973);
 const float HASH_OFFSET = 33.33;
@@ -98,7 +98,7 @@ void main() {
   }
   float bevel = smoothstep(-FELT_BEVEL, 0., edge);
   float relief = (BEVEL_LIGHT.x * facing - BEVEL_LIGHT.y) * bevel;
-  vec3 thread = tint + resolved * relief + detail * GRAIN_GAIN * grain;
+  vec3 thread = uTint + resolved * relief + detail * GRAIN_GAIN * grain;
   float alpha = coverage + shadow * (1. - coverage);
   result = vec4(clamp(thread, 0., 1.) * coverage, alpha);
 }

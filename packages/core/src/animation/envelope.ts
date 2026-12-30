@@ -1,7 +1,7 @@
 import { ease } from "../math.js";
 
 /** Maximum time in seconds to replace a running preview with live input. */
-const HANDOFF = 0.75;
+const PREVIEW_HANDOFF = 0.75;
 
 /** A single handoff per loop. Once live, missing samples target silence. */
 function createEnvelope(origin: number, rate: number, initial?: number) {
@@ -53,7 +53,7 @@ function createEnvelope(origin: number, rate: number, initial?: number) {
     if (liveAt === undefined) {
       return {};
     }
-    const duration = Math.min(HANDOFF, liveAt - origin);
+    const duration = Math.min(PREVIEW_HANDOFF, liveAt - origin);
     const input = duration <= 0 ? 1 : ease(now - liveAt, 0, duration);
     return input === 0 ? {} : { level: integrate(now)[2], input };
   }

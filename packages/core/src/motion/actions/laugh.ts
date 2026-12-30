@@ -1,5 +1,5 @@
-import { lerp } from "../math.js";
-import { createActionClip } from "./define.js";
+import { lerp } from "../../math.js";
+import { createActionClip } from "../clip.js";
 
 /** Grin width, height, curvature and eye spacing in reference radii. */
 const GRIN = { width: 0.092, height: 0.017, bend: 0.048, bounce: 0.018, gap: 0.702 };
@@ -13,30 +13,29 @@ const SQUASH = { beat: 0.075, grin: -0.032 };
 const laugh = createActionClip({
   id: "laugh",
   duration: 1.05,
-  morph: 0.24,
+  transition: 0.24,
   poster: 0.23,
   takeover: 0.51,
   protectBlink: { until: 0.8 },
   softFor: ["surprise", "concern"],
-  pose(_progress, frame, { footOffset }) {
-    const grin = frame.bump(0, 0.169, 0.636, 0.991);
-    const first = frame.bump(0.054, 0.222, 0.236, 0.379);
-    const second = 0.67 * frame.bump(0.339, 0.501, 0.523, 0.713);
+  pose(_progress, rig, { footOffset }) {
+    const grin = rig.bump(0, 0.169, 0.636, 0.991);
+    const first = rig.bump(0.054, 0.222, 0.236, 0.379);
+    const second = 0.67 * rig.bump(0.339, 0.501, 0.523, 0.713);
     const beat = first + second;
-    const intensity =
-      frame.expression === "concern" ? 0.36 : frame.expression === "firm" ? 0.67 : 0.92;
+    const intensity = rig.expression === "concern" ? 0.36 : rig.expression === "firm" ? 0.67 : 0.92;
     const smile = intensity * grin;
 
-    frame.shut(smile, -1, "grin");
-    frame.changeEyes((eye) => ({
+    rig.shut(smile, -1, "grin");
+    rig.changeEyes((eye) => ({
       ...eye,
       width: eye.width + GRIN.width * smile,
       height: eye.height + GRIN.height * smile,
       bend: eye.bend + GRIN.bend * smile + GRIN.bounce * beat,
     }));
-    frame.gap = lerp(frame.gap, GRIN.gap, smile);
-    frame.aim(0, PITCH.rest + PITCH.lift * beat, smile, 0);
-    frame.move({
+    rig.gap = lerp(rig.gap, GRIN.gap, smile);
+    rig.aim(0, PITCH.rest + PITCH.lift * beat, smile, 0);
+    rig.move({
       turn: TURN.first * first + TURN.second * second,
       squash: SQUASH.beat * beat + SQUASH.grin * grin,
       ground: footOffset,

@@ -59,17 +59,24 @@ interface ResolvedFace extends Face {
   readonly eyes: readonly [ResolvedEye, ResolvedEye];
 }
 
-function eye(width: number, height: number, tilt = 0, bend = 0, dy = 0, oval = 0): ResolvedEye {
+function createEye(
+  width: number,
+  height: number,
+  tilt = 0,
+  bend = 0,
+  dy = 0,
+  oval = 0,
+): ResolvedEye {
   return { width, height, tilt, bend, dy, oval, open: 1 };
 }
 
-function eyePair(
+function createEyePair(
   width: number,
   height: number,
   tilt = 0,
   ...rest: [bend?: number, dy?: number, oval?: number]
 ): ResolvedFace["eyes"] {
-  return [eye(width, height, tilt, ...rest), eye(width, height, -tilt, ...rest)];
+  return [createEye(width, height, tilt, ...rest), createEye(width, height, -tilt, ...rest)];
 }
 
 function checkGaze(gaze: HeadGaze): HeadGaze {
@@ -122,7 +129,7 @@ function blendGaze(from: HeadGaze, to: HeadGaze, t: number): HeadGaze {
 }
 
 /** Enlarge the full eye and favor thickness over span on wide lids. */
-function opticalFace(base: ResolvedFace, size: number): ResolvedFace {
+function applyOpticalSizing(base: ResolvedFace, size: number): ResolvedFace {
   const weight = sizeWeight(size, EYE_MID_SIZE, EYE_SLOPE);
   const gain = weight * EYE_GAIN;
 
@@ -157,14 +164,14 @@ function opticalFace(base: ResolvedFace, size: number): ResolvedFace {
 }
 
 export {
-  eye,
-  eyePair,
+  createEye,
+  createEyePair,
   checkGap,
   checkGaze,
   patchEye,
   patchGaze,
   blendEyes,
   blendGaze,
-  opticalFace,
+  applyOpticalSizing,
 };
 export type { EyeShape, HeadGaze, Face, ResolvedFace, ResolvedEye };

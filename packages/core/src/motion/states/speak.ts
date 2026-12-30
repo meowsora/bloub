@@ -1,6 +1,6 @@
-import { lerp } from "../math.js";
-import { createStateClip } from "./define.js";
-import { nod } from "./nod.js";
+import { lerp } from "../../math.js";
+import { nod } from "../actions/nod.js";
+import { createStateClip } from "../clip.js";
 
 /** Preview and live blink durations, and the independent live cycle, in seconds. */
 const PREVIEW_BLINK = 0.196;
@@ -21,32 +21,32 @@ const SECOND = { x: 0.008, turn: 0.42, squash: -0.005, scale: 0.012 };
 const speak = createStateClip({
   id: "speak",
   duration: 5.2,
-  morph: 0.32,
+  transition: 0.32,
   poster: 0.18,
   voice: VOICE,
   softFor: ["surprise"],
-  pose(_progress, frame) {
-    const level = frame.level ?? 0;
+  pose(_progress, rig) {
+    const level = rig.level ?? 0;
     // Audio owns the rhythm once connected. A late word has the same weight as the first.
-    const opening = lerp(frame.bump(0, 0.138, 0.188, 0.417), level, frame.input);
-    const ending = (1 - frame.input) * frame.bump(0.456, 0.612, 0.708, 0.963);
-    frame.aim(
+    const opening = lerp(rig.bump(0, 0.138, 0.188, 0.417), level, rig.input);
+    const ending = (1 - rig.input) * rig.bump(0.456, 0.612, 0.708, 0.963);
+    rig.aim(
       OPENING.yaw * opening + ENDING.yaw * ending,
       REST_PITCH + OPENING.pitch * opening + ENDING.pitch * ending,
       0.94,
       0,
     );
-    frame.liftEyes(OPENING.lift * opening + ENDING.lift * ending);
+    rig.liftEyes(OPENING.lift * opening + ENDING.lift * ending);
 
-    const previewBlink = frame.blink(2.28, PREVIEW_BLINK);
-    const liveBlink = (1 - level) * frame.blink(4.02, LIVE_BLINK, LIVE_PERIOD);
-    frame.shut(lerp(previewBlink, liveBlink, frame.input));
+    const previewBlink = rig.blink(2.28, PREVIEW_BLINK);
+    const liveBlink = (1 - level) * rig.blink(4.02, LIVE_BLINK, LIVE_PERIOD);
+    rig.shut(lerp(previewBlink, liveBlink, rig.input));
 
     // Keep the foot and the direction of lean stable across the pause.
-    const presence = lerp(frame.bump(0, 0.13, 0.81, 1), level, frame.input);
-    const first = lerp(frame.bump(0.016, 0.166, 0.21, 0.455), level, frame.input);
-    const second = (1 - frame.input) * frame.bump(0.472, 0.648, 0.721, 0.974);
-    frame.move({
+    const presence = lerp(rig.bump(0, 0.13, 0.81, 1), level, rig.input);
+    const first = lerp(rig.bump(0.016, 0.166, 0.21, 0.455), level, rig.input);
+    const second = (1 - rig.input) * rig.bump(0.472, 0.648, 0.721, 0.974);
+    rig.move({
       x: FIRST.x * first + SECOND.x * second,
       turn: PRESENCE.turn * presence + FIRST.turn * first + SECOND.turn * second,
       squash: FIRST.squash * first + SECOND.squash * second,

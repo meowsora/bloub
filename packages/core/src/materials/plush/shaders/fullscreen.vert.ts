@@ -1,8 +1,8 @@
-import { header } from "./common.glsl.js";
+import { headerGlsl } from "./common.glsl.js";
 
 /** Full triangle in clip space. Y increases downwards in the offscreen textures. */
-const quad =
-  header +
+const fullscreenVertex =
+  headerGlsl +
   /* glsl */ `
 out vec2 vPoint;
 void main() {
@@ -12,4 +12,4 @@ void main() {
 }
 `;
 
-export { quad };
+export { fullscreenVertex };

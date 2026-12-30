@@ -1,7 +1,7 @@
 import type { Point } from "./silhouette.js";
 
 /** Catalog contours are closed cubic paths with a repeated final anchor. */
-function pathControls(path: string): Point[] {
+function parsePath(path: string): Point[] {
   const values = path.match(/-?[\d.]+/g)!.map(Number);
   return Array.from({ length: values.length / 2 }, (_, i) => ({
     x: values[2 * i]!,
@@ -34,4 +34,4 @@ function sampleCubics(controls: readonly Point[], steps: number): Point[] {
   return points;
 }
 
-export { pathControls, sampleCubics };
+export { parsePath, sampleCubics };

@@ -14,27 +14,27 @@ See the [package guide](README.md) for usage.
 Each module in `src/` may import directly from the dependencies listed below.
 `tests/unit/architecture.test.ts` reads this table and rejects any other import.
 
-| Module                                    | May depend on                                                                                                                       |
-| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `constants`, `math`, `validation`, `warn` | No internal dependencies                                                                                                            |
-| `geometry/`                               | `constants`, `math`, `validation`                                                                                                   |
-| `drawing`                                 | Types from `geometry`                                                                                                               |
-| `catalog/`                                | `constants`, `geometry`, `drawing`, `validation`                                                                                    |
-| `states/`                                 | `catalog`, `constants`, `geometry`, `math`, `validation`                                                                            |
-| `animation/`                              | `states`, `catalog`, `constants`, `geometry`, `drawing`, `math`, `validation`                                                       |
-| `webgl/`                                  | `drawing`, `constants`, types from `geometry` and `states`                                                                          |
-| `materials/`                              | `drawing`, `constants`, `geometry`, `math`, `webgl`                                                                                 |
-| `player/`                                 | `animation`, `catalog`, `constants`, `drawing`, `materials`, `math`, `states`, `validation`, `warn`, `webgl`, types from `geometry` |
-| `index.ts`                                | `animation`, `states`, `catalog`, `geometry`, `drawing`                                                                             |
+| Module                                    | May depend on                                                                                                                     |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `constants`, `math`, `validation`, `warn` | No internal dependencies                                                                                                          |
+| `geometry/`                               | `constants`, `math`, `validation`                                                                                                 |
+| `frame`                                   | Types from `geometry`                                                                                                             |
+| `catalog/`                                | `constants`, `geometry`, `frame`, `validation`                                                                                    |
+| `motion/`                                 | `catalog`, `constants`, `geometry`, `math`, `validation`                                                                          |
+| `animation/`                              | `motion`, `catalog`, `constants`, `geometry`, `frame`, `math`, `validation`                                                       |
+| `webgl/`                                  | `frame`, `constants`, types from `geometry` and `motion`                                                                          |
+| `materials/`                              | `frame`, `constants`, `geometry`, `math`, `webgl`                                                                                 |
+| `player/`                                 | `animation`, `catalog`, `constants`, `frame`, `materials`, `math`, `motion`, `validation`, `warn`, `webgl`, types from `geometry` |
+| `index.ts`                                | `animation`, `motion`, `catalog`, `geometry`, `frame`                                                                             |
 
 - Keep the file and module graphs acyclic, including type queries, dynamic imports and re-exports.
   Import definitions directly. Internal modules must never import a public entry point, generated
   output or a framework adapter.
 - Within `player/`, only `sampler.ts` may import `animation/playback.ts`. The engine and renderer share
-  the types in `drawing.ts`. WebGL must have no runtime dependency on `animation`, `catalog` or `states`.
-- Only consumers outside `states/` may import the state registry. Each concrete clip describes
-  its own timing and can use shared pose helpers. A clip may import another one only to
-  declare it as its voice accent.
+  the types in `frame.ts`. WebGL must have no runtime dependency on `animation`, `catalog` or `motion`.
+- `motion/registry.ts` collects the clips in `motion/states/` and `motion/actions/`. Each
+  concrete clip describes its own timing and can use shared pose helpers. A clip may import
+  another one only to declare it as its voice accent.
 - Lower layers read what a clip or expression declares. They must never branch on the ID of a
   state or action.
 - The player and framework entry points re-export `flat`, `plush`, `sticker` and `matrix` from
@@ -47,14 +47,14 @@ Each module in `src/` may import directly from the dependencies listed below.
 1. `catalog/` resolves colors, shapes and expressions. TypeScript checks IDs, callbacks,
    mutually exclusive inputs and read-only data. Runtime checks cover numeric ranges,
    color syntax and timing. Custom definitions carry their own data and style.
-   Each preset expression declares its gesture duration, travel and eyelid shape in
+   Each preset expression declares its action duration, travel and eyelid shape in
    `catalog/expressions.ts`. Custom expressions inherit them. Clips list the expressions that
    perform them with restraint, and keep one-off flourishes next to the motion they change.
-2. `states/define.ts` wraps continuous loops and clamps one-shot gestures. State posters are
-   offsets in seconds. For gestures, `posterFor(face)` uses the same timing as `durationFor(face)`.
+2. `motion/clip.ts` wraps continuous loops and clamps one-shot actions. State posters are
+   offsets in seconds. For actions, `posterFor(face)` uses the same timing as `durationFor(face)`.
 3. `animation/engine.ts` and `player/sampler.ts` feed resolved
    values to `animation/playback.ts`, which blends the loop and expression before applying a
-   gesture. Each gesture keeps the direction, style and duration chosen at its trigger.
+   action. Each action keeps the direction, style and duration chosen at its trigger.
 4. `animation/snapshot.ts` blends poses and fits the result to the current silhouette once.
    The body transform and eye projection use the same shape and clearance. Optical sizing
    uses the final transform. A headless caller can draw the resulting `Frame` directly.
@@ -77,17 +77,17 @@ translation cannot bring the full outline inside the canvas.
 
 The first action layers directly over a moving loop, including during a state or face
 transition. A replacement blends from the visible pose once, even when a state change
-has already captured the outgoing gesture. Grounded gestures anchor to the fitted
-bottom of the live loop. Both fits include the same pointer translation and tilt. Gestures
-inherit the loop's grounding. Numeric targets ease in and out with the gesture.
+has already captured the outgoing action. Grounded actions anchor to the fitted
+bottom of the live loop. Both fits include the same pointer translation and tilt. Actions
+inherit the loop's grounding. Numeric targets ease in and out with the action.
 Custom actions reach their ground target independently of body takeover.
 
-A state's `voice` declares the rate of its level filter and an optional accent gesture. Both
+A state's `voice` declares the rate of its level filter and an optional accent action. Both
 `speak` and custom states can use timed emphasis, in the player and the headless engine.
 `animation/speech.ts` compares the audio clock with sorted accent times. Timed accents use
-the same clock through recovery. Ordinary gestures and the loop keep their display clock.
+the same clock through recovery. Ordinary actions and the loop keep their display clock.
 Ignore backward clock corrections up to 1/30 s. Larger rewinds start a new pass. A forward
-seek skips expired accents. Manual gestures take priority over new accents. A paused clock
+seek skips expired accents. Manual actions take priority over new accents. A paused clock
 holds the accent. When `speech.ended` is true, the display clock finishes it and the player
 fades the level to zero.
 
@@ -95,7 +95,7 @@ Entering a state interrupts an action. Sleep ignores new triggers. A protected i
 skips blinks that start inside it and lets an earlier blink finish. Each loop in
 `animation/loop.ts` keeps its own history for one cycle, since blinks fit within a cycle.
 Leaving a loop cancels future protection without restarting skipped blinks.
-See [Combining animations](https://bloub.meowsora.com/docs/compose/) to compare a loop with and without a gesture.
+See [Combining animations](https://bloub.meowsora.com/docs/compose/) to compare a loop with and without an action.
 
 ## Drawing contract
 
@@ -141,23 +141,23 @@ one display callback across mounts. A single phase describes each player:
 
 Each tick uses one scene, including its listeners. The frame settles before the host hears
 about its status, so calls inside a status callback apply immediately. The mount keeps the
-latest eligible gesture across same-frame updates to states that accept actions. Replay,
-pause, hiding the canvas, context loss or entering a state that rejects gestures clears that
+latest eligible action across same-frame updates to states that accept actions. Replay,
+pause, hiding the canvas, context loss or entering a state that rejects actions clears that
 slot. A later `play()` uses the latest requested options, even during a pose or draw callback.
 
 `sampler.ts` advances the playback clock and keeps only successful samples for transitions.
 A trigger and its first frame share the same base pose. Pointer tracking retains the last
 position and reads layout only when the state follows the pointer or the material needs contact.
 
-| Event                                                     | Behavior                                                                                                   |
-| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Pause during playback                                     | Hold the current time and stop pointer tracking. Level changes alone do not draw.                          |
-| Mount paused or change state while paused                 | Draw the state's poster independently of audio.                                                            |
-| Change a paused appearance                                | Update at the held time. Preserve state transition progress.                                               |
-| Play                                                      | Start the latest eligible gesture on the next sample. Hidden, paused and sleeping players ignore requests. |
-| Hide the document, leave the viewport or lose the context | Stop the subscription. Resume when visible and ready, excluding suspended time.                            |
-| Replay                                                    | Reset playback and per-avatar material state. Preserve the selected scene and pause setting.               |
-| Destroy                                                   | Cancel pending work, disconnect observers, release input and detach the device. Repeated calls are safe.   |
+| Event                                                     | Behavior                                                                                                  |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Pause during playback                                     | Hold the current time and stop pointer tracking. Level changes alone do not draw.                         |
+| Mount paused or change state while paused                 | Draw the state's poster independently of audio.                                                           |
+| Change a paused appearance                                | Update at the held time. Preserve state transition progress.                                              |
+| Play                                                      | Start the latest eligible action on the next sample. Hidden, paused and sleeping players ignore requests. |
+| Hide the document, leave the viewport or lose the context | Stop the subscription. Resume when visible and ready, excluding suspended time.                           |
+| Replay                                                    | Reset playback and per-avatar material state. Preserve the selected scene and pause setting.              |
+| Destroy                                                   | Cancel pending work, disconnect observers, release input and detach the device. Repeated calls are safe.  |
 
 ## Materials and WebGL
 

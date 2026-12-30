@@ -1,6 +1,6 @@
 import type { HeadGaze } from "../geometry/face.js";
-import type { StateClip } from "../states/define.js";
-import type { Appearance, Pose } from "../states/poses.js";
+import type { StateClip } from "../motion/clip.js";
+import type { Appearance, Pose } from "../motion/pose-rig.js";
 import { createEnvelope } from "./envelope.js";
 
 /** The outgoing side of a state transition, either still moving or held as a snapshot. */
@@ -8,7 +8,7 @@ interface Departure {
   /** A snapshot only follows the direction of the incoming gaze. */
   pose(direction: HeadGaze, now: number, input: Appearance): Pose;
   protect?(now: number, until: number): void;
-  readonly hasGesture: boolean;
+  readonly hasAction: boolean;
 }
 
 /** Tolerance for comparing a cyclic blink onset to an absolute boundary, in seconds. */
@@ -16,12 +16,12 @@ const TIME_EPSILON = 1e-9;
 
 /** Each loop keeps its voice and skipped blinks while fading out. */
 function createLoop(state: StateClip, startedAt: number, idleOffset: number, level?: number) {
-  const morphEnd = startedAt + state.morph;
+  const transitionEnd = startedAt + state.transition;
   const envelope = createEnvelope(startedAt, state.voice.rate, level);
   let guards: { from: number; until: number }[] = [];
 
   function protect(now: number, until = now) {
-    // A blink fits inside one cycle. Keep its onset even after a gesture is interrupted.
+    // A blink fits inside one cycle. Keep its onset even after an action is interrupted.
     guards = guards.filter((guard) => guard.until + state.duration >= now);
     const last = guards.at(-1);
     if (last && last.until >= now) {
@@ -52,14 +52,14 @@ function createLoop(state: StateClip, startedAt: number, idleOffset: number, lev
     return {
       pose: (_direction, time, input) => pose(time, input, voice),
       protect,
-      hasGesture: false,
+      hasAction: false,
     };
   }
 
   return {
     state,
     startedAt,
-    morphEnd,
+    transitionEnd,
     voiceAt: envelope.at,
     setLevel: envelope.set,
     pose,

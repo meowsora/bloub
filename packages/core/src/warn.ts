@@ -1,11 +1,11 @@
 /** Messages already logged across all avatar instances. */
-const warned = new Set<string>();
+const loggedMessages = new Set<string>();
 
 function warnOnce(message: string) {
-  if (warned.has(message)) {
+  if (loggedMessages.has(message)) {
     return;
   }
-  warned.add(message);
+  loggedMessages.add(message);
   console.warn(`[Bloub] ${message}`);
 }
 

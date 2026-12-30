@@ -1,11 +1,11 @@
-import { pathDistance } from "../../webgl/shaders/path.frag.js";
+import { pathDistanceGlsl } from "../../webgl/shaders/path.frag.js";
 import { BLOOM_RADIUS } from "./constants.js";
-import { grid } from "./grid.glsl.js";
+import { gridGlsl } from "./grid.glsl.js";
 
 /** Sample the projected eye at the diode center. Reconstruct a smooth light spill between sites. */
 const eyeFragment =
-  pathDistance +
-  grid +
+  pathDistanceGlsl +
+  gridGlsl +
   /* glsl */ `
 const float CELL_FILTER = .76;
 const float LIT_RADIUS = .389;
@@ -37,10 +37,10 @@ void main() {
   float glow = BLOOM_GAIN * bloom * bloom + NEAR_GAIN * near;
   float led = power * mix(1., disk(r, LIT_RADIUS), detail);
   float hot = CORE_GAIN * power * mix(1., exp(-CORE_FALLOFF * r * r), detail);
-  vec3 peak = vec3(max(tint.r, max(tint.g, tint.b)));
-  vec3 light = mix(tint * EMITTER_GAIN * lens(uv), peak, hot + EDGE_GAIN * power);
-  light = mix(mix(tint, peak, ICON_HIGHLIGHT), light, detail);
-  vec3 rgb = mix(glow * tint, light, led);
+  vec3 peak = vec3(max(uTint.r, max(uTint.g, uTint.b)));
+  vec3 light = mix(uTint * EMITTER_GAIN * lens(uv), peak, hot + EDGE_GAIN * power);
+  light = mix(mix(uTint, peak, ICON_HIGHLIGHT), light, detail);
+  vec3 rgb = mix(glow * uTint, light, led);
   result = vec4(rgb, glow + led * (1. - glow));
 }
 `;

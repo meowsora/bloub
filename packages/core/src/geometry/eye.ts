@@ -10,7 +10,7 @@ interface Outline extends Pick<ResolvedEye, "width" | "height" | "bend" | "oval"
 
 /** Keep two local curves so asymmetric eyes can reuse both outlines. */
 const OUTLINE_LIMIT = 2;
-const outlines: Outline[] = [];
+const outlineCache: Outline[] = [];
 /** Minimum dimension difference, half-span and rise in body radii. */
 const ROUND_EPSILON = 1e-5;
 const MIN_SPAN = 1e-6;
@@ -27,7 +27,7 @@ const QUARTER = (4 / 3) * Math.tan(Math.PI / 8);
 /** Bézier handle length for a 45° arc of a unit circle. */
 const EIGHTH = (4 / 3) * Math.tan(Math.PI / 16);
 
-function ellipse(rx: number, ry: number): Point[] {
+function createEllipse(rx: number, ry: number): Point[] {
   function anchor(angle: number, handle: number) {
     return {
       x: rx * (Math.sin(angle) + handle * EIGHTH * Math.cos(angle)),
@@ -45,9 +45,9 @@ function ellipse(rx: number, ry: number): Point[] {
 }
 
 /** Trace the two offsets of a circular midline, with a round cap at each end. */
-function eyeCurve({ width, height, bend, oval }: ResolvedEye): Point[] {
+function createEyeCurve({ width, height, bend, oval }: ResolvedEye): Point[] {
   if (Math.abs(width - height) < ROUND_EPSILON || oval > ELLIPSE_THRESHOLD) {
-    return ellipse(width / 2, height / 2);
+    return createEllipse(width / 2, height / 2);
   }
 
   const vertical = height > width;
@@ -103,9 +103,9 @@ function eyeCurve({ width, height, bend, oval }: ResolvedEye): Point[] {
 }
 
 /** Optical sizing creates new objects. Only the four curve parameters affect the outline. */
-function eyeOutline(eye: ResolvedEye): readonly Point[] {
+function traceEye(eye: ResolvedEye): readonly Point[] {
   const { width, height, bend, oval } = eye;
-  const cached = outlines.find(
+  const cached = outlineCache.find(
     (entry) =>
       entry.width === width &&
       entry.height === height &&
@@ -116,10 +116,10 @@ function eyeOutline(eye: ResolvedEye): readonly Point[] {
     return cached.points;
   }
 
-  const points = sampleCubics(eyeCurve(eye), STEPS_PER_SEGMENT);
-  outlines.unshift({ width, height, bend, oval, points });
-  outlines.length = Math.min(outlines.length, OUTLINE_LIMIT);
+  const points = sampleCubics(createEyeCurve(eye), STEPS_PER_SEGMENT);
+  outlineCache.unshift({ width, height, bend, oval, points });
+  outlineCache.length = Math.min(outlineCache.length, OUTLINE_LIMIT);
   return points;
 }
 
-export { eyeOutline };
+export { traceEye };

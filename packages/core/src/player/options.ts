@@ -2,13 +2,13 @@ import { checkSpeech } from "../animation/speech.js";
 import type { SpeechTiming } from "../animation/speech.js";
 import { resolveColor } from "../catalog/colors.js";
 import { DEFAULT_EXPRESSION, resolveExpression, resolveGaze } from "../catalog/expressions.js";
-import { DEFAULT_SHAPE, resolveShape, shapeColor } from "../catalog/shapes.js";
-import type { AvatarColors } from "../drawing.js";
+import { DEFAULT_SHAPE, resolveShape, resolveShapeColor } from "../catalog/shapes.js";
+import type { AvatarColors } from "../frame.js";
 import type { HeadGaze, ResolvedFace } from "../geometry/face.js";
 import type { FittedShape } from "../geometry/shape.js";
-import type { StateClip } from "../states/define.js";
-import { DEFAULT_STATE, resolveState } from "../states/index.js";
-import type { StateValue } from "../states/index.js";
+import type { StateClip } from "../motion/clip.js";
+import { DEFAULT_STATE, resolveState } from "../motion/registry.js";
+import type { StateValue } from "../motion/registry.js";
 import { checkNumber } from "../validation.js";
 import type { AvatarOptions } from "./types.js";
 
@@ -43,7 +43,7 @@ function resolveScene(
     expression = DEFAULT_EXPRESSION,
     view = "auto",
     theme = "light",
-    color = shapeColor(shape),
+    color = resolveShapeColor(shape),
     material,
     size = DEFAULT_SIZE,
   }: AvatarOptions,

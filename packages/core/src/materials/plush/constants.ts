@@ -3,13 +3,13 @@ const ATTRIBUTES = [2, 4, 4] as const;
 /** Float components per strand in the interleaved buffer. */
 const STRIDE = ATTRIBUTES.reduce<number>((sum, width) => sum + width, 0);
 /** Side length of the RGBA8 interaction field in texels. */
-const RESOLUTION = 52;
+const FIELD_RESOLUTION = 52;
 
-/** Half extent of the coat in disk radii. Supplies BORDER in shaders/common.glsl.ts. */
+/** Half extent of the coat in disk radii. Supplies COAT_EXTENT in shaders/common.glsl.ts. */
 const COAT_EXTENT = 1.34;
 
 /** Half width in reference radii, supplying FIELD_EXTENT in shaders/common.glsl.ts. */
-const EXTENT = 1.6;
+const FIELD_EXTENT = 1.6;
 /** Lateral displacement in radii. Supplies COMB_RANGE in shaders/common.glsl.ts. */
 const COMB_RANGE = 0.23;
 /** Normal displacement in radii. Supplies DENT_RANGE in shaders/common.glsl.ts. */
@@ -30,9 +30,9 @@ export {
   FIELD_SPAN,
   COMB_RANGE,
   DENT_RANGE,
-  EXTENT,
+  FIELD_EXTENT,
   ATTRIBUTES,
   COAT_EXTENT,
-  RESOLUTION,
+  FIELD_RESOLUTION,
   STRIDE,
 };

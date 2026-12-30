@@ -1,18 +1,18 @@
 import { createPlaybackEngine } from "../animation/playback.js";
 import type { PlaybackEngine } from "../animation/playback.js";
-import type { Frame } from "../drawing.js";
+import type { Frame } from "../frame.js";
 import type { Point } from "../geometry/silhouette.js";
 import { lerp } from "../math.js";
-import type { ActionClip, ActionDirection } from "../states/define.js";
-import { lookToward } from "../states/gaze.js";
+import type { ActionClip, ActionDirection } from "../motion/clip.js";
+import { lookToward } from "../motion/look.js";
 import type { ResolvedOptions, Scene } from "./options.js";
 
-interface GestureRequest {
+interface ActionRequest {
   readonly action: ActionClip;
   readonly direction: ActionDirection | undefined;
 }
 
-interface Attention extends Point {
+interface PointerAttention extends Point {
   /** From 0 (ignoring the pointer) to 1 (following it). */
   readonly strength: number;
 }
@@ -20,11 +20,11 @@ interface Attention extends Point {
 interface LivePlayback {
   readonly engine: PlaybackEngine;
   readonly scene: Scene;
-  readonly attention: Attention;
+  readonly attention: PointerAttention;
 }
 
 /** No pointer influence at the start of playback. */
-const INATTENTIVE: Attention = { x: 0, y: 0, strength: 0 };
+const INATTENTIVE: PointerAttention = { x: 0, y: 0, strength: 0 };
 /** Response rate per second for tracking the pointer and easing back. */
 const FOLLOW_RATE = 11;
 /** Drop residual gaze below this unitless strength after pointer exit. */
@@ -37,7 +37,11 @@ const MAX_LEAN_Y = 0.016;
 const MAX_LEAN_ROLL = 0.079;
 
 /** Smooth the gaze target before projection so the fitted eyes stay inside the silhouette. */
-function easeAttention(attention: Attention, pointer: Point | null, elapsed: number): Attention {
+function easeAttention(
+  attention: PointerAttention,
+  pointer: Point | null,
+  elapsed: number,
+): PointerAttention {
   if (!pointer && attention.strength < MIN_ATTENTION) {
     return INATTENTIVE;
   }
@@ -52,26 +56,26 @@ function easeAttention(attention: Attention, pointer: Point | null, elapsed: num
 
 function createSampler(idleOffset = 0) {
   let clock = 0;
-  let lastTick: number | undefined;
+  let lastTickMs: number | undefined;
   let live: LivePlayback | undefined;
 
   function suspend() {
-    lastTick = undefined;
+    lastTickMs = undefined;
   }
 
   /** Convert display timestamps in milliseconds to uninterrupted playback in seconds. */
   function sample(
     options: ResolvedOptions,
-    ms: number,
+    timestampMs: number,
     pointer: Point | null,
-    gesture: GestureRequest | undefined,
+    request: ActionRequest | undefined,
   ): Frame {
     const { scene, paused } = options;
     const { state, shape, face, gaze, size } = scene;
     // A backward frame must not lower the baseline for the next tick.
-    const previousTick = lastTick ?? ms;
-    lastTick = paused ? undefined : Math.max(previousTick, ms);
-    const elapsed = lastTick === undefined ? 0 : (lastTick - previousTick) / 1000;
+    const previousTickMs = lastTickMs ?? timestampMs;
+    lastTickMs = paused ? undefined : Math.max(previousTickMs, timestampMs);
+    const elapsed = lastTickMs === undefined ? 0 : (lastTickMs - previousTickMs) / 1000;
     clock += elapsed;
 
     const previous = live;
@@ -105,9 +109,9 @@ function createSampler(idleOffset = 0) {
 
     if (!paused) {
       engine.setLevel(level, clock);
-      engine.setSpeech(options.speech, clock, gesture !== undefined);
+      engine.setSpeech(options.speech, clock, request !== undefined);
     }
-    const frame = engine.sample(clock, size, gesture?.action, gesture?.direction);
+    const frame = engine.sample(clock, size, request?.action, request?.direction);
     live = { engine, scene, attention };
     return frame;
   }
@@ -129,4 +133,4 @@ function createSampler(idleOffset = 0) {
 }
 
 export { createSampler };
-export type { GestureRequest };
+export type { ActionRequest };

@@ -31,6 +31,16 @@ Follow these standards when working on Bloub.
 25. Do not repeat work. Reuse the result of a check or calculation while its inputs remain unchanged.
 26. Write concise, elegant code with a clear visual structure. Simplify aggressively. Avoid overly defensive code, compatibility layers, redundancy, and overengineering.
 
+## Naming
+
+- Use one name for each concept across the public API, internals and documentation. Never reuse a name for a second concept or shadow a global type.
+- Name files and directories in kebab-case after their main export or content. React, Vue and Svelte components use PascalCase.
+- Start functions that act or create with a verb: `create` for instances, `define` for public definitions, `resolve` for converting input to its internal form, `check` for validating and returning a value. Name a pure lookup by its result and input, such as `radiusAt` or `styleOf`.
+- Write fixed data in `UPPER_SNAKE_CASE`. Use `camelCase` for functions, instances and runtime caches.
+- Name booleans as conditions, such as `paused` or `allowActions`.
+- Store time in seconds. Add an `Ms` suffix to milliseconds.
+- Suffix shader sources with `Vertex` or `Fragment` and shared snippets with `Glsl`. Prefix uniforms with `u`.
+
 ## Git Branch
 
 Use the following branch naming format:

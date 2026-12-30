@@ -1,11 +1,11 @@
 import { TAU } from "../constants.js";
 import type { Stance } from "../geometry/body.js";
-import { blendEyes, eye, eyePair, patchEye } from "../geometry/face.js";
+import { blendEyes, createEye, createEyePair, patchEye } from "../geometry/face.js";
 import type { ResolvedEye, ResolvedFace } from "../geometry/face.js";
 import { lerp, pulse } from "../math.js";
 import { checkNumber } from "../validation.js";
-import type { Look } from "./gaze.js";
-import type { performanceFor } from "./performance.js";
+import type { Look } from "./look.js";
+import type { resolveMotionProfile } from "./motion-profile.js";
 
 /** Fractions of a blink before its peak, held shut, and after the peak. */
 const BLINK_CLOSE = 0.36;
@@ -21,16 +21,16 @@ const BLINK = { minWidth: 0.283, height: 0.092, widthScale: 0.98, tiltScale: 0.2
 /** Fractions of a smiling eye's dimensions and curvature when closed. */
 const SMILE_BLINK = { scale: 0.94, bend: 0.89 };
 /** Closed lids in body radii with tilt in degrees. */
-const DROWSY = eye(0.417, 0.108, 0, -0.08, 0.019);
-const WINK = eyePair(0.404, 0.1, 8, 0.071, 0.044);
-const NARROW_WINK = eyePair(0.29, 0.086, 5, 0.012, 0.052);
+const DROWSY = createEye(0.417, 0.108, 0, -0.08, 0.019);
+const WINK = createEyePair(0.404, 0.1, 8, 0.071, 0.044);
+const NARROW_WINK = createEyePair(0.29, 0.086, 5, 0.012, 0.052);
 /** Neutral stance in body radii, degrees and unitless weights. */
 const NEUTRAL: Stance = { x: 0, y: 0, turn: 0, squash: 0, scale: 1, ground: 0 };
 /** Fixed lid shapes in body radii for action peaks. */
 const LIDS = {
-  reach: eye(0.405, 0.105, 0, -0.028, 0.021),
-  grin: eye(0.411, 0.11, 0, 0.083, 0.007),
-  peek: eye(0.336, 0.096, 0, -0.026, 0.04),
+  reach: createEye(0.405, 0.105, 0, -0.028, 0.021),
+  grin: createEye(0.411, 0.11, 0, 0.083, 0.007),
+  peek: createEye(0.336, 0.096, 0, -0.026, 0.04),
 };
 
 /** Live facial geometry and movement before fitting to a silhouette. */
@@ -39,7 +39,7 @@ interface Pose extends ResolvedFace {
 }
 
 interface Appearance extends ResolvedFace {
-  /** Gesture input from the live behavior before body fitting. */
+  /** Action input from the live behavior before body fitting. */
   readonly stance?: Stance;
   /** Share of the voice signal coming from the real input, from 0 to 1. */
   readonly input?: number;
@@ -47,8 +47,8 @@ interface Appearance extends ResolvedFace {
   readonly idleOffset?: number;
   /** Test a scheduled blink onset in seconds relative to this sample. */
   readonly suppressBlink?: (onset: number) => boolean;
-  /** Style reference before applying gaze, expression and gesture changes. */
-  readonly character: ResolvedFace;
+  /** Style reference before applying gaze, expression and action changes. */
+  readonly restingFace: ResolvedFace;
   /** Normalized input/output intensity for listen and speak. */
   readonly level?: number | undefined;
   readonly look: Look;
@@ -56,7 +56,7 @@ interface Appearance extends ResolvedFace {
 
 interface ActionAppearance extends Appearance {
   readonly stance: Stance;
-  /** Compute the foot only for gestures that stay planted. */
+  /** Compute the foot only for actions that stay planted. */
   readonly footOffset: () => number;
   /** Horizontal sign selected once at the trigger. */
   readonly direction: -1 | 1;
@@ -64,9 +64,9 @@ interface ActionAppearance extends Appearance {
 
 type Movement = Partial<Omit<Stance, "ground">> & { ground?: number | (() => number) };
 
-type Closure = "blink" | "wink" | keyof typeof LIDS;
+type LidClosure = "blink" | "wink" | keyof typeof LIDS;
 
-interface Timing {
+interface ClipTiming {
   /** Fraction of the clip, from 0 to 1. */
   progress: number;
   /** Loop period and time since entry in seconds. */
@@ -76,10 +76,10 @@ interface Timing {
   takeover: number;
 }
 
-function createPose(
+function createPoseRig(
   appearance: Appearance,
-  profile: ReturnType<typeof performanceFor>,
-  time: Timing,
+  profile: ReturnType<typeof resolveMotionProfile>,
+  time: ClipTiming,
 ) {
   const { look } = appearance;
   const { expression, lid, gain } = profile;
@@ -103,7 +103,7 @@ function createPose(
       return;
     }
     const offset = planted ? ground() : base.y * keep;
-    frame.stance = {
+    rig.stance = {
       x: x * gain + base.x * keep,
       y: y * gain + offset,
       turn: turn * gain + base.turn * keep,
@@ -113,9 +113,9 @@ function createPose(
     };
   }
 
-  function aim(yaw: number, pitch: number, weight = 1, roll: number = frame.gaze.roll) {
-    const { gaze } = frame;
-    frame.gaze = {
+  function aim(yaw: number, pitch: number, weight = 1, roll: number = rig.gaze.roll) {
+    const { gaze } = rig;
+    rig.gaze = {
       yaw: lerp(gaze.yaw, yaw, weight),
       pitch: lerp(gaze.pitch, pitch, weight),
       roll: lerp(gaze.roll, roll, weight),
@@ -123,8 +123,8 @@ function createPose(
   }
 
   function changeEyes(change: (shape: ResolvedEye, index: 0 | 1) => ResolvedEye) {
-    const { eyes } = frame;
-    frame.eyes = [change(eyes[0], 0), change(eyes[1], 1)];
+    const { eyes } = rig;
+    rig.eyes = [change(eyes[0], 0), change(eyes[1], 1)];
   }
 
   function liftEyes(amount: number, widen = 0) {
@@ -143,10 +143,10 @@ function createPose(
         height: shape.height * (1 + (round ? LIFT.round : LIFT.height) * amount),
       };
     });
-    frame.gap += LIFT.gap * amount;
+    rig.gap += LIFT.gap * amount;
   }
 
-  function closedEye(shape: ResolvedEye, index: 0 | 1, mode: Closure): ResolvedEye {
+  function closedEye(shape: ResolvedEye, index: 0 | 1, mode: LidClosure): ResolvedEye {
     if (mode === "wink") {
       if (lid === "open" || lid === "round") {
         return WINK[index];
@@ -171,7 +171,7 @@ function createPose(
     if (lid === "drooping") {
       return { ...DROWSY, dy: shape.dy + DROWSY.dy };
     }
-    return eye(
+    return createEye(
       Math.max(BLINK.minWidth, shape.width * BLINK.widthScale),
       BLINK.height,
       shape.tilt * BLINK.tiltScale,
@@ -180,7 +180,7 @@ function createPose(
     );
   }
 
-  function shut(amount: number, which = -1, mode: Closure = "blink") {
+  function shut(amount: number, which = -1, mode: LidClosure = "blink") {
     if (amount > 0) {
       changeEyes((shape, index) =>
         which === -1 || index === which
@@ -208,7 +208,7 @@ function createPose(
     );
   }
 
-  const frame = {
+  const rig = {
     gaze: appearance.gaze,
     eyes: appearance.eyes,
     gap: appearance.gap,
@@ -244,10 +244,10 @@ function createPose(
     },
   };
 
-  return frame;
+  return rig;
 }
 
-type Performance = ReturnType<typeof createPose>;
+type PoseRig = ReturnType<typeof createPoseRig>;
 
-export { createPose };
-export type { ActionAppearance, Appearance, Performance, Pose };
+export { createPoseRig };
+export type { ActionAppearance, Appearance, PoseRig, Pose };

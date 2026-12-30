@@ -1,10 +1,10 @@
 import { VIEW_EXTENT } from "../../constants.js";
-import type { Rgb } from "../../drawing.js";
+import type { Rgb } from "../../frame.js";
 import { ease, lerp } from "../../math.js";
 import { quadVertex } from "../../webgl/shaders/quad.vert.js";
 import type { Surface, SurfaceContext } from "../../webgl/surface.js";
+import { createMaterial } from "../material.js";
 import { placeOutline } from "../outline.js";
-import { createMaterial } from "../value.js";
 import { bodyFragment } from "./body.frag.js";
 import { BLOOM_RADIUS } from "./constants.js";
 import { eyeFragment } from "./eyes.frag.js";
@@ -41,7 +41,7 @@ const LIGHT_FLOOR = 0.68;
 const PANEL_FLOOR = 0.4;
 
 /** Keep dark hues luminous without erasing their intensity differences. */
-function emission(color: Rgb): Rgb {
+function toEmission(color: Rgb): Rgb {
   const peak = Math.max(...color);
   const low = Math.min(...color);
   const value = (peak + low) / 2;
@@ -64,7 +64,7 @@ function emission(color: Rgb): Rgb {
 }
 
 /** Keep the lattice fixed in body space while the avatar squashes, turns or blinks. */
-function gridPitch(size: number) {
+function resolveGridPitch(size: number) {
   return Math.hypot(2 / COLUMNS, (MIN_PITCH * VIEW_EXTENT) / (size * BODY_SCALE));
 }
 
@@ -74,11 +74,11 @@ function createMatrix({ gl, primitives, program }: SurfaceContext): Surface {
 
   return {
     drawBody({ frame, colors, pixel, size }) {
-      const color = emission(colors.body);
+      const color = toEmission(colors.body);
       const tint = lerp(PANEL_FLOOR, 1, Math.max(...colors.body));
       const panel: Rgb = [color[0] * tint, color[1] * tint, color[2] * tint];
       const { pose, localPixel } = placeOutline(primitives, body, frame, panel, pixel, BODY_SCALE);
-      const pitch = gridPitch(size);
+      const pitch = resolveGridPitch(size);
       const sampling = ease(pitch / localPixel, MIN_PIXELS, FULL_PIXELS);
       const detail = ease(1 / pitch, ICON_GRID, FULL_GRID) * sampling;
       body.set("uGrid", pitch, localPixel / pitch, sampling);
@@ -87,7 +87,7 @@ function createMatrix({ gl, primitives, program }: SurfaceContext): Surface {
 
       primitives.place(eyes, pose, pixel);
       eyes.set("uGrid", pitch, localPixel / pitch, detail);
-      eyes.set("tint", ...color);
+      eyes.set("uTint", ...color);
       for (const eye of frame.eyes) {
         primitives.uploadPath(eyes, eye.points, BLOOM_RADIUS + localPixel);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

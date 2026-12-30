@@ -1,5 +1,5 @@
 import { EDGE_MARGIN_PIXELS } from "../constants.js";
-import type { Frame, Rgb } from "../drawing.js";
+import type { Frame, Rgb } from "../frame.js";
 import type { Program } from "./program.js";
 import { bodyFragment } from "./shaders/body.frag.js";
 import { quadVertex } from "./shaders/quad.vert.js";
@@ -26,9 +26,9 @@ function createPainter({ gl, primitives, program }: SurfaceContext) {
         shape ??= program(quadVertex, bodyFragment);
         const reach = Math.max(...body.radii) * BODY_BOUNDS_SCALE + margin;
         primitives.place(shape, transform, pixel);
-        shape.set("bounds", 0, 0, reach, reach);
-        shape.setArray("radii", body.radii, 4);
-        shape.set("ink", ...color);
+        shape.set("uBounds", 0, 0, reach, reach);
+        shape.setArray("uRadii", body.radii, 4);
+        shape.set("uInk", ...color);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       },
       eyes(color) {

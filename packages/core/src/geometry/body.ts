@@ -1,7 +1,7 @@
 import { VIEW_EXTENT } from "../constants.js";
 import { clamp, radians } from "../math.js";
 import type { FittedShape } from "./shape.js";
-import { DIRECTIONS } from "./silhouette.js";
+import { SAMPLE_DIRECTIONS } from "./silhouette.js";
 
 /** Half-canvas in reference radii allowing for antialiasing and fur. */
 const LIMIT = VIEW_EXTENT / 2 - 0.065;
@@ -32,7 +32,7 @@ const UPRIGHT: Lean = { x: 0, y: 0, roll: 0 };
 function fitBody(shape: FittedShape, stance: Stance, lean: Lean = UPRIGHT) {
   const { radii, zoom, shiftY } = shape;
   const { turn, squash, scale, ground } = stance;
-  // A loop and a gesture can each be valid but collapse the body when combined.
+  // A loop and an action can each be valid but collapse the body when combined.
   if (squash <= -1 || scale <= 0 || !Object.values(stance).every(Number.isFinite)) {
     throw new RangeError("Expected a finite pose with positive body dimensions");
   }
@@ -52,7 +52,7 @@ function fitBody(shape: FittedShape, stance: Stance, lean: Lean = UPRIGHT) {
     let high = 0;
     let foot = 0;
     for (let i = 0; i < radii.length; i++) {
-      const ray = DIRECTIONS[i]!;
+      const ray = SAMPLE_DIRECTIONS[i]!;
       const dx = radii[i]! * ray.x * scaleX;
       const restY = radii[i]! * ray.y;
       const dy = restY * scaleY;

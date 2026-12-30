@@ -1,12 +1,12 @@
 import { EDGE_MARGIN_PIXELS, PATH_POINTS, RADIAL_SAMPLES, TAU } from "../../constants.js";
-import type { Frame, Rgb } from "../../drawing.js";
-import { DIRECTIONS } from "../../geometry/silhouette.js";
+import type { Frame, Rgb } from "../../frame.js";
+import { SAMPLE_DIRECTIONS } from "../../geometry/silhouette.js";
 import type { Point } from "../../geometry/silhouette.js";
 import { radians } from "../../math.js";
 import { quadVertex } from "../../webgl/shaders/quad.vert.js";
 import type { Surface, SurfaceContext } from "../../webgl/surface.js";
+import { createMaterial } from "../material.js";
 import { placeOutline } from "../outline.js";
-import { createMaterial } from "../value.js";
 import { bodyFragment } from "./body.frag.js";
 import { STARS } from "./constants.js";
 
@@ -32,7 +32,7 @@ const FREQUENCY = 1.6;
 function foldPlane(frame: Frame, clock: number) {
   const { radii } = frame.body;
   const along = ({ x, y }: Point) => x * NX + y * NY;
-  const reach = Math.max(...DIRECTIONS.map((ray, i) => radii[i]! * along(ray)));
+  const reach = Math.max(...SAMPLE_DIRECTIONS.map((ray, i) => radii[i]! * along(ray)));
   const face = Math.max(0, ...frame.eyes.flatMap((eye) => eye.points.map(along)));
   const edge = reach + PAPER;
   const depth = DEPTH + FLEX * Math.sin(clock * FREQUENCY + frame.transform.roll);

@@ -29,16 +29,16 @@ export type {
 export { DEFAULT_SHAPE, SHAPES, defineShape } from "./catalog/shapes.js";
 export type { Shape, ShapeId, ShapeOptions, ShapeValue, CustomShape } from "./catalog/shapes.js";
 
-export type { AvatarColors, Rgb, Frame, Transform } from "./drawing.js";
+export type { AvatarColors, Rgb, Frame, Transform } from "./frame.js";
 
 export type { EyeShape, Face, HeadGaze } from "./geometry/face.js";
 export type { ShapeGeometry } from "./geometry/shape.js";
 export type { RenderedEye } from "./geometry/projection.js";
 export type { Point, Silhouette } from "./geometry/silhouette.js";
 
-export type { ActionDirection } from "./states/define.js";
-export type { Look } from "./states/gaze.js";
-export { DEFAULT_STATE, STATES, ACTIONS } from "./states/index.js";
+export type { ActionDirection } from "./motion/clip.js";
+export type { Look } from "./motion/look.js";
+export { DEFAULT_STATE, STATES, ACTIONS } from "./motion/registry.js";
 export type {
   StateId,
   ActionId,
@@ -46,12 +46,12 @@ export type {
   StateValue,
   CustomAction,
   CustomState,
-} from "./states/index.js";
-export { defineAction, defineState } from "./states/author.js";
+} from "./motion/registry.js";
+export { defineAction, defineState } from "./motion/custom.js";
 export type {
   ActionOptions,
   StateOptions,
   ActionPose,
   StatePose,
   MotionPose,
-} from "./states/author.js";
+} from "./motion/custom.js";

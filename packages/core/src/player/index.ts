@@ -7,7 +7,7 @@ export { flat } from "../materials/flat/index.js";
 export { plush } from "../materials/plush/index.js";
 export { sticker } from "../materials/sticker/index.js";
 export { matrix } from "../materials/matrix/index.js";
-export type { MaterialValue, MaterialError } from "../materials/value.js";
+export type { MaterialValue, MaterialError } from "../materials/material.js";
 export { defineMaterial } from "../materials/custom.js";
 export type {
   ConfiguredMaterial,

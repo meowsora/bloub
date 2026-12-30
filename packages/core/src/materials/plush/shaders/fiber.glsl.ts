@@ -1,5 +1,5 @@
 /** The same centerline and taper for cached and animated fibers. Extrude only after deformation. */
-const fiber = /* glsl */ `
+const fiberGlsl = /* glsl */ `
 layout(location = 0) in vec2 aRoot;
 layout(location = 1) in vec4 aGuide;
 layout(location = 2) in vec4 aTraits;
@@ -50,4 +50,4 @@ vec2 axis(vec2 n) {
 }
 `;
 
-export { fiber };
+export { fiberGlsl };

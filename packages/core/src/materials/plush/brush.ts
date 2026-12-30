@@ -1,4 +1,4 @@
-import type { Transform } from "../../drawing.js";
+import type { Transform } from "../../frame.js";
 import { clamp } from "../../math.js";
 import type { SurfaceInput } from "../../webgl/surface.js";
 import {
@@ -7,8 +7,8 @@ import {
   FIELD_SPAN,
   COMB_RANGE,
   DENT_RANGE,
-  EXTENT,
-  RESOLUTION,
+  FIELD_EXTENT,
+  FIELD_RESOLUTION,
 } from "./constants.js";
 
 interface BrushFrame {
@@ -66,9 +66,9 @@ const MAX_STEP = 2;
 /** Position and velocity components per spring node. */
 const NODE_STRIDE = 6;
 /** Distance between grid samples, in reference radii. */
-const CELL = (2 * EXTENT) / RESOLUTION;
+const CELL_SIZE = (2 * FIELD_EXTENT) / FIELD_RESOLUTION;
 /** Spring nodes per brush. */
-const COUNT = RESOLUTION * RESOLUTION;
+const NODE_COUNT = FIELD_RESOLUTION * FIELD_RESOLUTION;
 /** No coat drift. */
 const REST: BrushFrame["drift"] = [0, 0];
 
@@ -104,9 +104,9 @@ function advance(
   const direction = (SWEEP_GAIN * speed) / Math.sqrt(STROKE_EPSILON ** 2 + distance);
   const strength = (STROKE_ACCELERATION * dt) / (1 + STROKE_ATTENUATION * length);
 
-  for (let i = 0; i < COUNT; i++) {
-    const px = ((i % RESOLUTION) + 0.5) * CELL - EXTENT - x;
-    const py = (Math.floor(i / RESOLUTION) + 0.5) * CELL - EXTENT - y;
+  for (let i = 0; i < NODE_COUNT; i++) {
+    const px = ((i % FIELD_RESOLUTION) + 0.5) * CELL_SIZE - FIELD_EXTENT - x;
+    const py = (Math.floor(i / FIELD_RESOLUTION) + 0.5) * CELL_SIZE - FIELD_EXTENT - y;
     const j = i * NODE_STRIDE;
     let vx = state[j + 3]!;
     let vy = state[j + 4]!;
@@ -226,8 +226,8 @@ function createBrush() {
     if (force || sweep) {
       touched = clock;
       lattice ??= {
-        state: new Float32Array(COUNT * NODE_STRIDE),
-        field: new Uint8Array(COUNT * 4),
+        state: new Float32Array(NODE_COUNT * NODE_STRIDE),
+        field: new Uint8Array(NODE_COUNT * 4),
       };
     }
 

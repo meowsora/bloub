@@ -8,10 +8,10 @@ import {
   defineExpression,
   defineState,
 } from "../../packages/core/src/index.js";
+import { resolveAction } from "../../packages/core/src/motion/registry.js";
 import { flat } from "../../packages/core/src/player/index.js";
 import { resolveOptions } from "../../packages/core/src/player/options.js";
 import { createSampler } from "../../packages/core/src/player/sampler.js";
-import { resolveAction } from "../../packages/core/src/states/index.js";
 
 const face = defineExpression({ from: "drowsy" });
 const nod = ACTIONS.find((action) => action.id === "nod")!;

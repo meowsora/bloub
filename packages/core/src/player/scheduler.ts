@@ -1,4 +1,4 @@
-type FrameListener = (ms: number) => void;
+type FrameListener = (timestampMs: number) => void;
 
 // All avatars share the display's frame loop and keep their own playback clocks.
 let loop: ReturnType<typeof startLoop> | undefined;
@@ -7,7 +7,7 @@ function startLoop() {
   const listeners = new Set<FrameListener>();
   let request = requestAnimationFrame(tick);
 
-  function tick(ms: number) {
+  function tick(timestampMs: number) {
     // A late callback belongs to its original loop, even after a new subscription.
     if (!listeners.size) {
       return;
@@ -18,7 +18,7 @@ function startLoop() {
       try {
         // Skip anyone unsubscribed by an earlier listener.
         if (listeners.has(listener)) {
-          listener(ms);
+          listener(timestampMs);
         }
       } catch (error) {
         reportError(error);

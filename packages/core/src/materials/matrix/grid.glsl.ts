@@ -1,5 +1,5 @@
 /** The face and the dormant LEDs share a pitch, pixel footprint and cell origin. */
-const grid = /* glsl */ `
+const gridGlsl = /* glsl */ `
 const float DIODE_RADIUS = .342;
 const float DIODE_AA = .68;
 const float LENS_TILT = .12;
@@ -22,4 +22,4 @@ float lens(vec2 uv) {
 }
 `;
 
-export { grid };
+export { gridGlsl };

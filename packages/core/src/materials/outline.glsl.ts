@@ -1,13 +1,13 @@
 import { ANTIALIAS_HALF_WIDTH } from "../constants.js";
-import { radial } from "../webgl/shaders/radial.glsl.js";
+import { radialGlsl } from "../webgl/shaders/radial.glsl.js";
 
 /**
  * Measure distance to actual contour segments in a basis aligned with the ray.
  * Restrict the search to a narrow band around the edge. A radial difference alone
  * makes the trim pinch on steep flanks and at the feet of the ghost.
  */
-const outline =
-  radial +
+const outlineGlsl =
+  radialGlsl +
   /* glsl */ `
 const vec2 TURN = vec2(cos(STEP), sin(STEP));
 const float MIN_EDGE_SQUARED = 1e-12;
@@ -47,4 +47,4 @@ float edgeDistance(vec2 q) {
 }
 `;
 
-export { outline };
+export { outlineGlsl };

@@ -1,12 +1,12 @@
-import { header, pile, space } from "./common.glsl.js";
-import { lighting } from "./lighting.glsl.js";
+import { headerGlsl, pileGlsl, spaceGlsl } from "./common.glsl.js";
+import { lightingGlsl } from "./lighting.glsl.js";
 
-/** Invert the root placement in guard.vert.ts, then shade the fibers in the current pose. */
+/** Invert the root placement in live.vert.ts, then shade the fibers in the current pose. */
 const coatFragment =
-  header +
-  space +
-  pile +
-  lighting +
+  headerGlsl +
+  spaceGlsl +
+  pileGlsl +
+  lightingGlsl +
   /* glsl */ `
 const float PRESS_LIGHT = .115;
 const float DARK_PRESS_LIMIT = .26;
@@ -40,10 +40,10 @@ vec4 ground(vec2 screen) {
 }
 
 vec2 relief(vec2 disk, float height) {
-  vec2 uv = .5 + disk / (2. * BORDER);
-  float texels = float(textureSize(uCoat, 0).x) / (2. * BORDER);
+  vec2 uv = .5 + disk / (2. * COAT_EXTENT);
+  float texels = float(textureSize(uCoat, 0).x) / (2. * COAT_EXTENT);
   float lod = log2(max(uPixel, MIN_LOFT_RADIUS) * texels);
-  vec2 offset = transpose(rotation()) * LIGHT * (LIGHT_REACH / (2. * BORDER));
+  vec2 offset = transpose(rotation()) * LIGHT * (LIGHT_REACH / (2. * COAT_EXTENT));
   vec4 local = textureLod(uCoat, uv, lod);
   vec4 ahead = textureLod(uCoat, uv + offset, lod);
   float loft = local.b / max(MIN_ALPHA, local.a);

@@ -4,11 +4,11 @@ import { createProgram } from "../../webgl/program.js";
 import type { Program } from "../../webgl/program.js";
 import type { SurfaceContext } from "../../webgl/surface.js";
 import { ATTRIBUTES, COAT_EXTENT, STRIDE } from "./constants.js";
-import { roots } from "./groom.js";
-import { undercoat } from "./shaders/bake.frag.js";
-import { strandFragment } from "./shaders/fiber.frag.js";
+import { growFibers } from "./fibers.js";
+import { createStrandFragment } from "./shaders/fiber.frag.js";
 import { strandVertex } from "./shaders/fiber.vert.js";
-import { quad } from "./shaders/quad.vert.js";
+import { fullscreenVertex } from "./shaders/fullscreen.vert.js";
+import { undercoatFragment } from "./shaders/undercoat.frag.js";
 import { createTexture } from "./texture.js";
 
 /** Fraction of a baked strand's half-width where its edge starts to fade. */
@@ -68,8 +68,8 @@ function createCoat(context: SurfaceContext) {
   }
 
   function bake() {
-    const base = createProgram(gl, quad, undercoat);
-    const fibers = createProgram(gl, strandVertex, strandFragment(BAKED_FADE));
+    const base = createProgram(gl, fullscreenVertex, undercoatFragment);
+    const fibers = createProgram(gl, strandVertex, createStrandFragment(BAKED_FADE));
     const target = gl.createFramebuffer();
     primitives.bind();
     gl.bindFramebuffer(gl.FRAMEBUFFER, target);
@@ -85,7 +85,7 @@ function createCoat(context: SurfaceContext) {
       ["underfur", UNDERFUR],
       ["pile", PILE],
     ] as const) {
-      gl.bufferData(gl.ARRAY_BUFFER, roots(count, layer), gl.STATIC_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER, growFibers(count, layer), gl.STATIC_DRAW);
       draw(fibers, count, BAKED_SEGMENTS, BAKED_WIDTH);
     }
 
@@ -98,7 +98,7 @@ function createCoat(context: SurfaceContext) {
   }
 
   bake();
-  gl.bufferData(gl.ARRAY_BUFFER, roots(GUARDS, "guard"), gl.STATIC_DRAW);
+  gl.bufferData(gl.ARRAY_BUFFER, growFibers(GUARDS, "guard"), gl.STATIC_DRAW);
   gl.bindBuffer(gl.ARRAY_BUFFER, null);
 
   function drawGuards(program: Program, pixels: number, compact: number) {

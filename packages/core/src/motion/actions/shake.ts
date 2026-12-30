@@ -1,7 +1,7 @@
-import { pulse } from "../math.js";
-import { createActionClip } from "./define.js";
+import { pulse } from "../../math.js";
+import { createActionClip } from "../clip.js";
 
-/** Maximum eye lead as a fraction of the gesture. */
+/** Maximum eye lead as a fraction of the action. */
 const GAZE_LEAD = 0.023;
 /** Gaze deflections in degrees and fraction of resting yaw to suppress. */
 const GAZE = { yaw: 19, pitch: -3, concern: -6, centering: 0.72 };
@@ -22,26 +22,24 @@ function swing(progress: number) {
 const shake = createActionClip({
   id: "shake",
   duration: 0.96,
-  morph: 0.27,
+  transition: 0.27,
   poster: 0.155,
   direction: "same",
   takeover: 0.46,
   softFor: ["smile", "surprise"],
-  pose(progress, frame, { direction, footOffset }) {
+  pose(progress, rig, { direction, footOffset }) {
     const head = direction * swing(progress);
     const lead = GAZE_LEAD * Math.sin(Math.PI * progress);
     const gaze = direction * swing(progress + lead);
-    const hold = frame.bump(0, 0.14, 0.77, 1);
+    const hold = rig.bump(0, 0.14, 0.77, 1);
 
-    frame.aim(
-      frame.gaze.yaw * (1 - GAZE.centering * hold) + GAZE.yaw * gaze * frame.gain,
-      frame.gaze.pitch +
-        GAZE.pitch * hold +
-        (frame.expression === "concern" ? GAZE.concern * hold : 0),
+    rig.aim(
+      rig.gaze.yaw * (1 - GAZE.centering * hold) + GAZE.yaw * gaze * rig.gain,
+      rig.gaze.pitch + GAZE.pitch * hold + (rig.expression === "concern" ? GAZE.concern * hold : 0),
       1,
-      frame.gaze.roll * (frame.expression === "firm" ? 1 - hold : 1),
+      rig.gaze.roll * (rig.expression === "firm" ? 1 - hold : 1),
     );
-    frame.move({
+    rig.move({
       x: HEAD.x * head,
       turn: HEAD.turn * head,
       squash: HEAD.squash * hold,

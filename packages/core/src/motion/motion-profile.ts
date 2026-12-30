@@ -7,7 +7,7 @@ const SOFT_GAIN = 0.68;
 const SOFT_TIME = 1.08;
 
 /** Adapt a clip to the style of a face. Loops keep their period and only soften their travel. */
-function performanceFor(
+function resolveMotionProfile(
   face: Face,
   softFor: readonly ExpressionId[],
   loop: boolean,
@@ -24,4 +24,4 @@ function performanceFor(
   };
 }
 
-export { performanceFor };
+export { resolveMotionProfile };

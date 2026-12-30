@@ -1,14 +1,14 @@
 import { expect, expectTypeOf, test } from "vitest";
 
-import { contours } from "../../packages/core/src/catalog/contours.js";
+import { CONTOURS } from "../../packages/core/src/catalog/contours.js";
 import { PATH_POINTS, RADIAL_SAMPLES, VIEW_EXTENT } from "../../packages/core/src/constants.js";
-import { pathControls } from "../../packages/core/src/geometry/curves.js";
+import { parsePath } from "../../packages/core/src/geometry/curves.js";
 import { radiusAt, SAMPLE_ANGLES } from "../../packages/core/src/geometry/silhouette.js";
 import { createEngine, defineShape, EXPRESSIONS, SHAPES } from "../../packages/core/src/index.js";
 
 test("all preset paths consist of closed cubic segments", () => {
-  for (const [id, path] of Object.entries(contours)) {
-    const controls = pathControls(path);
+  for (const [id, path] of Object.entries(CONTOURS)) {
+    const controls = parsePath(path);
     expect(
       controls.every(({ x, y }) => Number.isFinite(x) && Number.isFinite(y)),
       id,

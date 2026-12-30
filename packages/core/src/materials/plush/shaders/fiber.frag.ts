@@ -1,9 +1,9 @@
-import { header } from "./common.glsl.js";
+import { headerGlsl } from "./common.glsl.js";
 
 /** Fade from the given fraction of the half-width to just past the edge of the ribbon. */
-function strandFragment(fadeStart: number): string {
+function createStrandFragment(fadeStart: number): string {
   return (
-    header +
+    headerGlsl +
     /* glsl */ `
 const vec2 EDGE_FADE = vec2(${fadeStart}, 1.04);
 in vec4 vColor;
@@ -17,4 +17,4 @@ void main() {
   );
 }
 
-export { strandFragment };
+export { createStrandFragment };

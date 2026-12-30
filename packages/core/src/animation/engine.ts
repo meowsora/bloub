@@ -2,12 +2,12 @@ import { DEFAULT_EXPRESSION, resolveExpression } from "../catalog/expressions.js
 import type { ExpressionValue } from "../catalog/expressions.js";
 import { DEFAULT_SHAPE, resolveShape } from "../catalog/shapes.js";
 import type { ShapeValue } from "../catalog/shapes.js";
-import type { Frame } from "../drawing.js";
-import type { ActionDirection } from "../states/define.js";
-import { NATURAL_LOOK } from "../states/gaze.js";
-import type { Look } from "../states/gaze.js";
-import { DEFAULT_STATE, resolveAction, resolveState } from "../states/index.js";
-import type { ActionValue, StateValue } from "../states/index.js";
+import type { Frame } from "../frame.js";
+import type { ActionDirection } from "../motion/clip.js";
+import { NATURAL_LOOK } from "../motion/look.js";
+import type { Look } from "../motion/look.js";
+import { DEFAULT_STATE, resolveAction, resolveState } from "../motion/registry.js";
+import type { ActionValue, StateValue } from "../motion/registry.js";
 import { checkNumber } from "../validation.js";
 import { createPlaybackEngine } from "./playback.js";
 import { checkSpeech } from "./speech.js";
@@ -28,7 +28,7 @@ interface EngineOptions {
 interface AvatarEngine {
   /** Enter a new loop, blending from the visible pose. */
   setState(id: StateValue, now: number): void;
-  /** Play one gesture over the current loop. Sleep ignores gestures. */
+  /** Play one action over the current loop. Sleep ignores actions. */
   play(id: ActionValue, now: number, direction?: ActionDirection): void;
   setShape(shape: ShapeValue, now: number): void;
   setFace(face: ExpressionValue, now: number): void;

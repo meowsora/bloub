@@ -1,6 +1,6 @@
-import type { AvatarColors, Frame } from "../drawing.js";
+import type { AvatarColors, Frame } from "../frame.js";
 import type { Point } from "../geometry/silhouette.js";
-import type { StateValue } from "../states/index.js";
+import type { StateValue } from "../motion/registry.js";
 import type { Primitives } from "./primitives.js";
 import type { Program } from "./program.js";
 

@@ -1,4 +1,4 @@
-import { createStateClip } from "./define.js";
+import { createStateClip } from "../clip.js";
 
 /** First and second blink durations in seconds. */
 const FIRST_BLINK = 0.157;
@@ -12,26 +12,26 @@ const BREATH = { squash: 0.019, pitch: 1.7 };
 const idle = createStateClip({
   id: "idle",
   duration: 7.6,
-  morph: 0.3,
+  transition: 0.3,
   follow: true,
   softFor: ["surprise"],
-  pose(_progress, frame) {
-    const breath = 0.62 * frame.wave(0, 2) + 0.38 * frame.wave(0, 3);
-    const drift = frame.bump(0.12, 0.19, 0.337, 0.43) - frame.bump(0.635, 0.68, 0.81, 0.93);
+  pose(_progress, rig) {
+    const breath = 0.62 * rig.wave(0, 2) + 0.38 * rig.wave(0, 3);
+    const drift = rig.bump(0.12, 0.19, 0.337, 0.43) - rig.bump(0.635, 0.68, 0.81, 0.93);
 
-    frame.move({
+    rig.move({
       x: DRIFT.x * drift,
       turn: DRIFT.turn * drift,
       squash: -BREATH.squash * breath,
       ground: 1,
     });
-    frame.aim(
-      frame.gaze.yaw + DRIFT.yaw * drift * frame.look.wander,
-      frame.gaze.pitch + BREATH.pitch * breath * frame.look.wander,
+    rig.aim(
+      rig.gaze.yaw + DRIFT.yaw * drift * rig.look.wander,
+      rig.gaze.pitch + BREATH.pitch * breath * rig.look.wander,
     );
-    frame.shut(
-      frame.blink(1.86 + frame.idleOffset, FIRST_BLINK) +
-        frame.blink(5.93 - frame.idleOffset, SECOND_BLINK),
+    rig.shut(
+      rig.blink(1.86 + rig.idleOffset, FIRST_BLINK) +
+        rig.blink(5.93 - rig.idleOffset, SECOND_BLINK),
     );
   },
 });

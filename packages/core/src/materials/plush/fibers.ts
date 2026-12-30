@@ -37,7 +37,7 @@ function random(seed: number) {
 
 // Cloud plush groom adapted from meowsora/bloub-plush. Corresponding fibers
 // share their random sequence across shapes, so guard hairs can morph root to root.
-function roots(count: number, layer: keyof typeof LAYERS) {
+function growFibers(count: number, layer: keyof typeof LAYERS) {
   const traits = LAYERS[layer];
   const live = layer === "guard";
   const rand = random(traits.seed);
@@ -97,4 +97,4 @@ function roots(count: number, layer: keyof typeof LAYERS) {
   return output;
 }
 
-export { roots };
+export { growFibers };

@@ -1,13 +1,13 @@
-import { header, space } from "./common.glsl.js";
-import { fiber } from "./fiber.glsl.js";
-import { lighting } from "./lighting.glsl.js";
+import { headerGlsl, spaceGlsl } from "./common.glsl.js";
+import { fiberGlsl } from "./fiber.glsl.js";
+import { lightingGlsl } from "./lighting.glsl.js";
 
 /** The reciprocal radius interpolates linearly across the disk. Inverted in coat.frag.ts. */
 const liveVertex =
-  header +
-  space +
-  lighting +
-  fiber +
+  headerGlsl +
+  spaceGlsl +
+  lightingGlsl +
+  fiberGlsl +
   /* glsl */ `
 const vec2 NAP_GUIDE = vec2(.72, 1.28);
 const vec2 CURVATURE = vec2(1.12, .74);

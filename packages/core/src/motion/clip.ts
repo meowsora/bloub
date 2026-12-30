@@ -1,11 +1,11 @@
 import type { ExpressionId } from "../catalog/expressions.js";
 import type { Face } from "../geometry/face.js";
-import { directGaze } from "./gaze.js";
-import { performanceFor } from "./performance.js";
-import { createPose } from "./poses.js";
-import type { ActionAppearance, Appearance, Performance, Pose } from "./poses.js";
+import { directGaze } from "./look.js";
+import { resolveMotionProfile } from "./motion-profile.js";
+import { createPoseRig } from "./pose-rig.js";
+import type { ActionAppearance, Appearance, PoseRig, Pose } from "./pose-rig.js";
 
-/** Maximum fraction of a gesture spent blending out its predecessor. */
+/** Maximum fraction of an action spent blending out its predecessor. */
 const HANDOFF_LIMIT = 0.41;
 /** Default response to a voice in inverse seconds, slow enough to follow phrases. */
 const VOICE_RATE = 11;
@@ -16,7 +16,7 @@ type ActionDirection = "left" | "right";
 interface Voice {
   /** Response rate of the level filter in inverse seconds. */
   readonly rate: number;
-  /** Gesture that marks stressed words. Without one, the loop ignores speech timing. */
+  /** Action that marks stressed words. Without one, the loop ignores speech timing. */
   readonly accent?: ActionClip | undefined;
 }
 
@@ -25,7 +25,7 @@ interface Clip<Id extends string, Input extends Appearance> {
   readonly id: Id;
   readonly duration: number;
   /** Entry blend of a state or interruption blend of an action. */
-  readonly morph: number;
+  readonly transition: number;
   readonly handoffLimit: number;
   readonly follow: boolean;
   readonly allowActions: boolean;
@@ -46,7 +46,7 @@ interface ClipSource<Id extends string, Input extends Appearance> {
   id: Id;
   /** Duration and entry blend in seconds. Poster is a fraction of the clip. */
   duration: number;
-  morph: number;
+  transition: number;
   handoffLimit?: number;
   poster?: number;
   follow?: boolean | undefined;
@@ -59,7 +59,7 @@ interface ClipSource<Id extends string, Input extends Appearance> {
   adapt?: boolean;
   /** Expressions that perform this clip with more restraint. */
   softFor?: readonly ExpressionId[];
-  pose(progress: number, pose: Performance, input: Input): void;
+  pose(progress: number, pose: PoseRig, input: Input): void;
 }
 
 function createClip<Id extends string, Input extends Appearance>(
@@ -69,7 +69,7 @@ function createClip<Id extends string, Input extends Appearance>(
   const {
     id,
     duration,
-    morph,
+    transition,
     poster = 0,
     handoffLimit = HANDOFF_LIMIT,
     follow = false,
@@ -82,31 +82,31 @@ function createClip<Id extends string, Input extends Appearance>(
     softFor = [],
   } = source;
 
-  function performanceOf(face: Face) {
-    return performanceFor(face, softFor, loop, adapt);
+  function profileOf(face: Face) {
+    return resolveMotionProfile(face, softFor, loop, adapt);
   }
 
   function pose(seconds: number, appearance: Input): Pose {
     const elapsed = Math.max(0, seconds);
     const progress = (loop ? elapsed % duration : Math.min(elapsed, duration)) / duration;
-    const profile = performanceOf(appearance.character);
-    const frame = createPose(appearance, profile, { progress, duration, elapsed, takeover });
+    const profile = profileOf(appearance.restingFace);
+    const rig = createPoseRig(appearance, profile, { progress, duration, elapsed, takeover });
     if (follow) {
-      frame.gaze = directGaze(frame.gaze, appearance.look);
+      rig.gaze = directGaze(rig.gaze, appearance.look);
     }
-    source.pose(progress, frame, appearance);
-    const { gaze, gap, eyes, stance } = frame;
+    source.pose(progress, rig, appearance);
+    const { gaze, gap, eyes, stance } = rig;
     return { gaze, gap, eyes, stance };
   }
 
   function durationFor(face: Face) {
-    return duration * performanceOf(face).time;
+    return duration * profileOf(face).time;
   }
 
   return {
     id,
     duration,
-    morph,
+    transition,
     handoffLimit,
     follow,
     allowActions,

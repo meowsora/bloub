@@ -1,19 +1,19 @@
 import { RADIAL_SAMPLES, VIEW_EXTENT } from "../../constants.js";
-import type { AvatarColors, Frame } from "../../drawing.js";
+import type { AvatarColors, Frame } from "../../frame.js";
 import { clamp, sizeWeight } from "../../math.js";
 import type { Program } from "../../webgl/program.js";
 import { quadVertex } from "../../webgl/shaders/quad.vert.js";
 import type { Surface, SurfaceContext } from "../../webgl/surface.js";
-import { createMaterial } from "../value.js";
+import { createMaterial } from "../material.js";
 import { createBrushes } from "./brush.js";
-import { createCoat } from "./cache.js";
-import { CONTACT_WIDTH, RESOLUTION } from "./constants.js";
-import { createProfile } from "./profile.js";
+import { createCoat } from "./coat.js";
+import { CONTACT_WIDTH, FIELD_RESOLUTION } from "./constants.js";
 import { coatFragment } from "./shaders/coat.frag.js";
 import { eyeFragment } from "./shaders/eyes.frag.js";
-import { strandFragment } from "./shaders/fiber.frag.js";
-import { liveVertex } from "./shaders/guard.vert.js";
-import { quad } from "./shaders/quad.vert.js";
+import { createStrandFragment } from "./shaders/fiber.frag.js";
+import { fullscreenVertex } from "./shaders/fullscreen.vert.js";
+import { liveVertex } from "./shaders/live.vert.js";
+import { createSurfaceProfile } from "./surface-profile.js";
 import { createTexture } from "./texture.js";
 
 /** Fur that responds to pointer movement and touch drags. */
@@ -25,7 +25,7 @@ const BODY_SCALE = 0.905;
 const FLOOR_CLEARANCE = 0.165;
 const SHADOW_OPACITY = 0.43;
 /** Ignore projection roundoff on flat eyelids, in reference radii. */
-const MIN_RISE = 1e-6;
+const MIN_LID_RISE = 1e-6;
 /** Fraction of a guard hair's half-width where its edge starts to fade. */
 const LIVE_FADE = 0.32;
 
@@ -55,7 +55,7 @@ function placeFelt(program: Program, eye: Frame["eyes"][number], index: number) 
   const bottom = points[Math.floor(points.length / 2)]!;
   const rise = ((top.x + bottom.x - 2 * x) * b - (top.y + bottom.y - 2 * y) * a) * inv;
   const half = (width - height) / 2;
-  const curved = half > 0 && Math.abs(rise) > MIN_RISE;
+  const curved = half > 0 && Math.abs(rise) > MIN_LID_RISE;
   const angle = curved ? 2 * Math.atan(rise / half) : 0;
   const curvature = curved ? (2 * rise) / (half * half + rise * rise) : 0;
   program.set("uFeltArc", rise / 2, half, curvature, angle);
@@ -65,12 +65,12 @@ function placeFelt(program: Program, eye: Frame["eyes"][number], index: number) 
 function createPlush(context: SurfaceContext): Surface {
   const { gl, primitives, program } = context;
   const felt = program(quadVertex, eyeFragment);
-  const shade = program(quad, coatFragment);
-  const live = program(liveVertex, strandFragment(LIVE_FADE));
-  const profile = createTexture(context, RADIAL_SAMPLES, 1, gl.RGBA32F);
-  const field = createTexture(context, RESOLUTION, RESOLUTION, gl.RGBA8);
+  const shade = program(fullscreenVertex, coatFragment);
+  const live = program(liveVertex, createStrandFragment(LIVE_FADE));
+  const profileTexture = createTexture(context, RADIAL_SAMPLES, 1, gl.RGBA32F);
+  const fieldTexture = createTexture(context, FIELD_RESOLUTION, FIELD_RESOLUTION, gl.RGBA8);
   const coat = createCoat(context);
-  const uploadProfile = createProfile(gl);
+  const uploadProfile = createSurfaceProfile(gl);
   const sampleBrush = createBrushes();
 
   for (const surface of [shade, live]) {
@@ -96,7 +96,7 @@ function createPlush(context: SurfaceContext): Surface {
     );
     primitives.place(felt, transform, pixel);
     felt.set("uCompact", compact);
-    felt.set("tint", ...colors.eyes);
+    felt.set("uTint", ...colors.eyes);
     for (const [index, eye] of eyes.entries()) {
       primitives.uploadPath(felt, eye.points, pad);
       placeFelt(felt, eye, index);
@@ -133,17 +133,17 @@ function createPlush(context: SurfaceContext): Surface {
       }
 
       bind(0, coat.texture);
-      bind(1, profile);
+      bind(1, profileTexture);
       const floor = uploadProfile(frame.body.radii, transform);
-      bind(2, field);
+      bind(2, fieldTexture);
       if (brush.field) {
         gl.texSubImage2D(
           gl.TEXTURE_2D,
           0,
           0,
           0,
-          RESOLUTION,
-          RESOLUTION,
+          FIELD_RESOLUTION,
+          FIELD_RESOLUTION,
           gl.RGBA,
           gl.UNSIGNED_BYTE,
           brush.field,

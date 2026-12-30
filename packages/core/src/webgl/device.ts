@@ -27,7 +27,11 @@ const CONTEXT_ATTRIBUTES: WebGLContextAttributes = {
 const sharedDevices = new WeakMap<Document, Device>();
 
 /** Manage a WebGL context and the canvases that present its output, until the last one disconnects. */
-function createDevice(surface: OffscreenCanvas, gl: WebGL2RenderingContext, onRelease: () => void) {
+function createDevice(
+  offscreen: OffscreenCanvas,
+  gl: WebGL2RenderingContext,
+  onRelease: () => void,
+) {
   const outputs = new Map<DeviceListener, ImageBitmapRenderingContext>();
   const events = new AbortController();
   const { signal } = events;
@@ -56,7 +60,7 @@ function createDevice(surface: OffscreenCanvas, gl: WebGL2RenderingContext, onRe
   }
 
   function present(output: ImageBitmapRenderingContext) {
-    output.transferFromImageBitmap(surface.transferToImageBitmap());
+    output.transferFromImageBitmap(offscreen.transferToImageBitmap());
     // Chrome may composite a bitmap before dispatching webglcontextlost. Check ahead of that paint.
     queueMicrotask(() => {
       if (gl.isContextLost()) {
@@ -85,7 +89,7 @@ function createDevice(surface: OffscreenCanvas, gl: WebGL2RenderingContext, onRe
         binding = next;
         fresh = false;
         try {
-          resizeBuffer(surface, canvas.width, canvas.height);
+          resizeBuffer(offscreen, canvas.width, canvas.height);
           renderer ??= createRenderer(gl);
           renderer.draw(next, input, onError);
         } catch (cause) {
@@ -128,19 +132,19 @@ function createDevice(surface: OffscreenCanvas, gl: WebGL2RenderingContext, onRe
     };
   }
 
-  surface.addEventListener("webglcontextlost", onLost, { signal });
-  surface.addEventListener("webglcontextrestored", () => notify("onRestored"), { signal });
+  offscreen.addEventListener("webglcontextlost", onLost, { signal });
+  offscreen.addEventListener("webglcontextrestored", () => notify("onRestored"), { signal });
 
   return { connect };
 }
 
 function openDevice(doc: Document) {
-  const surface = new OffscreenCanvas(1, 1);
-  const gl = surface.getContext("webgl2", CONTEXT_ATTRIBUTES);
+  const offscreen = new OffscreenCanvas(1, 1);
+  const gl = offscreen.getContext("webgl2", CONTEXT_ATTRIBUTES);
   if (!gl) {
     throw new Error("WebGL 2 is unavailable");
   }
-  const device = createDevice(surface, gl, () => sharedDevices.delete(doc));
+  const device = createDevice(offscreen, gl, () => sharedDevices.delete(doc));
   sharedDevices.set(doc, device);
   return device;
 }

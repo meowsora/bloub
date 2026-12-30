@@ -1,10 +1,10 @@
-import { header } from "./common.glsl.js";
-import { fiber } from "./fiber.glsl.js";
+import { headerGlsl } from "./common.glsl.js";
+import { fiberGlsl } from "./fiber.glsl.js";
 
 /** Doubled angle in RG, loft in B, coverage in A. */
 const strandVertex =
-  header +
-  fiber +
+  headerGlsl +
+  fiberGlsl +
   /* glsl */ `
 const vec2 OPACITY = vec2(.92, .29);
 uniform float uTexel;
@@ -14,7 +14,7 @@ void main() {
   float loft = strand(t, aGuide.xy, 1., p, tangent);
   float coverage = extrude(p, tangent, t, uTexel);
   vColor = vec4(axis(tangent) * .5 + .5, sat(loft), (OPACITY.x - OPACITY.y * t * t) * coverage);
-  gl_Position = vec4((aRoot + p) / BORDER, 0., 1.);
+  gl_Position = vec4((aRoot + p) / COAT_EXTENT, 0., 1.);
 }
 `;
 

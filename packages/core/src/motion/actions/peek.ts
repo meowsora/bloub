@@ -1,4 +1,4 @@
-import { createActionClip } from "./define.js";
+import { createActionClip } from "../clip.js";
 
 /** Target gaze in degrees. */
 const GAZE = { yaw: 25, curiousYaw: 28, pitch: 16, roll: -3 };
@@ -12,30 +12,30 @@ const GROUND = 0.49;
 const peek = createActionClip({
   id: "peek",
   duration: 1.46,
-  morph: 0.24,
+  transition: 0.24,
   poster: 0.48,
   direction: "same",
   takeover: 0.66,
   protectBlink: { until: 0.55 },
-  pose(_progress, frame, { direction }) {
-    const hide = frame.bump(0, 0.19, 0.25, 0.6);
-    const emerge = frame.bump(0.235, 0.501, 0.659, 0.98);
-    const spin = frame.bump(0.303, 0.551, 0.697, 1);
-    const firstLid = frame.bump(0.044, 0.154, 0.2, 0.297);
-    const secondLid = frame.bump(0.061, 0.171, 0.34, 0.477);
-    const gaze = frame.bump(0.169, 0.335, 0.692, 0.916);
+  pose(_progress, rig, { direction }) {
+    const hide = rig.bump(0, 0.19, 0.25, 0.6);
+    const emerge = rig.bump(0.235, 0.501, 0.659, 0.98);
+    const spin = rig.bump(0.303, 0.551, 0.697, 1);
+    const firstLid = rig.bump(0.044, 0.154, 0.2, 0.297);
+    const secondLid = rig.bump(0.061, 0.171, 0.34, 0.477);
+    const gaze = rig.bump(0.169, 0.335, 0.692, 0.916);
 
-    const curious = frame.expression === "curious";
-    const lead = curious ? 0 : frame.expression === "unsure" ? 1 : Number(direction > 0);
-    frame.shut(firstLid, lead, "peek");
-    frame.shut(secondLid, 1 - lead, "peek");
-    frame.aim(
+    const curious = rig.expression === "curious";
+    const lead = curious ? 0 : rig.expression === "unsure" ? 1 : Number(direction > 0);
+    rig.shut(firstLid, lead, "peek");
+    rig.shut(secondLid, 1 - lead, "peek");
+    rig.aim(
       (curious ? GAZE.curiousYaw : GAZE.yaw) * direction,
       GAZE.pitch,
       gaze,
       GAZE.roll * direction,
     );
-    frame.move({
+    rig.move({
       x: (HIDE.x * hide + EMERGE.x * emerge) * direction,
       y: HIDE.y * hide + EMERGE.y * emerge,
       turn: (HIDE.turn * hide + EMERGE.turn * spin) * direction,

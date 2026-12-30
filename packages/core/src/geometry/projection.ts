@@ -1,5 +1,5 @@
 import { radians } from "../math.js";
-import { eyeOutline } from "./eye.js";
+import { traceEye } from "./eye.js";
 import type { ResolvedEye, ResolvedFace } from "./face.js";
 import type { FittedShape } from "./shape.js";
 import { radiusAt } from "./silhouette.js";
@@ -57,7 +57,7 @@ function projectEyes(face: ResolvedFace, shape: FittedShape): RenderedEye[] {
     const d = (downY * cos - acrossY * sin) * eye.open;
     let inner = -Infinity;
 
-    const points = eyeOutline(eye).map(({ x, y }) => {
+    const points = traceEye(eye).map(({ x, y }) => {
       const px = a * x + c * y;
       inner = Math.max(inner, -side * px);
       return { x: px, y: b * x + d * y };

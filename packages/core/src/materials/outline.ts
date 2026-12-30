@@ -1,5 +1,5 @@
 import { EDGE_MARGIN_PIXELS } from "../constants.js";
-import type { Frame, Rgb } from "../drawing.js";
+import type { Frame, Rgb } from "../frame.js";
 import type { Primitives } from "../webgl/primitives.js";
 import type { Program } from "../webgl/program.js";
 
@@ -24,8 +24,8 @@ function placeOutline(
   const localPixel = pixel / Math.min(pose.scaleX, pose.scaleY);
   const reach = Math.max(...body.radii) + OUTLINE_PADDING + EDGE_MARGIN_PIXELS * localPixel;
   primitives.place(program, pose, pixel);
-  program.set("bounds", 0, 0, reach, reach);
-  program.setArray("radii", body.radii, 4);
+  program.set("uBounds", 0, 0, reach, reach);
+  program.setArray("uRadii", body.radii, 4);
   program.set("uColor", ...color);
   program.set("uPixel", localPixel);
   return { pose, localPixel };

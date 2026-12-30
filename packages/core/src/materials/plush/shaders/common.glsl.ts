@@ -6,29 +6,29 @@ import {
   COAT_EXTENT,
   COMB_RANGE,
   DENT_RANGE,
-  EXTENT,
+  FIELD_EXTENT,
 } from "../constants.js";
 
 /** Shared light direction in screen space, positive Y down. */
-const lightDirection = /* glsl */ `
+const lightDirectionGlsl = /* glsl */ `
 const vec2 LIGHT = vec2(-.55919, -.82904);
 `;
 
 /** Shared shader precision, angles in radians and lighting in body space. */
-const header = /* glsl */ `#version 300 es
+const headerGlsl = /* glsl */ `#version 300 es
 precision highp float;
 precision highp int;
 precision highp sampler2D;
 const float TAU = ${TAU};
-const float BORDER = ${COAT_EXTENT};
-${lightDirection}
+const float COAT_EXTENT = ${COAT_EXTENT};
+${lightDirectionGlsl}
 float sat(float x) { return clamp(x, 0., 1.); }
 `;
 
 /** All lengths are in body radii. */
-const space = /* glsl */ `
+const spaceGlsl = /* glsl */ `
 const float MIN_RADIUS = 1e-5;
-const float FIELD_EXTENT = ${EXTENT};
+const float FIELD_EXTENT = ${FIELD_EXTENT};
 const float COMB_RANGE = ${COMB_RANGE};
 const float DENT_RANGE = ${DENT_RANGE};
 const float BYTE_MAX = ${BYTE_MAX}.;
@@ -69,7 +69,7 @@ vec4 profileAt(float turn) {
 `;
 
 /** Keep filtered texels inside the disk. Resolve subpixel fringe as a continuous edge. */
-const pile = /* glsl */ `
+const pileGlsl = /* glsl */ `
 const float NAP_COVERAGE = .25;
 const float NAP_BIAS = -1.03;
 const vec2 PIXEL_RANGE = vec2(.045, .22);
@@ -79,14 +79,14 @@ const float MIN_ALPHA = .001;
 uniform sampler2D uCoat;
 
 vec4 coatAt(vec2 disk, float pixel, float compact) {
-  vec4 texel = texture(uCoat, .5 + disk / (2. * BORDER), NAP_BIAS * compact);
+  vec4 texel = texture(uCoat, .5 + disk / (2. * COAT_EXTENT), NAP_BIAS * compact);
   float r = length(disk);
   float aa = max(pixel, length(vec2(dFdx(r), dFdy(r)))) * EDGE_AA;
   float coverage = 1. - smoothstep(-aa, aa, r - PILE_RADIUS);
-  float alpha = r < BORDER ? texel.a : 0.;
+  float alpha = r < COAT_EXTENT ? texel.a : 0.;
   float blend = mix(compact * NAP_COVERAGE, 1., smoothstep(PIXEL_RANGE.x, PIXEL_RANGE.y, pixel));
   return vec4(texel.rgb / max(texel.a, MIN_ALPHA), mix(alpha, coverage, blend));
 }
 `;
 
-export { header, lightDirection, pile, space };
+export { headerGlsl, lightDirectionGlsl, pileGlsl, spaceGlsl };

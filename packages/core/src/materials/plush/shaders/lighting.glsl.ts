@@ -3,7 +3,7 @@
  * For smoothed radius R and q = |p|²/R², the squared height in units of
  * CROWN_HEIGHT is (1 - q) / (1 + |p|² - q). Soften the normal at the rim.
  */
-const lighting = /* glsl */ `
+const lightingGlsl = /* glsl */ `
 const vec3 KEY = normalize(vec3(LIGHT, 1.12));
 const float WRAP = .48;
 const float MID_LIGHT = .639;
@@ -130,4 +130,4 @@ vec3 lit(vec4 surface, vec2 tangent, float height, float thin, vec2 touch) {
 }
 `;
 
-export { lighting };
+export { lightingGlsl };

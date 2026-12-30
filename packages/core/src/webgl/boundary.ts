@@ -2,7 +2,7 @@ import type { Primitives } from "./primitives.js";
 
 /** Isolate the GL state of custom materials without synchronous queries. */
 function createBoundary(gl: WebGL2RenderingContext, primitives: Primitives) {
-  function target(shared: boolean) {
+  function bindCanvas(shared: boolean) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     gl.enable(gl.DITHER);
@@ -25,7 +25,7 @@ function createBoundary(gl: WebGL2RenderingContext, primitives: Primitives) {
   }
 
   function restore() {
-    target(true);
+    bindCanvas(true);
     gl.useProgram(null);
     for (const buffer of [gl.ARRAY_BUFFER, gl.PIXEL_PACK_BUFFER, gl.PIXEL_UNPACK_BUFFER]) {
       gl.bindBuffer(buffer, null);
@@ -56,7 +56,7 @@ function createBoundary(gl: WebGL2RenderingContext, primitives: Primitives) {
   }
 
   function run<T>(callback: () => T): T {
-    target(false);
+    bindCanvas(false);
     try {
       return callback();
     } finally {
@@ -64,7 +64,7 @@ function createBoundary(gl: WebGL2RenderingContext, primitives: Primitives) {
     }
   }
 
-  return { run, target };
+  return { run, bindCanvas };
 }
 
 export { createBoundary };

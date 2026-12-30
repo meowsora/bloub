@@ -1,5 +1,5 @@
 // SVG path data in design coordinates, centered at (0, 0) with a reference radius of 100.
-const contours = {
+const CONTOURS = {
   triangle: `M -23.242 -100.086
     C -7.438 -113.562 7.438 -113.562 23.242 -100.086
     C 39.046 -86.61 55.778 -59.657 71.632 -32.197
@@ -521,4 +521,4 @@ const contours = {
     Z`,
 };
 
-export { contours };
+export { CONTOURS };

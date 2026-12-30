@@ -1,11 +1,11 @@
 import { VIEW_EXTENT } from "../constants.js";
 import type { Point } from "../geometry/silhouette.js";
-import type { MaterialValue } from "../materials/value.js";
+import type { MaterialValue } from "../materials/material.js";
 
 /** Scales pointer offsets from the center to ±SENSITIVITY / 2 at the canvas edges. */
 const SENSITIVITY = 1.7;
 
-interface Position extends Point {
+interface PointerPosition extends Point {
   pressed: boolean;
 }
 
@@ -15,8 +15,8 @@ function trackPointer(canvas: HTMLCanvasElement) {
   let contact: MaterialValue["contact"] = false;
   let ownsTouchAction = false;
   let gaze: Point | null = null;
-  let position: Position | null = null;
-  let tap: Position | null = null;
+  let position: PointerPosition | null = null;
+  let tap: PointerPosition | null = null;
 
   function updatePosition(event: PointerEvent) {
     const x = event.clientX;

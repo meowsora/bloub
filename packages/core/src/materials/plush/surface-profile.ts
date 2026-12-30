@@ -1,6 +1,6 @@
 import { RADIAL_SAMPLES, TAU } from "../../constants.js";
-import type { Transform } from "../../drawing.js";
-import { DIRECTIONS } from "../../geometry/silhouette.js";
+import type { Transform } from "../../frame.js";
+import { SAMPLE_DIRECTIONS } from "../../geometry/silhouette.js";
 import { wrap } from "../../math.js";
 
 /** Radians between consecutive outline samples. */
@@ -46,7 +46,7 @@ function packProfile(radii: readonly number[], surface: Float64Array, samples: F
 }
 
 /** The input radii are immutable. A new pose can rotate the same profile without uploading it. */
-function createProfile(gl: WebGL2RenderingContext) {
+function createSurfaceProfile(gl: WebGL2RenderingContext) {
   const samples = new Float32Array(RADIAL_SAMPLES * 4);
   const surface = new Float64Array(RADIAL_SAMPLES);
   const scratch = new Float64Array(RADIAL_SAMPLES);
@@ -64,8 +64,8 @@ function createProfile(gl: WebGL2RenderingContext) {
     }
     const dx = Math.sin(transform.roll) * transform.scaleX;
     const dy = Math.cos(transform.roll) * transform.scaleY;
-    return Math.max(...DIRECTIONS.map(({ x, y }, i) => radii[i]! * (x * dx + y * dy)));
+    return Math.max(...SAMPLE_DIRECTIONS.map(({ x, y }, i) => radii[i]! * (x * dx + y * dy)));
   };
 }
 
-export { createProfile };
+export { createSurfaceProfile };

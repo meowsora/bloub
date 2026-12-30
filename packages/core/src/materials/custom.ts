@@ -1,11 +1,11 @@
 import { VIEW_EXTENT } from "../constants.js";
-import type { Rgb } from "../drawing.js";
+import type { Rgb } from "../frame.js";
 import { createBoundary } from "../webgl/boundary.js";
 import { createPainter } from "../webgl/paint.js";
 import type { Paint } from "../webgl/paint.js";
 import type { SurfaceFactory, SurfaceInput } from "../webgl/surface.js";
-import { createMaterial } from "./value.js";
-import type { MaterialValue } from "./value.js";
+import { createMaterial } from "./material.js";
+import type { MaterialValue } from "./material.js";
 
 interface MaterialContext {
   readonly gl: WebGL2RenderingContext;
@@ -48,16 +48,16 @@ interface ConfiguredMaterial<P extends object> extends MaterialValue {
   with(options: Partial<P>): ConfiguredMaterial<P>;
 }
 
-function customFactory<P extends object>(create: CreateRenderer<P>): SurfaceFactory {
+function createCustomFactory<P extends object>(create: CreateRenderer<P>): SurfaceFactory {
   return (context) => {
     const { gl, primitives, onDispose } = context;
     const boundary = createBoundary(gl, primitives);
     const prepare = createPainter(context);
 
     /** Draw with the shared state, then leave the material its own vertex array. */
-    function shared(draw: (color: Rgb) => void) {
+    function withSharedState(draw: (color: Rgb) => void) {
       return (color: Rgb) => {
-        boundary.target(true);
+        boundary.bindCanvas(true);
         draw(color);
         gl.bindVertexArray(null);
       };
@@ -76,7 +76,7 @@ function customFactory<P extends object>(create: CreateRenderer<P>): SurfaceFact
             ...input,
             options: input.options as P,
             viewExtent: VIEW_EXTENT,
-            paint: { body: shared(paint.body), eyes: shared(paint.eyes) },
+            paint: { body: withSharedState(paint.body), eyes: withSharedState(paint.eyes) },
           }),
         );
       },
@@ -96,7 +96,7 @@ function defineMaterial<P extends object>({
   create,
   drawBody,
 }: MaterialSource<P> & { defaults?: P }): MaterialValue {
-  const factory = customFactory(create ?? (() => ({ drawBody })));
+  const factory = createCustomFactory(create ?? (() => ({ drawBody })));
   const material = createMaterial(name, factory, contact);
 
   function configure(options: P): ConfiguredMaterial<P> {

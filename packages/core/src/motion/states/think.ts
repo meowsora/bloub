@@ -1,4 +1,4 @@
-import { createStateClip } from "./define.js";
+import { createStateClip } from "../clip.js";
 
 /** First and second blink durations in seconds. */
 const FIRST_BLINK = 0.172;
@@ -12,28 +12,28 @@ const HEAD = { x: -0.05, travel: 0.094, y: -0.036, turn: -6.2, sweep: 13.4, squa
 const think = createStateClip({
   id: "think",
   duration: 5.6,
-  morph: 0.32,
+  transition: 0.32,
   poster: 0.57,
   softFor: ["smile", "surprise"],
-  pose(_progress, frame) {
-    const gaze = frame.bump(0.31, 0.394, 0.675, 0.797);
-    const head = frame.bump(0.325, 0.459, 0.691, 0.867);
-    const dip = frame.bump(0.47, 0.61, 0.69, 0.755);
-    const breath = frame.wave(0.05, 2);
+  pose(_progress, rig) {
+    const gaze = rig.bump(0.31, 0.394, 0.675, 0.797);
+    const head = rig.bump(0.325, 0.459, 0.691, 0.867);
+    const dip = rig.bump(0.47, 0.61, 0.69, 0.755);
+    const breath = rig.wave(0.05, 2);
 
-    frame.aim(
+    rig.aim(
       GAZE.yaw + GAZE.sweep * gaze,
       GAZE.pitch + GAZE.rise * breath - GAZE.dip * dip,
       0.94,
       GAZE.roll + GAZE.twist * gaze,
     );
-    frame.move({
+    rig.move({
       x: HEAD.x + HEAD.travel * head,
       y: HEAD.y * breath,
       turn: HEAD.turn + HEAD.sweep * head,
       squash: HEAD.squash * breath,
     });
-    frame.shut(frame.blink(1.69, FIRST_BLINK) + frame.blink(4.34, SECOND_BLINK));
+    rig.shut(rig.blink(1.69, FIRST_BLINK) + rig.blink(4.34, SECOND_BLINK));
   },
 });
 

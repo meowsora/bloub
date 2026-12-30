@@ -1,12 +1,12 @@
-import type { Frame } from "../drawing.js";
+import type { Frame } from "../frame.js";
 import { fitBody } from "../geometry/body.js";
 import type { Lean } from "../geometry/body.js";
-import { blendEyes, blendGaze, opticalFace } from "../geometry/face.js";
+import { blendEyes, blendGaze, applyOpticalSizing } from "../geometry/face.js";
 import type { HeadGaze } from "../geometry/face.js";
 import { fitEyes } from "../geometry/projection.js";
 import type { FittedShape } from "../geometry/shape.js";
 import { lerp } from "../math.js";
-import type { Pose } from "../states/poses.js";
+import type { Pose } from "../motion/pose-rig.js";
 
 type CapturedPose = (direction: HeadGaze) => Pose;
 
@@ -41,14 +41,14 @@ function blendPoses(from: Pose, to: Pose, t: number): Pose {
   };
 }
 
-/** Fit once, after composing the loop, expression and gesture at this time. */
+/** Fit once, after composing the loop, expression and action at this time. */
 function renderFrame(pose: Pose, shape: FittedShape, size?: number, lean?: Lean): Frame {
   const { transform } = fitBody(shape, pose.stance, lean);
-  // Size the blended pose before projection so resizing preserves active gestures.
+  // Size the blended pose before projection so resizing preserves active actions.
   const face =
     size === undefined
       ? pose
-      : opticalFace(pose, size * Math.sqrt(transform.scaleX * transform.scaleY));
+      : applyOpticalSizing(pose, size * Math.sqrt(transform.scaleX * transform.scaleY));
 
   return { transform, body: { radii: shape.radii }, eyes: fitEyes(face, shape) };
 }

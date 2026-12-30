@@ -1,4 +1,4 @@
-import type { AvatarColors, Rgb } from "../drawing.js";
+import type { AvatarColors, Rgb } from "../frame.js";
 import { createLookup } from "./lookup.js";
 
 /** Palette selected by the host application. */
@@ -6,7 +6,7 @@ type Theme = "light" | "dark";
 
 type Hex = `#${string}`;
 
-type ColorId = (typeof palette)[number]["id"];
+type ColorId = (typeof PALETTE)[number]["id"];
 
 interface PaletteColor extends Readonly<Record<Theme, Hex>> {
   readonly id: ColorId;
@@ -17,7 +17,7 @@ const BLACK = "#000000";
 const WHITE = "#ffffff";
 
 /** Original swatch order, shared by all materials and the color picker. */
-const palette = [
+const PALETTE = [
   { id: "ink", light: BLACK, dark: WHITE },
   { id: "brown", light: "#a16c39", dark: "#a36e3a" },
   { id: "red", light: "#fb2c3f", dark: "#fe3342" },
@@ -32,7 +32,7 @@ const palette = [
 ] as const;
 
 /** Body colors with light and dark theme variants. */
-const COLORS: readonly PaletteColor[] = palette;
+const COLORS: readonly PaletteColor[] = PALETTE;
 /** Color of the default circle. Other shapes have their own colors. */
 const DEFAULT_COLOR = "ink" satisfies ColorId;
 /** Private palette key for theme variants. */
@@ -41,12 +41,12 @@ const CUSTOM = Symbol("color");
 const findColor = createLookup(
   COLORS.map(({ id, light, dark }) => ({
     id,
-    light: preset(light),
-    dark: preset(dark),
+    light: presetColors(light),
+    dark: presetColors(dark),
   })),
 );
 
-function rgb(hex: Hex): Rgb {
+function parseHex(hex: Hex): Rgb {
   if (!/^#[\da-f]{6}$/i.test(hex)) {
     throw new TypeError("Expected a six-digit hex color");
   }
@@ -54,8 +54,8 @@ function rgb(hex: Hex): Rgb {
   return [(value >> 16) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255];
 }
 
-function preset(hex: Hex): AvatarColors {
-  return { body: rgb(hex), eyes: hex === WHITE ? [0, 0, 0] : [1, 1, 1] };
+function presetColors(hex: Hex): AvatarColors {
+  return { body: parseHex(hex), eyes: hex === WHITE ? [0, 0, 0] : [1, 1, 1] };
 }
 
 type ColorRoles = Partial<Record<keyof AvatarColors, Hex>>;
@@ -78,20 +78,20 @@ function isHex(value: ColorId | Hex): value is Hex {
 }
 
 /** Pick the higher-contrast eye color using relative luminance in linear RGB. */
-function contrast(body: Rgb): Rgb {
+function contrastingEyes(body: Rgb): Rgb {
   const linear = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
   const y = 0.2126 * linear(body[0]) + 0.7152 * linear(body[1]) + 0.0722 * linear(body[2]);
   return (y + 0.05) ** 2 > 0.05 * 1.05 ? [0, 0, 0] : [1, 1, 1];
 }
 
-function customPalette({ body, eyes }: ColorOptions): AvatarColors {
-  const color = rgb(body);
-  return { body: color, eyes: eyes === undefined ? contrast(color) : rgb(eyes) };
+function customColors({ body, eyes }: ColorOptions): AvatarColors {
+  const color = parseHex(body);
+  return { body: color, eyes: eyes === undefined ? contrastingEyes(color) : parseHex(eyes) };
 }
 
 function defineColor(options: ColorOptions): CustomColor {
-  const light = customPalette(options);
-  const dark = options.dark ? customPalette({ ...options, ...options.dark }) : light;
+  const light = customColors(options);
+  const dark = options.dark ? customColors({ ...options, ...options.dark }) : light;
   return { name: options.name ?? "custom", [CUSTOM]: { light, dark } };
 }
 
@@ -99,7 +99,7 @@ function resolveColor(value: ColorValue, theme: Theme): AvatarColors {
   if (typeof value !== "string") {
     return value[CUSTOM][theme];
   }
-  return isHex(value) ? customPalette({ body: value }) : findColor(value)[theme];
+  return isHex(value) ? customColors({ body: value }) : findColor(value)[theme];
 }
 
 export { COLORS, DEFAULT_COLOR, defineColor, resolveColor };

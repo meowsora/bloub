@@ -1,4 +1,4 @@
-import { createActionClip } from "./define.js";
+import { createActionClip } from "../clip.js";
 
 /** Upward gaze and extra drowsy dip in degrees. */
 const PITCH = { lift: 11, dip: -7 };
@@ -12,24 +12,24 @@ const SQUASH = { coil: 0.071, reach: -0.124, sigh: 0.043 };
 const stretch = createActionClip({
   id: "stretch",
   duration: 1.96,
-  morph: 0.28,
+  transition: 0.28,
   poster: 0.53,
   takeover: 0.86,
   protectBlink: { until: 0.83 },
   softFor: ["unsure", "smile"],
-  pose(_progress, frame, { footOffset }) {
-    const coil = frame.bump(0, 0.135, 0.135, 0.311);
-    const reach = frame.bump(0.148, 0.442, 0.572, 0.827);
-    const bend = frame.bump(0.307, 0.583, 0.616, 0.88);
-    const sigh = frame.bump(0.677, 0.814, 0.82, 1);
-    const closed = frame.bump(0.037, 0.213, 0.627, 0.825);
+  pose(_progress, rig, { footOffset }) {
+    const coil = rig.bump(0, 0.135, 0.135, 0.311);
+    const reach = rig.bump(0.148, 0.442, 0.572, 0.827);
+    const bend = rig.bump(0.307, 0.583, 0.616, 0.88);
+    const sigh = rig.bump(0.677, 0.814, 0.82, 1);
+    const closed = rig.bump(0.037, 0.213, 0.627, 0.825);
 
-    frame.shut(closed, -1, "reach");
-    frame.aim(0, PITCH.lift, closed, 0);
-    if (frame.expression === "drowsy") {
-      frame.aim(frame.gaze.yaw, frame.gaze.pitch + PITCH.dip * frame.bump(0.71, 0.806, 0.832, 1));
+    rig.shut(closed, -1, "reach");
+    rig.aim(0, PITCH.lift, closed, 0);
+    if (rig.expression === "drowsy") {
+      rig.aim(rig.gaze.yaw, rig.gaze.pitch + PITCH.dip * rig.bump(0.71, 0.806, 0.832, 1));
     }
-    frame.move({
+    rig.move({
       x: LEAN * bend,
       turn: TURN.coil * coil + TURN.bend * bend + TURN.sigh * sigh,
       squash: SQUASH.coil * coil + SQUASH.reach * reach + SQUASH.sigh * sigh,

@@ -2,14 +2,14 @@ import type { Stance } from "../geometry/body.js";
 import { blendEyes, checkGap, patchEye, patchGaze } from "../geometry/face.js";
 import type { EyeShape, HeadGaze, ResolvedFace } from "../geometry/face.js";
 import { checkNumber } from "../validation.js";
-import { VOICE_RATE, createActionClip, createStateClip } from "./define.js";
-import { CLIP, resolveAction } from "./index.js";
-import type { ActionId, CustomAction, CustomState } from "./index.js";
-import type { ActionAppearance, Appearance, Performance } from "./poses.js";
+import { VOICE_RATE, createActionClip, createStateClip } from "./clip.js";
+import type { ActionAppearance, Appearance, PoseRig } from "./pose-rig.js";
+import { CLIP, resolveAction } from "./registry.js";
+import type { ActionId, CustomAction, CustomState } from "./registry.js";
 
 /** Default transition times in seconds. */
-const ENTER = 0.3;
-const HANDOFF = 0.2;
+const DEFAULT_ENTER = 0.3;
+const DEFAULT_HANDOFF = 0.2;
 
 /** Eye index in screen order, or -1 for the pair. */
 const EYE_INDEX = { left: 0, right: 1, both: -1 } as const;
@@ -67,16 +67,16 @@ interface ActionOptions {
   /** Fraction of the action to protect from automatic blinks, plus a tail in seconds. */
   protectBlink?: { until: number; tail?: number };
   adapt?: boolean;
-  /** Apply the gesture to p. The same progress may be sampled with different underlying poses. */
+  /** Apply the action to p. The same progress may be sampled with different underlying poses. */
   pose(progress: number, p: ActionPose): void;
 }
 
-function weight(n: number) {
-  return checkNumber(n, "weight", 0, 1);
+function checkWeight(value: number) {
+  return checkNumber(value, "weight", 0, 1);
 }
 
 /** Adapt an authored callback to a clip. The declared pose type hides the other kind's extras. */
-function source(
+function wrapPose(
   duration: number,
   handler: (progress: number, tools: StatePose & ActionPose) => void,
 ) {
@@ -84,51 +84,51 @@ function source(
 
   function pose(
     progress: number,
-    frame: Performance,
+    rig: PoseRig,
     { direction = 1 }: Appearance & Partial<Pick<ActionAppearance, "direction">>,
   ) {
     let movement: Partial<Stance> | undefined;
     handler(progress, {
-      level: frame.level,
-      input: frame.input,
-      wave: frame.wave,
-      bump: frame.bump,
-      blink: frame.scheduleBlink,
+      level: rig.level,
+      input: rig.input,
+      wave: rig.wave,
+      bump: rig.bump,
+      blink: rig.scheduleBlink,
       direction,
       get gaze() {
-        return frame.gaze;
+        return rig.gaze;
       },
       get eyes() {
-        return frame.eyes;
+        return rig.eyes;
       },
       get gap() {
-        return frame.gap;
+        return rig.gap;
       },
       set gap(value) {
-        frame.gap = checkGap(value);
+        rig.gap = checkGap(value);
       },
       move(fields) {
         checkNumber(fields.ground ?? 0, "ground", 0, 1);
         movement = { ...movement, ...fields };
       },
       aim(target, amount = 1) {
-        const { yaw, pitch, roll } = patchGaze(frame.gaze, target);
-        frame.aim(yaw, pitch, weight(amount), roll);
+        const { yaw, pitch, roll } = patchGaze(rig.gaze, target);
+        rig.aim(yaw, pitch, checkWeight(amount), roll);
       },
       eye(side, patch, amount = 1) {
         const which = EYE_INDEX[side];
-        const t = weight(amount);
-        frame.changeEyes((e, i) =>
+        const t = checkWeight(amount);
+        rig.changeEyes((e, i) =>
           which === -1 || which === i ? blendEyes(e, patchEye(e, patch), t) : e,
         );
       },
       close(side, amount) {
-        frame.shut(weight(amount), EYE_INDEX[side]);
+        rig.shut(checkWeight(amount), EYE_INDEX[side]);
       },
     });
     if (movement) {
       // An explicit ground target is independent of body takeover.
-      frame.move(movement, 1);
+      rig.move(movement, 1);
     }
   }
 
@@ -139,7 +139,7 @@ function defineState({
   name = "custom",
   duration,
   pose,
-  enter = ENTER,
+  enter = DEFAULT_ENTER,
   posterAt = 0,
   follow,
   allowActions,
@@ -149,8 +149,8 @@ function defineState({
     throw new RangeError("posterAt must be inside the loop");
   }
   const clip = createStateClip({
-    ...source(duration, pose),
-    morph: checkNumber(enter, "enter", 0),
+    ...wrapPose(duration, pose),
+    transition: checkNumber(enter, "enter", 0),
     poster: posterAt / duration,
     follow,
     allowActions,
@@ -166,7 +166,7 @@ function defineAction({
   name = "custom",
   duration,
   pose,
-  handoff = HANDOFF,
+  handoff = DEFAULT_HANDOFF,
   takeover = 0,
   direction = "same",
   adapt = false,
@@ -177,8 +177,8 @@ function defineAction({
     checkNumber(protectBlink.tail ?? 0, "tail", 0);
   }
   const clip = createActionClip({
-    ...source(duration, pose),
-    morph: checkNumber(handoff, "handoff", 0),
+    ...wrapPose(duration, pose),
+    transition: checkNumber(handoff, "handoff", 0),
     direction,
     adapt,
     takeover: checkNumber(takeover, "takeover", 0, 1),

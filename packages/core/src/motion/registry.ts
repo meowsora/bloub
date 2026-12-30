@@ -1,21 +1,21 @@
 import { createLookup } from "../catalog/lookup.js";
-import type { ActionClip, StateClip } from "./define.js";
-import { glance } from "./glance.js";
-import { hop } from "./hop.js";
-import { idle } from "./idle.js";
-import { laugh } from "./laugh.js";
-import { listen } from "./listen.js";
-import { nod } from "./nod.js";
-import { peek } from "./peek.js";
-import { shake } from "./shake.js";
-import { sleep } from "./sleep.js";
-import { speak } from "./speak.js";
-import { startle } from "./startle.js";
-import { stretch } from "./stretch.js";
-import { think } from "./think.js";
-import { tilt } from "./tilt.js";
-import { wink } from "./wink.js";
-import { work } from "./work.js";
+import { glance } from "./actions/glance.js";
+import { hop } from "./actions/hop.js";
+import { laugh } from "./actions/laugh.js";
+import { nod } from "./actions/nod.js";
+import { peek } from "./actions/peek.js";
+import { shake } from "./actions/shake.js";
+import { startle } from "./actions/startle.js";
+import { stretch } from "./actions/stretch.js";
+import { tilt } from "./actions/tilt.js";
+import { wink } from "./actions/wink.js";
+import type { ActionClip, StateClip } from "./clip.js";
+import { idle } from "./states/idle.js";
+import { listen } from "./states/listen.js";
+import { sleep } from "./states/sleep.js";
+import { speak } from "./states/speak.js";
+import { think } from "./states/think.js";
+import { work } from "./states/work.js";
 
 /** Opaque clip identity, independent of labels or preset names. */
 const CLIP = Symbol("clip");
@@ -33,12 +33,12 @@ interface CustomAction {
 }
 
 /** Continuous behaviors are selected by state. One-shots run only on an explicit trigger. */
-const behaviors = [idle, listen, think, work, speak, sleep] as const;
-const gestures = [nod, shake, tilt, glance, startle, hop, laugh, wink, peek, stretch] as const;
+const stateClips = [idle, listen, think, work, speak, sleep] as const;
+const actionClips = [nod, shake, tilt, glance, startle, hop, laugh, wink, peek, stretch] as const;
 
-type StateId = (typeof behaviors)[number]["id"];
+type StateId = (typeof stateClips)[number]["id"];
 
-type ActionId = (typeof gestures)[number]["id"];
+type ActionId = (typeof actionClips)[number]["id"];
 
 type StateInfo = Pick<StateClip<StateId>, "id" | "duration" | "follow"> & {
   readonly poster: number;
@@ -47,25 +47,27 @@ type StateInfo = Pick<StateClip<StateId>, "id" | "duration" | "follow"> & {
 type ActionInfo = Pick<ActionClip<ActionId>, "id" | "duration" | "posterFor" | "durationFor">;
 
 /** Public timing metadata. The engine owns the clip callbacks and transition policy. */
-const STATES: readonly StateInfo[] = behaviors.map(({ id, duration, posterFor, follow }) => ({
+const STATES: readonly StateInfo[] = stateClips.map(({ id, duration, posterFor, follow }) => ({
   id,
   duration,
   poster: posterFor(),
   follow,
 }));
-/** Action duration depends on the expression at the start of each gesture. */
-const ACTIONS: readonly ActionInfo[] = gestures.map(({ id, duration, posterFor, durationFor }) => ({
-  id,
-  duration,
-  posterFor,
-  durationFor,
-}));
+/** Action duration depends on the expression at the start of each action. */
+const ACTIONS: readonly ActionInfo[] = actionClips.map(
+  ({ id, duration, posterFor, durationFor }) => ({
+    id,
+    duration,
+    posterFor,
+    durationFor,
+  }),
+);
 
 /** Default continuous behavior. */
 const DEFAULT_STATE = "idle" satisfies StateId;
 /** Index private clips by their built-in IDs. */
-const findAction = createLookup(gestures);
-const findState = createLookup(behaviors);
+const findAction = createLookup(actionClips);
+const findState = createLookup(stateClips);
 
 type StateValue = StateId | CustomState;
 

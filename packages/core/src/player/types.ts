@@ -2,9 +2,9 @@ import type { SpeechTiming } from "../animation/speech.js";
 import type { ColorValue, Theme } from "../catalog/colors.js";
 import type { ExpressionValue, ViewValue } from "../catalog/expressions.js";
 import type { ShapeValue } from "../catalog/shapes.js";
-import type { MaterialValue, MaterialError } from "../materials/value.js";
-import type { ActionDirection } from "../states/define.js";
-import type { ActionValue, StateValue } from "../states/index.js";
+import type { MaterialValue, MaterialError } from "../materials/material.js";
+import type { ActionDirection } from "../motion/clip.js";
+import type { ActionValue, StateValue } from "../motion/registry.js";
 
 /** State of the canvas renderer. After a context loss, recovery reports ready again. */
 type RenderStatus = "ready" | "lost" | "unavailable" | "error";
@@ -45,9 +45,9 @@ interface AvatarOptions {
 interface AvatarHandle {
   /** The avatar owns the drawing context and pixel dimensions of this canvas. */
   readonly canvas: HTMLCanvasElement;
-  /** Restart with a fresh material instance, cancel earlier gestures and preserve any pause. */
+  /** Restart with a fresh material instance, cancel earlier actions and preserve any pause. */
   replay(): void;
-  /** Queue the latest gesture for the next frame. Hidden, paused and sleeping players ignore requests. */
+  /** Queue the latest action for the next frame. Hidden, paused and sleeping players ignore requests. */
   play(action: ActionValue, direction?: ActionDirection): void;
 }
 

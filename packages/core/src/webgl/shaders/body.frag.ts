@@ -1,12 +1,12 @@
 import { ANTIALIAS_HALF_WIDTH } from "../../constants.js";
-import { radial } from "./radial.glsl.js";
+import { radialGlsl } from "./radial.glsl.js";
 
 const bodyFragment =
-  radial +
+  radialGlsl +
   /* glsl */ `
 const float ANTIALIAS_HALF_WIDTH = ${ANTIALIAS_HALF_WIDTH};
 const float MIN_PIXEL_WIDTH = 1e-6;
-uniform vec3 ink;
+uniform vec3 uInk;
 
 float coverage(float distanceToEdge) {
   vec2 gradient = vec2(dFdx(distanceToEdge), dFdy(distanceToEdge));
@@ -32,7 +32,7 @@ float radiusAt(vec2 v) {
 
 void main() {
   float mask = coverage(length(p) - radiusAt(p));
-  result = vec4(ink, 1.0) * mask;
+  result = vec4(uInk, 1.0) * mask;
 }
 `;
 

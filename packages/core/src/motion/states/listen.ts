@@ -1,5 +1,5 @@
-import { lerp } from "../math.js";
-import { createStateClip } from "./define.js";
+import { lerp } from "../../math.js";
+import { createStateClip } from "../clip.js";
 
 /** Automatic blink duration in seconds. */
 const BLINK_DURATION = 0.148;
@@ -17,26 +17,26 @@ const GAZE = { yaw: -4.5, lean: -3.5, pitch: 1, breath: 0.95, roll: 1.5 };
 const listen = createStateClip({
   id: "listen",
   duration: 4.8,
-  morph: 0.26,
+  transition: 0.26,
   poster: 0.55,
-  pose(_progress, frame) {
+  pose(_progress, rig) {
     const preview =
-      0.74 * frame.bump(0.04, 0.142, 0.22, 0.38) +
-      frame.bump(0.43, 0.48, 0.65, 0.78) +
-      0.61 * frame.bump(0.79, 0.836, 0.86, 0.98);
-    const volume = lerp(preview, frame.level ?? 0, frame.input);
-    const breath = frame.wave(0, 2);
+      0.74 * rig.bump(0.04, 0.142, 0.22, 0.38) +
+      rig.bump(0.43, 0.48, 0.65, 0.78) +
+      0.61 * rig.bump(0.79, 0.836, 0.86, 0.98);
+    const volume = lerp(preview, rig.level ?? 0, rig.input);
+    const breath = rig.wave(0, 2);
 
-    frame.aim(GAZE.yaw + GAZE.lean * volume, GAZE.pitch + GAZE.breath * breath, 0.96, GAZE.roll);
-    frame.liftEyes(LIFT.rest + LIFT.extra * volume);
-    frame.move({
+    rig.aim(GAZE.yaw + GAZE.lean * volume, GAZE.pitch + GAZE.breath * breath, 0.96, GAZE.roll);
+    rig.liftEyes(LIFT.rest + LIFT.extra * volume);
+    rig.move({
       x: REST.x + LEAN.x * volume,
       y: LEAN.y * volume,
       turn: REST.turn + LEAN.turn * volume,
       squash: LEAN.squash * volume - BREATH_SQUASH * breath,
       scale: REST.scale + LEAN.scale * volume,
     });
-    frame.shut(frame.blink(1.94, BLINK_DURATION) * (1 - volume));
+    rig.shut(rig.blink(1.94, BLINK_DURATION) * (1 - volume));
   },
 });
 

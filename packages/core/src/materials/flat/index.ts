@@ -1,5 +1,5 @@
 import { createPainter } from "../../webgl/paint.js";
-import { createMaterial } from "../value.js";
+import { createMaterial } from "../material.js";
 
 /** Solid body with contrasting eyes. */
 const flat = createMaterial("flat", (context) => {
