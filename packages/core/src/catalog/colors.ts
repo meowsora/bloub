@@ -41,8 +41,8 @@ const CUSTOM = Symbol("color");
 const findColor = createLookup(
   COLORS.map(({ id, light, dark }) => ({
     id,
-    light: presetColors(light),
-    dark: presetColors(dark),
+    light: createPresetColors(light),
+    dark: createPresetColors(dark),
   })),
 );
 
@@ -54,7 +54,7 @@ function parseHex(hex: Hex): Rgb {
   return [(value >> 16) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255];
 }
 
-function presetColors(hex: Hex): AvatarColors {
+function createPresetColors(hex: Hex): AvatarColors {
   return { body: parseHex(hex), eyes: hex === WHITE ? [0, 0, 0] : [1, 1, 1] };
 }
 
@@ -78,20 +78,20 @@ function isHex(value: ColorId | Hex): value is Hex {
 }
 
 /** Pick the higher-contrast eye color using relative luminance in linear RGB. */
-function contrastingEyes(body: Rgb): Rgb {
+function pickEyeColor(body: Rgb): Rgb {
   const linear = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
   const y = 0.2126 * linear(body[0]) + 0.7152 * linear(body[1]) + 0.0722 * linear(body[2]);
   return (y + 0.05) ** 2 > 0.05 * 1.05 ? [0, 0, 0] : [1, 1, 1];
 }
 
-function customColors({ body, eyes }: ColorOptions): AvatarColors {
+function createCustomColors({ body, eyes }: ColorOptions): AvatarColors {
   const color = parseHex(body);
-  return { body: color, eyes: eyes === undefined ? contrastingEyes(color) : parseHex(eyes) };
+  return { body: color, eyes: eyes === undefined ? pickEyeColor(color) : parseHex(eyes) };
 }
 
 function defineColor(options: ColorOptions): CustomColor {
-  const light = customColors(options);
-  const dark = options.dark ? customColors({ ...options, ...options.dark }) : light;
+  const light = createCustomColors(options);
+  const dark = options.dark ? createCustomColors({ ...options, ...options.dark }) : light;
   return { name: options.name ?? "custom", [CUSTOM]: { light, dark } };
 }
 
@@ -99,7 +99,7 @@ function resolveColor(value: ColorValue, theme: Theme): AvatarColors {
   if (typeof value !== "string") {
     return value[CUSTOM][theme];
   }
-  return isHex(value) ? customColors({ body: value }) : findColor(value)[theme];
+  return isHex(value) ? createCustomColors({ body: value }) : findColor(value)[theme];
 }
 
 export { COLORS, DEFAULT_COLOR, defineColor, resolveColor };

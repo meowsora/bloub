@@ -1,7 +1,12 @@
 import { expect, expectTypeOf, test } from "vitest";
 
 import { defineMaterial } from "../../packages/core/src/player/index.js";
-import type { DrawInput, MaterialDefinition } from "../../packages/core/src/player/index.js";
+import type {
+  CustomMaterial,
+  DrawInput,
+  MaterialDefinition,
+  MaterialValue,
+} from "../../packages/core/src/player/index.js";
 
 test("direct materials infer options from defaults and support parameter overrides", () => {
   const material = defineMaterial({
@@ -54,4 +59,17 @@ test("definitions require exactly one rendering entry point", () => {
   const create = () => ({ draw });
   expectTypeOf({ draw, create }).not.toMatchTypeOf<MaterialDefinition>();
   expectTypeOf({}).not.toMatchTypeOf<MaterialDefinition>();
+});
+
+test("every definition returns a custom material, with typed options only when it has defaults", () => {
+  const draw = () => undefined;
+  const plain = defineMaterial({ draw });
+  const tint = defineMaterial({ defaults: { strength: 0.5 }, draw });
+
+  expectTypeOf(plain).toEqualTypeOf<CustomMaterial>();
+  expectTypeOf(plain).not.toHaveProperty("with");
+  expectTypeOf(tint).toEqualTypeOf<CustomMaterial<{ strength: number }>>();
+  expectTypeOf(tint).toMatchTypeOf<CustomMaterial>();
+  expectTypeOf(tint).toMatchTypeOf<MaterialValue>();
+  expect(plain.options).toEqual({});
 });

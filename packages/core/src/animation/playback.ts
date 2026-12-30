@@ -15,7 +15,7 @@ import { blendPoses, capturePose, renderFrame } from "./snapshot.js";
 import type { CapturedPose } from "./snapshot.js";
 import { advanceSpeech } from "./speech.js";
 import type { SpeechCursor, SpeechTiming } from "./speech.js";
-import { appearanceWeight, createTween } from "./tween.js";
+import { appearanceWeightAt, createTween } from "./tween.js";
 
 interface PlaybackOptions {
   readonly state: StateClip;
@@ -28,7 +28,7 @@ interface PlaybackOptions {
 
 /** Which layers of the live loop to combine. */
 interface LoopLayers {
-  readonly departure: Departure | undefined;
+  readonly departure?: Departure | undefined;
   readonly voice?: ReturnType<ReturnType<typeof createLoop>["voiceAt"]>;
 }
 
@@ -108,7 +108,7 @@ function createPlaybackEngine(options: PlaybackOptions) {
     const { from } = fade;
     const interrupted = typeof from === "function";
     const leaving = interrupted ? from(arriving.gaze) : stateAt(now, from, layers);
-    const weight = appearanceWeight(now, { startedAt: fade.startedAt, redirected: interrupted });
+    const weight = appearanceWeightAt(now, { startedAt: fade.startedAt, redirected: interrupted });
     return blendPoses(leaving, arriving, weight);
   }
 
@@ -144,7 +144,7 @@ function createPlaybackEngine(options: PlaybackOptions) {
     return accent;
   }
 
-  function fixedDirection({ clip, direction }: ActionRequest): -1 | 1 | undefined {
+  function resolveDirection({ clip, direction }: ActionRequest): -1 | 1 | undefined {
     if (!clip.direction) {
       return 1;
     }
@@ -172,7 +172,7 @@ function createPlaybackEngine(options: PlaybackOptions) {
     const previous = departureAt(now);
     const releasing = !!previous?.hasAction;
     const handoff = clip.transition > 0 && (releasing || !!playing);
-    let direction = fixedDirection(request);
+    let direction = resolveDirection(request);
     let frame: ReturnType<typeof baseAt> | undefined;
     let interrupted: ActiveAction["interrupted"];
     if (!direction || handoff) {
@@ -182,7 +182,7 @@ function createPlaybackEngine(options: PlaybackOptions) {
       const turnLeft = clip.direction === "opposite" ? !facingLeft : facingLeft;
       direction ??= turnLeft ? -1 : 1;
       if (releasing) {
-        frame.base = loopAt(now, { departure: undefined, voice: frame.voice });
+        frame.base = loopAt(now, { voice: frame.voice });
       }
       if (handoff) {
         const remaining = releasing ? activeLoop.transitionEnd - now : 0;
@@ -269,13 +269,13 @@ function createPlaybackEngine(options: PlaybackOptions) {
   function setFace(next: ResolvedFace, now?: number, nextGaze = next.gaze) {
     if (next !== restingFace) {
       expressionFade =
-        now === undefined ? undefined : { startedAt: now, from: previousExpression(next, now) };
+        now === undefined ? undefined : { startedAt: now, from: captureExpression(next, now) };
       restingFace = next;
     }
     gaze.redirect(nextGaze, now);
   }
 
-  function previousExpression(next: ResolvedFace, now: number) {
+  function captureExpression(next: ResolvedFace, now: number) {
     if (!fadeAt(now)) {
       return restingFace;
     }

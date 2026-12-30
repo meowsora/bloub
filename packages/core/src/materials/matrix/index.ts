@@ -54,13 +54,13 @@ function toEmission(color: Rgb): Rgb {
   const gain = peak === 0 ? 0 : lerp(LIGHT_FLOOR, 1, peak) / peak;
   const pastel = low * (1 - ease(spread, 0, PASTEL_CHROMA));
 
-  function channel(i: 0 | 1 | 2) {
+  function blendChannel(i: 0 | 1 | 2) {
     const neutral = COOL_WHITE[i] * black + ICE[i] * white + silver;
     const dye = color[i] * gain - (peak - color[i]) * pastel;
     return lerp(neutral, dye, chroma);
   }
 
-  return [channel(0), channel(1), channel(2)];
+  return [blendChannel(0), blendChannel(1), blendChannel(2)];
 }
 
 /** Keep the lattice fixed in body space while the avatar squashes, turns or blinks. */

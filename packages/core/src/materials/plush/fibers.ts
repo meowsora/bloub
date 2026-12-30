@@ -28,7 +28,7 @@ const RELIEF = { flow: 0.05, locks: 0.055, wisps: 0.024, loft: 0.38, variation: 
 /** Irrational step in turns so every prefix spans the whole depth range. */
 const DEPTH_STEP = (Math.sqrt(5) - 1) / 2;
 
-function random(seed: number) {
+function createRandom(seed: number) {
   return () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 4294967296;
@@ -40,7 +40,7 @@ function random(seed: number) {
 function growFibers(count: number, layer: keyof typeof LAYERS) {
   const traits = LAYERS[layer];
   const live = layer === "guard";
-  const rand = random(traits.seed);
+  const rand = createRandom(traits.seed);
   const output = new Float32Array(count * STRIDE);
   const { sin, cos, sqrt } = Math;
 

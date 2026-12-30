@@ -86,7 +86,7 @@ const REST: BrushFrame["drift"] = [0, 0];
 
 // Exact displacement/velocity update for a damped spring with a fixed target.
 // All nodes share the coefficients, even at low frame rates or after a stall.
-function spring({ stiffness, damping }: typeof COMB, dt: number) {
+function solveSpring({ stiffness, damping }: typeof COMB, dt: number) {
   const decay = damping / 2;
   const frequency = Math.sqrt(stiffness - decay * decay);
   const envelope = Math.exp(-decay * dt);
@@ -100,8 +100,8 @@ function pack(value: number) {
 }
 
 function advanceLattice({ state, field }: Lattice, { dt, x, y, dx, dy, force }: Stroke) {
-  const comb = spring(COMB, dt);
-  const dent = spring(PRESS, dt);
+  const comb = solveSpring(COMB, dt);
+  const dent = solveSpring(PRESS, dt);
   const distance = dx * dx + dy * dy;
   const length = Math.sqrt(distance);
   const speed = Math.min(1, length / (STROKE_EPSILON + dt * FULL_SPEED));
@@ -170,7 +170,7 @@ function createBrush() {
   let vy = 0;
   let frame: BrushFrame = { field: null, drift: REST };
 
-  function lag(scene: Transform, dt: number): BrushFrame["drift"] {
+  function advanceDrift(scene: Transform, dt: number): BrushFrame["drift"] {
     const x = scene.x + scene.roll * ROLL_LEVER;
     const y = scene.y;
     const a = frame.drift[0] + (goalX - x);
@@ -181,7 +181,7 @@ function createBrush() {
       return REST;
     }
 
-    const inertia = spring(LAG, dt);
+    const inertia = solveSpring(LAG, dt);
     const dx = clamp(a * inertia.xx + vx * inertia.xv, -DRIFT_LIMIT, DRIFT_LIMIT);
     const dy = clamp(b * inertia.xx + vy * inertia.xv, -DRIFT_LIMIT, DRIFT_LIMIT);
     vx = a * inertia.vx + vx * inertia.vv;
@@ -205,7 +205,7 @@ function createBrush() {
     }
 
     const dt = sampledAt === undefined ? INITIAL_STEP : Math.min(input.time - sampledAt, MAX_STEP);
-    const drift = lag(scene, sampledAt === undefined ? 0 : dt);
+    const drift = advanceDrift(scene, sampledAt === undefined ? 0 : dt);
     sampledAt = input.time;
 
     // A captured pointer can leave the field. Do not join the ends of two strokes.

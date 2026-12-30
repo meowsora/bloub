@@ -157,7 +157,7 @@ function createPoseRig(
     rig.gap += LIFT.gap * amount;
   }
 
-  function closedEye(shape: ResolvedEye, index: EyeIndex, closure: LidClosure): ResolvedEye {
+  function closeEye(shape: ResolvedEye, index: EyeIndex, closure: LidClosure): ResolvedEye {
     if (closure === "wink") {
       if (lid === "open" || lid === "round") {
         return WINK[index];
@@ -195,12 +195,12 @@ function createPoseRig(
     { eye, closure = "blink" }: { eye?: EyeIndex | undefined; closure?: LidClosure } = {},
   ) {
     if (amount > 0) {
-      changeEyes((shape, index) => blendEyes(shape, closedEye(shape, index, closure), amount), eye);
+      changeEyes((shape, index) => blendEyes(shape, closeEye(shape, index, closure), amount), eye);
     }
   }
 
   /** How far a scheduled blink has closed the lids at this time. */
-  function blinkWeight({
+  function blinkWeightFor({
     at,
     duration: length,
     period = duration,
@@ -232,12 +232,12 @@ function createPoseRig(
     changeEyes,
     liftEyes,
     shut,
-    blinkWeight,
+    blinkWeightFor,
     /** Schedule a complete blink within the cycle. */
     blink({ at, duration: length }: BlinkTiming) {
       checkNumber(length, "blink duration", Number.MIN_VALUE, duration);
       checkNumber(at, "blink peak", length * BLINK_CLOSE, duration - length * BLINK_OPEN);
-      shut(blinkWeight({ at, duration: length }));
+      shut(blinkWeightFor({ at, duration: length }));
     },
   };
 

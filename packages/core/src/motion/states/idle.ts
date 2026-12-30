@@ -30,8 +30,8 @@ const idle = createStateClip({
       pitch: rig.gaze.pitch + BREATH.pitch * breath * rig.look.wander,
     });
     rig.shut(
-      rig.blinkWeight({ at: 1.86 + rig.idleOffset, duration: FIRST_BLINK }) +
-        rig.blinkWeight({ at: 5.93 - rig.idleOffset, duration: SECOND_BLINK }),
+      rig.blinkWeightFor({ at: 1.86 + rig.idleOffset, duration: FIRST_BLINK }) +
+        rig.blinkWeightFor({ at: 5.93 - rig.idleOffset, duration: SECOND_BLINK }),
     );
   },
 });

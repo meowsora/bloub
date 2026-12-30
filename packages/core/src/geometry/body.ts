@@ -43,7 +43,7 @@ function fitBody(shape: FittedShape, stance: Stance, lean: Lean = UPRIGHT) {
   const sin = Math.sin(roll);
   const offset = stance.y + shiftY + lean.y;
 
-  function bounds(width: number, shrink = 1) {
+  function measureBounds(width: number, shrink = 1) {
     const scaleX = scale * zoom * shrink * width;
     const scaleY = (scale * zoom * shrink) / width;
     let left = 0;
@@ -70,31 +70,31 @@ function fitBody(shape: FittedShape, stance: Stance, lean: Lean = UPRIGHT) {
   }
 
   // Preserve the intended placement when a lean and a squash would exhaust the same margin.
-  function overflows({ left, right, low, high, lift }: ReturnType<typeof bounds>) {
+  function overflows({ left, right, low, high, lift }: ReturnType<typeof measureBounds>) {
     return squash < 0
       ? Math.max(high + lift, -low - lift) > LIMIT
       : Math.max(right + x, -left - x) > LIMIT;
   }
 
   let width = 1 + squash;
-  let fit = bounds(width);
+  let fit = measureBounds(width);
   if (squash !== 0 && overflows(fit)) {
     let excess = width;
     width = 1;
     for (let i = 0; i < FIT_STEPS; i++) {
       const mid = (width + excess) / 2;
-      if (overflows(bounds(mid))) {
+      if (overflows(measureBounds(mid))) {
         excess = mid;
       } else {
         width = mid;
       }
     }
-    fit = bounds(width);
+    fit = measureBounds(width);
   }
   // Translation alone cannot fit an oversized custom outline.
   const span = Math.max(fit.right - fit.left, fit.high - fit.low);
   if (span > 2 * LIMIT) {
-    fit = bounds(width, (2 * LIMIT) / span);
+    fit = measureBounds(width, (2 * LIMIT) / span);
   }
 
   const { scaleX, scaleY, drop } = fit;

@@ -43,10 +43,16 @@ type MaterialDefinition<P extends object = never> = [P] extends [never]
   ? MaterialSource<object> & { readonly defaults?: never }
   : MaterialSource<P> & { readonly defaults: P };
 
-interface CustomMaterial<P extends object> extends MaterialValue {
+interface ParameterizedMaterial<P extends object> extends MaterialValue {
   readonly options: Readonly<P>;
-  with(options: Partial<P>): CustomMaterial<P>;
+  /** Copy the material with some options replaced. Both share one renderer. */
+  with(options: Partial<P>): ParameterizedMaterial<P>;
 }
+
+/** The result of defineMaterial. Supplying defaults adds typed options and with(). */
+type CustomMaterial<P extends object = never> = [P] extends [never]
+  ? MaterialValue
+  : ParameterizedMaterial<P>;
 
 function createCustomFactory<P extends object>(create: CreateRenderer<P>): SurfaceFactory {
   return (context) => {
@@ -87,7 +93,7 @@ function createCustomFactory<P extends object>(create: CreateRenderer<P>): Surfa
 
 function defineMaterial<P extends object>(definition: MaterialDefinition<P>): CustomMaterial<P>;
 
-function defineMaterial(definition: MaterialDefinition): MaterialValue;
+function defineMaterial(definition: MaterialDefinition): CustomMaterial;
 
 function defineMaterial<P extends object>({
   name = "custom",
@@ -99,7 +105,7 @@ function defineMaterial<P extends object>({
   const factory = createCustomFactory(create ?? (() => ({ draw })));
   const material = createMaterial(name, factory, contact);
 
-  function configure(options: P): CustomMaterial<P> {
+  function configure(options: P): ParameterizedMaterial<P> {
     return {
       ...material,
       options,

@@ -35,7 +35,7 @@ Follow these standards when working on Bloub.
 
 - Use one name for each concept across the public API, internals and documentation. Never reuse a name for a second concept or shadow a global type.
 - Name files and directories in kebab-case after their main export or content. React, Vue and Svelte components use PascalCase.
-- Start functions that act or create with a verb: `create` for instances, `define` for public definitions, `resolve` for converting input to its internal form, `check` for validating and returning a value. Name a pure lookup by its result and input, such as `radiusAt` or `styleOf`.
+- Start functions that act or create with a verb: `create` for instances, `define` for public definitions, `resolve` for converting input to its internal form, `check` for validating and returning a value. Name a pure lookup by its result and input, such as `radiusAt` or `styleOf`. Math helpers keep their conventional names, such as `lerp`.
 - Write fixed data in `UPPER_SNAKE_CASE`. Use `camelCase` for functions, instances and runtime caches.
 - Name booleans as conditions, such as `paused` or `allowActions`.
 - Store time in seconds. Add an `Ms` suffix to milliseconds.

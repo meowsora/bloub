@@ -6,7 +6,7 @@ Import `defineMaterial` from your component package or, in Vanilla, from `@meows
 
 Use `draw` directly for drawing, or supply `create` for per-device setup and cleanup. Choose exactly one. Optional `name` labels the definition for debugging. Set `contact: true` to receive pointer input.
 
-Without `defaults`, the result is a `MaterialValue`. Supplying `defaults` returns a `CustomMaterial` with `.with(patch)`. TypeScript checks the patch against the declared defaults. Changing those values reuses the renderer and the avatar’s instance.
+The result is a `CustomMaterial`. With `defaults` of type `P`, it is a `CustomMaterial<P>` and adds `.with(patch)`. TypeScript checks the patch against the declared defaults. Changing those values reuses the renderer and the avatar’s instance.
 
 TypeScript infers the parameter type from `defaults`. For an explicit annotation, use `MaterialDefinition` without parameters or `MaterialDefinition<P>` with a required `defaults` object of type `P`.
 

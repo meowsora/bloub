@@ -23,19 +23,19 @@ type LidStyle = "open" | "round" | "narrow" | "arc" | "drooping";
 
 /** Resting gaze in degrees, center spacing and eye dimensions in reference radii, then the motion style. */
 const DEFINITIONS = [
-  presetExpression("natural", {
+  createPresetExpression("natural", {
     gaze: { yaw: 12, pitch: 8, roll: -4 },
     gap: 0.535,
     eyes: createEyePair({ width: 0.216, height: 0.453 }),
   }),
-  presetExpression("focus", {
+  createPresetExpression("focus", {
     gaze: { yaw: 0, pitch: -5, roll: 0 },
     gap: 0.45,
     eyes: createEyePair({ width: 0.245, height: 0.218, dy: 0.005, oval: 0.84 }),
     durationScale: 0.81,
     amplitude: 0.84,
   }),
-  presetExpression("curious", {
+  createPresetExpression("curious", {
     gaze: { yaw: 11, pitch: 11, roll: -7 },
     gap: 0.605,
     eyes: [
@@ -45,7 +45,7 @@ const DEFINITIONS = [
     durationScale: 1.08,
     amplitude: 1.11,
   }),
-  presetExpression("unsure", {
+  createPresetExpression("unsure", {
     gaze: { yaw: -5, pitch: 0, roll: 3 },
     gap: 0.584,
     eyes: [
@@ -56,7 +56,7 @@ const DEFINITIONS = [
     amplitude: 0.88,
     lid: "narrow",
   }),
-  presetExpression("smile", {
+  createPresetExpression("smile", {
     gaze: { yaw: 0, pitch: 3, roll: 0 },
     gap: 0.674,
     eyes: createEyePair({ width: 0.478, height: 0.134, bend: 0.108, dy: -0.072 }),
@@ -64,7 +64,7 @@ const DEFINITIONS = [
     amplitude: 0.96,
     lid: "arc",
   }),
-  presetExpression("surprise", {
+  createPresetExpression("surprise", {
     gaze: { yaw: 0, pitch: 3, roll: 0 },
     gap: 0.762,
     eyes: createEyePair({ width: 0.422, height: 0.422, dy: 0.04, oval: 1 }),
@@ -72,21 +72,21 @@ const DEFINITIONS = [
     amplitude: 0.9,
     lid: "round",
   }),
-  presetExpression("concern", {
+  createPresetExpression("concern", {
     gaze: { yaw: 0, pitch: -12, roll: 0 },
     gap: 0.588,
     eyes: createEyePair({ width: 0.42, height: 0.15, tilt: -34, bend: -0.022, dy: 0.06 }),
     durationScale: 1.18,
     amplitude: 0.78,
   }),
-  presetExpression("firm", {
+  createPresetExpression("firm", {
     gaze: { yaw: 0, pitch: 1, roll: 0 },
     gap: 0.732,
     eyes: createEyePair({ width: 0.422, height: 0.16, tilt: 33, dy: 0.03 }),
     durationScale: 0.94,
     amplitude: 0.91,
   }),
-  presetExpression("drowsy", {
+  createPresetExpression("drowsy", {
     gaze: { yaw: -5, pitch: -10, roll: 5 },
     gap: 0.644,
     eyes: createEyePair({ width: 0.42, height: 0.144, bend: -0.05, dy: 0.115 }),
@@ -158,7 +158,7 @@ interface PresetExpression extends MotionStyle, ResolvedFace {
   readonly lid?: LidStyle;
 }
 
-function presetExpression<Id extends string>(
+function createPresetExpression<Id extends string>(
   id: Id,
   { gaze, gap, eyes, durationScale = 1, amplitude = 1, lid = "open" }: PresetExpression,
 ) {

@@ -28,18 +28,18 @@ const QUARTER = (4 / 3) * Math.tan(Math.PI / 8);
 const EIGHTH = (4 / 3) * Math.tan(Math.PI / 16);
 
 function createEllipse(rx: number, ry: number): Point[] {
-  function anchor(angle: number, handle: number) {
+  function anchorAt(angle: number, handle: number) {
     return {
       x: rx * (Math.sin(angle) + handle * EIGHTH * Math.cos(angle)),
       y: ry * (-Math.cos(angle) + handle * EIGHTH * Math.sin(angle)),
     };
   }
 
-  const controls = [anchor(0, 0)];
+  const controls = [anchorAt(0, 0)];
   for (let i = 0; i < 8; i++) {
     const start = (i * Math.PI) / 4;
     const end = start + Math.PI / 4;
-    controls.push(anchor(start, 1), anchor(end, -1), anchor(end, 0));
+    controls.push(anchorAt(start, 1), anchorAt(end, -1), anchorAt(end, 0));
   }
   return controls;
 }
@@ -70,7 +70,7 @@ function createEyeCurve({ width, height, bend, oval }: ResolvedEye): Point[] {
   const inner = mid - handle * radius;
 
   // End-cap coordinates along the tangent and outward normal.
-  function end(tangent: number, normal: number) {
+  function capPointAt(tangent: number, normal: number) {
     return {
       x: half + tangent * cos + normal * sin,
       y: rise / 2 + tangent * sin - normal * cos,
@@ -81,15 +81,15 @@ function createEyeCurve({ width, height, bend, oval }: ResolvedEye): Point[] {
   const right = [
     { x: 0, y: -rise / 2 - radius },
     { x: outer, y: -rise / 2 - radius },
-    end(-outer, radius),
-    end(0, radius),
-    end(cap, radius),
-    end(radius, cap),
-    end(radius, 0),
-    end(radius, -cap),
-    end(cap, -radius),
-    end(0, -radius),
-    end(-inner, -radius),
+    capPointAt(-outer, radius),
+    capPointAt(0, radius),
+    capPointAt(cap, radius),
+    capPointAt(radius, cap),
+    capPointAt(radius, 0),
+    capPointAt(radius, -cap),
+    capPointAt(cap, -radius),
+    capPointAt(0, -radius),
+    capPointAt(-inner, -radius),
     { x: inner, y: -rise / 2 + radius },
     { x: 0, y: -rise / 2 + radius },
   ];

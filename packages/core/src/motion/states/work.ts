@@ -44,7 +44,7 @@ const work = createStateClip({
       squash: REST.squash + SCAN.squash * lineDrop,
       ground: 1,
     });
-    rig.shut(rig.blinkWeight({ at: 2.96, duration: BLINK_DURATION }));
+    rig.shut(rig.blinkWeightFor({ at: 2.96, duration: BLINK_DURATION }));
   },
 });
 

@@ -43,7 +43,7 @@ const listen = createStateClip({
       squash: LEAN.squash * volume - BREATH_SQUASH * breath,
       scale: REST.scale + LEAN.scale * volume,
     });
-    rig.shut(rig.blinkWeight({ at: 1.94, duration: BLINK_DURATION }) * (1 - volume));
+    rig.shut(rig.blinkWeightFor({ at: 1.94, duration: BLINK_DURATION }) * (1 - volume));
   },
 });
 

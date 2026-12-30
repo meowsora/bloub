@@ -36,8 +36,8 @@ const think = createStateClip({
       squash: HEAD.squash * breath,
     });
     rig.shut(
-      rig.blinkWeight({ at: 1.69, duration: FIRST_BLINK }) +
-        rig.blinkWeight({ at: 4.34, duration: SECOND_BLINK }),
+      rig.blinkWeightFor({ at: 1.69, duration: FIRST_BLINK }) +
+        rig.blinkWeightFor({ at: 4.34, duration: SECOND_BLINK }),
     );
   },
 });

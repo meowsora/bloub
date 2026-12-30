@@ -18,14 +18,14 @@ interface Shape extends FittedShape {
 /** Body shape when none is selected. */
 const DEFAULT_SHAPE = "circle" satisfies ShapeId;
 
-function presetShape(
+function createPresetShape(
   id: ShapeId,
   color: ColorId,
   { faceY = 0, travel = STANDARD_TRAVEL }: Pick<ShapeGeometry, "faceY" | "travel"> = {},
 ): Shape {
   let profile: ReturnType<typeof sampleProfile> | undefined;
 
-  function sampledProfile() {
+  function resolveProfile() {
     profile ??= sampleProfile(id === "circle" ? [1] : measureRadii(CONTOURS[id]));
     return profile;
   }
@@ -38,30 +38,30 @@ function presetShape(
     zoom: 1,
     shiftY: 0,
     get radii() {
-      return sampledProfile().radii;
+      return resolveProfile().radii;
     },
     get safeRadii() {
-      return sampledProfile().safeRadii;
+      return resolveProfile().safeRadii;
     },
   };
 }
 
 /** Built-in shapes. Each outline is sampled on first use. */
 const SHAPES: readonly Shape[] = [
-  presetShape("circle", DEFAULT_COLOR),
-  presetShape("triangle", "orange", { faceY: 0.09, travel: [0.51, 0.51] }),
-  presetShape("diamond", "green", { travel: [0.64, 0.57] }),
-  presetShape("squircle", "purple"),
-  presetShape("capsule", "pink", { travel: [0.74, 0.52] }),
-  presetShape("hexagon", "turquoise"),
-  presetShape("pebble", "brown"),
-  presetShape("cloud", "blue", { travel: [0.67, 0.61] }),
-  presetShape("droplet", "turquoise", { faceY: 0.06, travel: [0.57, 0.53] }),
-  presetShape("ghost", "purple", { faceY: -0.05, travel: [0.67, 0.64] }),
-  presetShape("spark", "red", { travel: [0.45, 0.41] }),
-  presetShape("pentagon", "pink", { faceY: 0.04, travel: [0.69, 0.63] }),
-  presetShape("octopus", "orange", { faceY: -0.06, travel: [0.61, 0.62] }),
-  presetShape("flower", "amber", { faceY: 0.01, travel: [0.4, 0.35] }),
+  createPresetShape("circle", DEFAULT_COLOR),
+  createPresetShape("triangle", "orange", { faceY: 0.09, travel: [0.51, 0.51] }),
+  createPresetShape("diamond", "green", { travel: [0.64, 0.57] }),
+  createPresetShape("squircle", "purple"),
+  createPresetShape("capsule", "pink", { travel: [0.74, 0.52] }),
+  createPresetShape("hexagon", "turquoise"),
+  createPresetShape("pebble", "brown"),
+  createPresetShape("cloud", "blue", { travel: [0.67, 0.61] }),
+  createPresetShape("droplet", "turquoise", { faceY: 0.06, travel: [0.57, 0.53] }),
+  createPresetShape("ghost", "purple", { faceY: -0.05, travel: [0.67, 0.64] }),
+  createPresetShape("spark", "red", { travel: [0.45, 0.41] }),
+  createPresetShape("pentagon", "pink", { faceY: 0.04, travel: [0.69, 0.63] }),
+  createPresetShape("octopus", "orange", { faceY: -0.06, travel: [0.61, 0.62] }),
+  createPresetShape("flower", "amber", { faceY: 0.01, travel: [0.4, 0.35] }),
 ];
 
 /** Resolve built-in IDs without sampling unused contours. */

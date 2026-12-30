@@ -40,9 +40,9 @@ const speak = createStateClip({
     );
     rig.liftEyes(OPENING.lift * opening + ENDING.lift * ending);
 
-    const previewBlink = rig.blinkWeight({ at: 2.28, duration: PREVIEW_BLINK });
+    const previewBlink = rig.blinkWeightFor({ at: 2.28, duration: PREVIEW_BLINK });
     const liveBlink =
-      (1 - level) * rig.blinkWeight({ at: 4.02, duration: LIVE_BLINK, period: LIVE_PERIOD });
+      (1 - level) * rig.blinkWeightFor({ at: 4.02, duration: LIVE_BLINK, period: LIVE_PERIOD });
     rig.shut(lerp(previewBlink, liveBlink, rig.input));
 
     // Keep the foot and the direction of lean stable across the pause.

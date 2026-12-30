@@ -6,7 +6,7 @@
 
 只需绘制时直接提供 `draw`。需要为设备初始化和释放资源时使用 `create`。两者必须且只能提供一个。可用 `name` 设置调试名称。设置 `contact: true` 可接收指针输入。
 
-省略 `defaults` 时返回 `MaterialValue`。提供 `defaults` 后返回 `CustomMaterial`，可用 `.with(patch)` 覆盖参数。切换参数时会复用渲染器和当前头像的实例。
+返回值为 `CustomMaterial`。提供类型为 `P` 的 `defaults` 后，返回 `CustomMaterial<P>`，可用 `.with(patch)` 覆盖参数。切换参数时会复用渲染器和当前头像的实例。
 
 TypeScript 会根据 `defaults` 推断参数类型。显式标注时，无参数的材质使用 `MaterialDefinition`，有参数的材质使用 `MaterialDefinition<P>`，并且必须提供类型为 `P` 的 `defaults`。
 
