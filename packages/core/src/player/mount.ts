@@ -2,7 +2,7 @@ import type { MaterialError } from "../materials/custom.js";
 import type { ActionDirection } from "../states/define.js";
 import { resolveAction } from "../states/index.js";
 import type { ActionValue } from "../states/index.js";
-import { warn } from "../warn.js";
+import { warnOnce } from "../warn.js";
 import { connectDevice } from "../webgl/device.js";
 import type { DeviceConnection } from "../webgl/device.js";
 import { resolveOptions, sameHeldFrame } from "./options.js";
@@ -107,7 +107,7 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions = {}): Mo
     }
     status = next;
     if (cause !== undefined) {
-      warn(String(cause));
+      warnOnce(String(cause));
     }
     options.onRenderStatus?.(next, cause);
   }
@@ -122,7 +122,7 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions = {}): Mo
         }
       });
     } else {
-      warn(String(error.cause));
+      warnOnce(String(error.cause));
     }
   }
 

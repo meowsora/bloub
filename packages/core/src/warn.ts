@@ -1,13 +1,12 @@
-// Native ESM has no development flag. Use it only when the host supplies one.
-const dev = (import.meta as ImportMeta & { env?: { DEV?: boolean } }).env?.DEV;
+/** Messages already logged across all avatar instances. */
 const warned = new Set<string>();
 
-/** Print each message once during development. */
-function warn(message: string) {
-  if (dev && !warned.has(message)) {
-    warned.add(message);
-    console.warn(`[Bloub] ${message}`);
+function warnOnce(message: string) {
+  if (warned.has(message)) {
+    return;
   }
+  warned.add(message);
+  console.warn(`[Bloub] ${message}`);
 }
 
-export { warn };
+export { warnOnce };
