@@ -12,6 +12,7 @@
 | posterAt     | 0        | Representative time in seconds, from 0 up to but excluding `duration`        |
 | follow       | false    | Allow [pointer tracking](/docs/gaze/#follow) when the player also enables it |
 | allowActions | true     | Accept one-shot gestures during this loop                                    |
+| voice        | {}       | [Response to live audio](#voice)                                             |
 | name         | custom   | Debugging label                                                              |
 
 ## pose [#pose]
@@ -34,3 +35,9 @@ For `move`, `scale` must be positive, `squash` greater than −1 and `ground` be
 ## Scheduled blinks [#blink]
 
 Only states expose `p.blink({ at, duration })`. Both values use seconds. Place the peak at `at` and keep the entire blink inside one cycle.
+
+## Voice [#voice]
+
+Set `voice.accent` to a built-in action ID to let the state use [timed emphasis](/docs/level/#speech). `voice: { accent: "nod" }` nods on stressed words like `speak`. The action peaks at each supplied time, and the state ignores repeated requests for it until it ends. Without an accent, the state ignores `speech`.
+
+`voice.rate` controls how quickly `p.level` follows the input, in inverse seconds. It defaults to 11, which follows phrases. Use 26 to follow syllables like `speak`.

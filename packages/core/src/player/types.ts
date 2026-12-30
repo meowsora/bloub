@@ -17,7 +17,7 @@ interface AvatarOptions {
   state?: StateValue | undefined;
   /** Normalized voice level. Each loop previews until its first input, then omissions fade to silence. */
   level?: number | undefined;
-  /** During speak, nod at the supplied audio times. */
+  /** Accent the supplied audio times. Used by speak and custom states with a voice accent. */
   speech?: SpeechTiming | undefined;
   /** Square CSS size in pixels. Defaults to 320. */
   size?: number | undefined;

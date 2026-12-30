@@ -41,6 +41,10 @@
 
 `engine.setLevel(level?, now?)` 设置 0 到 1 的[语音强度](/zh/docs/level/)。接入音量后调用 `engine.setLevel()`，音量会平滑降到零。时间默认为上一次采样的时刻。
 
+## setSpeech [#setspeech]
+
+`engine.setSpeech(speech?, now?)` 在 `speak` 或设置了[语音重音](/zh/docs/define-state/#voice)的自定义状态下，按[重音时间](/zh/docs/level/#speech)触发动作。每次采样前传入当前的音频播放位置。调用 `engine.setSpeech()` 会让当前的重音动作自然收尾，音量用 `setLevel` 单独控制。时间默认为上一次采样的时刻。
+
 ## sample [#sample]
 
 `engine.sample(now, size?)` 返回 [Frame](/zh/docs/frame/)。传入以 CSS 像素为单位的显示边长，可在姿态合成后校正眼形。`size` 必须是大于零的有限数值。已使用 `expressionAt` 校正时请省略尺寸。

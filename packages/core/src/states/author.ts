@@ -2,9 +2,9 @@ import type { Stance } from "../geometry/body.js";
 import { blendEyes, checkGap, patchEye, patchGaze } from "../geometry/face.js";
 import type { EyeShape, HeadGaze, ResolvedFace } from "../geometry/face.js";
 import { checkNumber } from "../validation.js";
-import { createActionClip, createStateClip } from "./define.js";
-import { CLIP } from "./index.js";
-import type { CustomAction, CustomState } from "./index.js";
+import { VOICE_RATE, createActionClip, createStateClip } from "./define.js";
+import { CLIP, resolveAction } from "./index.js";
+import type { ActionId, CustomAction, CustomState } from "./index.js";
 import type { ActionAppearance, Appearance, Performance } from "./poses.js";
 
 /** Default transition times in seconds. */
@@ -50,6 +50,8 @@ interface StateOptions {
   posterAt?: number;
   follow?: boolean;
   allowActions?: boolean;
+  /** Respond to live audio. The rate is in inverse seconds. An accent lets speech timing trigger it. */
+  voice?: { rate?: number; accent?: ActionId };
   /** Compute the loop pose from progress and p. Blending can sample the same progress more than once. */
   pose(progress: number, p: StatePose): void;
 }
@@ -141,6 +143,7 @@ function defineState({
   posterAt = 0,
   follow,
   allowActions,
+  voice: { rate = VOICE_RATE, accent } = {},
 }: StateOptions): CustomState {
   if (!(posterAt >= 0 && posterAt < duration)) {
     throw new RangeError("posterAt must be inside the loop");
@@ -151,6 +154,10 @@ function defineState({
     poster: posterAt / duration,
     follow,
     allowActions,
+    voice: {
+      rate: checkNumber(rate, "voice rate", Number.MIN_VALUE),
+      accent: accent && resolveAction(accent),
+    },
   });
   return { kind: "state", name, [CLIP]: clip };
 }

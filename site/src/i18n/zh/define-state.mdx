@@ -12,6 +12,7 @@
 | posterAt     | 0      | 代表帧时间，单位为秒，大于等于 0 且小于 `duration`    |
 | follow       | false  | 允许[指针跟随](/zh/docs/gaze/#follow)，播放器也需开启 |
 | allowActions | true   | 允许在循环中触发单次动作                              |
+| voice        | {}     | [对实时音频的响应](#voice)                            |
 | name         | custom | 调试名称                                              |
 
 ## pose [#pose]
@@ -34,3 +35,9 @@
 ## 定时眨眼 [#blink]
 
 只有持续状态提供 `p.blink({ at, duration })`。两个参数都以秒为单位。`at` 指定闭眼峰值时间，整次眨眼必须落在一个周期内。
+
+## 语音响应 [#voice]
+
+将 `voice.accent` 设为内置动作 ID，状态就能使用[重音点头](/zh/docs/level/#speech)。例如 `voice: { accent: "nod" }` 会像 `speak` 一样在重音处点头，动作幅度在指定时间达到最大。该动作结束前，状态会忽略重复触发它的请求。未设置 `accent` 的状态会忽略 `speech`。
+
+`voice.rate` 控制 `p.level` 跟随输入的速度，单位为每秒。默认值 11 适合跟随语句起伏。设为 26 时像 `speak` 一样跟随音节。

@@ -82,6 +82,7 @@ const engine: PackageGroup = {
     { id: "engine", values: "createEngine", types: "AvatarEngine" },
     { id: "engine", anchor: "engineoptions", types: "EngineOptions" },
     { id: "engine", anchor: "setlook", types: "Look" },
+    { id: "engine", anchor: "setspeech", types: "SpeechTiming" },
     { id: "expression-at", values: "expressionAt" },
     ...catalog,
     { id: "shapes", types: "Shape" },

@@ -14,7 +14,7 @@ import LevelDemo from "@/features/docs/examples/level";
 
 ## 重音点头 [#speech]
 
-在 `speak` 下可以给 `speech` 传入 `SpeechTiming`。每帧用音频播放位置更新 `time`，把重音词的时间按升序放进只读数组 `accents`。两者都从整段音频开头起算，单位为秒。
+在 `speak` 或设置了[语音重音](/zh/docs/define-state/#voice)的自定义状态下，可以给 `speech` 传入 `SpeechTiming`。每帧用音频播放位置更新 `time`，把重音词的时间按升序放进只读数组 `accents`。两者都从整段音频开头起算，单位为秒。
 
 只需跟随音量时，传入 `level` 即可。添加 `speech` 可以安排点头，不会改变音量响应速度。
 

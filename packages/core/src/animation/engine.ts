@@ -10,6 +10,8 @@ import { DEFAULT_STATE, resolveAction, resolveState } from "../states/index.js";
 import type { ActionValue, StateValue } from "../states/index.js";
 import { checkNumber } from "../validation.js";
 import { createPlaybackEngine } from "./playback.js";
+import { checkSpeech } from "./speech.js";
+import type { SpeechTiming } from "./speech.js";
 
 interface EngineOptions {
   /** Starting state. Defaults to idle. */
@@ -34,6 +36,8 @@ interface AvatarEngine {
   setLook(look?: Partial<Look>): void;
   /** Normalized input at the given time in seconds (default last sample). Omitting a live level fades to silence. */
   setLevel(level?: number, now?: number): void;
+  /** Accent stressed words in speaking states. Update the audio time before each sample (default last sample). */
+  setSpeech(speech?: SpeechTiming, now?: number): void;
   /** Optional CSS canvas size applies optical correction to the final pose. */
   sample(now: number, size?: number): Frame;
 }
@@ -54,6 +58,7 @@ function createEngine({
 
   // A headless clock keeps its last input until the next setLevel call.
   let level: number | undefined;
+  let speech: SpeechTiming | undefined;
   return {
     setState: (value, time) =>
       engine.setState(resolveState(value), checkNumber(time, "time"), level),
@@ -78,6 +83,10 @@ function createEngine({
       }
       engine.setLevel(value, checkNumber(time, "time"));
       level = value;
+    },
+    setSpeech(value, time = sampledAt) {
+      speech = value && checkSpeech(value, speech);
+      engine.setSpeech(speech, checkNumber(time, "time"));
     },
     sample(time, size) {
       if (size !== undefined) {

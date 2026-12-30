@@ -1,5 +1,6 @@
 export { createEngine } from "./animation/engine.js";
 export type { AvatarEngine, EngineOptions } from "./animation/engine.js";
+export type { SpeechTiming } from "./animation/speech.js";
 
 export { COLORS, DEFAULT_COLOR, defineColor } from "./catalog/colors.js";
 export type {

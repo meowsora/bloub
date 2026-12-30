@@ -82,8 +82,8 @@ bottom of the live loop. Both fits include the same pointer translation and tilt
 inherit the loop's grounding. Numeric targets ease in and out with the gesture.
 Custom actions reach their ground target independently of body takeover.
 
-A state's `voice` declares the rate of its level filter and an optional accent gesture. Only
-`speak` declares an accent.
+A state's `voice` declares the rate of its level filter and an optional accent gesture. Both
+`speak` and custom states can use timed emphasis, in the player and the headless engine.
 `animation/speech.ts` compares the audio clock with sorted accent times. Timed accents use
 the same clock through recovery. Ordinary gestures and the loop keep their display clock.
 Ignore backward clock corrections up to 1/30 s. Larger rewinds start a new pass. A forward

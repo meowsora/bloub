@@ -14,7 +14,7 @@ Starting a state without `level` plays a simulated rhythm. After the first level
 
 ## Timed emphasis [#speech]
 
-During `speak`, pass an optional `SpeechTiming` to `speech`. Update `time` from the audio position each frame. Provide the stressed words in `accents` as an immutable array of increasing timestamps. Both use seconds from the start of the utterance.
+During `speak` or a custom state with a [voice accent](/docs/define-state/#voice), pass an optional `SpeechTiming` to `speech`. Update `time` from the audio position each frame. Provide the stressed words in `accents` as an immutable array of increasing timestamps. Both use seconds from the start of the utterance.
 
 Use `level` alone for amplitude. Adding `speech` schedules nods without changing the amplitude response.
 

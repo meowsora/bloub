@@ -41,6 +41,10 @@ Import the engine from `@meowsora/bloub-core` in any framework. To display an av
 
 `engine.setLevel(level?, now?)` sets [voice level](/docs/level/) from 0 to 1. Calling `engine.setLevel()` after live input fades to silence. Time defaults to the last sample.
 
+## setSpeech [#setspeech]
+
+`engine.setSpeech(speech?, now?)` places [accents](/docs/level/#speech) on stressed words during `speak` or a custom state with a [voice accent](/docs/define-state/#voice). Pass the current audio position before each sample. Calling `engine.setSpeech()` finishes the current accent. Use `setLevel` to fade the voice. Time defaults to the last sample.
+
 ## sample [#sample]
 
 `engine.sample(now, size?)` returns a [Frame](/docs/frame/). Pass the displayed side length in CSS pixels to correct eye size after the pose is composed. `size` must be positive and finite. Omit it if you already applied `expressionAt`.

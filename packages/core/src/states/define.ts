@@ -129,5 +129,5 @@ function createActionClip<Id extends string>(
   return createClip(source, false);
 }
 
-export { createActionClip, createStateClip };
+export { VOICE_RATE, createActionClip, createStateClip };
 export type { ActionClip, ActionDirection, StateClip };

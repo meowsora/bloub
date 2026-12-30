@@ -2,7 +2,12 @@ import { expect, test } from "vitest";
 
 import { createEnvelope } from "../../packages/core/src/animation/envelope.js";
 import { advanceSpeech } from "../../packages/core/src/animation/speech.js";
-import { ACTIONS, defineExpression } from "../../packages/core/src/index.js";
+import {
+  ACTIONS,
+  createEngine,
+  defineExpression,
+  defineState,
+} from "../../packages/core/src/index.js";
 import { flat } from "../../packages/core/src/player/index.js";
 import { resolveOptions } from "../../packages/core/src/player/options.js";
 import { createSampler } from "../../packages/core/src/player/sampler.js";
@@ -81,4 +86,39 @@ test("a manual gesture takes priority over a word accent on the same frame", () 
   sampler.sample(speech(1), 1000, null, { action: resolveAction("hop"), direction: undefined });
   const jump = sampler.sample(speech(1), 1400, null, undefined);
   expect(jump.transform.y).toBeLessThan(rest.transform.y - 0.1);
+});
+
+test("a custom state with a voice accent nods on the stressed word", () => {
+  const pose = () => undefined;
+  const speaking = defineState({ duration: 1, voice: { accent: "nod" }, pose });
+  const silent = defineState({ duration: 1, pose });
+  const [avatar, still] = [speaking, silent].map((state) => createEngine({ state, face }));
+  const rest = still!.sample(0);
+
+  for (const engine of [avatar!, still!]) {
+    engine.setSpeech({ time: 0, accents: [1] }, 0);
+    engine.setSpeech({ time: 1, accents: [1] }, 1);
+  }
+  expect(avatar!.sample(1).transform.scaleX).toBeGreaterThan(rest.transform.scaleX);
+  expect(still!.sample(1)).toEqual(rest);
+});
+
+test("the headless engine and the player place accents identically", () => {
+  const engine = createEngine({ state: "speak" });
+  const sampler = createSampler();
+  engine.setLevel(0, 0);
+  for (const time of [0, 0.4, 0.7, 0.9, 1, 1.2, 1.5]) {
+    engine.setSpeech({ time, accents: [1] }, time);
+    expect(engine.sample(time, 320)).toEqual(
+      sampler.sample(speech(time), time * 1000, null, undefined),
+    );
+  }
+});
+
+test("speech timing and the voice rate are validated at the boundary", () => {
+  const engine = createEngine({ state: "speak" });
+  expect(() => engine.setSpeech({ time: 0, accents: [1, 0.5] })).toThrow(RangeError);
+  expect(() => defineState({ duration: 1, voice: { rate: 0 }, pose: () => undefined })).toThrow(
+    RangeError,
+  );
 });
