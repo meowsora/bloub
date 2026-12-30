@@ -1,4 +1,4 @@
-import type { SurfaceFactory, SurfaceErrorPhase } from "../webgl/surface.js";
+import type { SurfaceErrorPhase, SurfaceFactory } from "../webgl/surface.js";
 
 /** Keep the WebGL factory out of the public material API. */
 const SURFACE = Symbol("material");

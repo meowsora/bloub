@@ -14,11 +14,11 @@ const MAX_EYE_GAP = 2;
 /** Time in seconds for a shape, expression or resting gaze change. */
 const APPEARANCE_DURATION = 0.3;
 
-/** Radians per turn. Supplies TAU in webgl/shaders/body.frag.ts, materials/outline.glsl.ts and materials/plush/shaders/common.glsl.ts. */
+/** Radians per turn. Supplies TAU in webgl/shaders/radial.glsl.ts and materials/plush/shaders/common.glsl.ts. */
 const TAU = Math.PI * 2;
 
 /**
- * Sample count for RADIAL_SAMPLES in webgl/shaders/body.frag.ts and SAMPLE_COUNT in materials/outline.glsl.ts.
+ * Radii per outline. Supplies RADIAL_SAMPLES in webgl/shaders/radial.glsl.ts.
  * Index wrapping requires a power of two. Each vec4 holds four radii.
  */
 const RADIAL_SAMPLES = 512;

@@ -1,5 +1,5 @@
 import { MAX_EYE_GAP } from "../constants.js";
-import { createFace, eye, eyePair, opticalFace } from "../geometry/face.js";
+import { eye, eyePair, opticalFace } from "../geometry/face.js";
 import type { EyeShape, Face, HeadGaze, ResolvedEye, ResolvedFace } from "../geometry/face.js";
 import { checkNumber } from "../validation.js";
 
@@ -13,28 +13,22 @@ interface Expression extends Face {
 
 /** Resting gaze in degrees, center spacing and eye dimensions in reference radii. */
 const expressions = [
-  { id: "natural", ...createFace([12, 8, -4], 0.535, eyePair(0.216, 0.453)) },
-  { id: "focus", ...createFace([0, -5, 0], 0.45, eyePair(0.245, 0.218, 0, 0, 0.005, 0.84)) },
-  {
-    id: "curious",
-    ...createFace([11, 11, -7], 0.605, [
-      eye(0.366, 0.51, 0, 0, 0, 0.66),
-      eye(0.195, 0.245, 0, 0, -0.055, 0.78),
-    ]),
-  },
-  {
-    id: "unsure",
-    ...createFace([-5, 0, 3], 0.584, [
-      eye(0.397, 0.142, -18, 0, -0.109),
-      eye(0.244, 0.382, 0, 0, 0.058, 0.25),
-    ]),
-  },
-  { id: "smile", ...createFace([0, 3, 0], 0.674, eyePair(0.478, 0.134, 0, 0.108, -0.072)) },
-  { id: "surprise", ...createFace([0, 3, 0], 0.762, eyePair(0.422, 0.422, 0, 0, 0.04, 1)) },
-  { id: "concern", ...createFace([0, -12, 0], 0.588, eyePair(0.42, 0.15, -34, -0.022, 0.06)) },
-  { id: "firm", ...createFace([0, 1, 0], 0.732, eyePair(0.422, 0.16, 33, 0, 0.03)) },
-  { id: "drowsy", ...createFace([-5, -10, 5], 0.644, eyePair(0.42, 0.144, 0, -0.05, 0.115)) },
-] as const;
+  preset("natural", [12, 8, -4], 0.535, eyePair(0.216, 0.453)),
+  preset("focus", [0, -5, 0], 0.45, eyePair(0.245, 0.218, 0, 0, 0.005, 0.84)),
+  preset("curious", [11, 11, -7], 0.605, [
+    eye(0.366, 0.51, 0, 0, 0, 0.66),
+    eye(0.195, 0.245, 0, 0, -0.055, 0.78),
+  ]),
+  preset("unsure", [-5, 0, 3], 0.584, [
+    eye(0.397, 0.142, -18, 0, -0.109),
+    eye(0.244, 0.382, 0, 0, 0.058, 0.25),
+  ]),
+  preset("smile", [0, 3, 0], 0.674, eyePair(0.478, 0.134, 0, 0.108, -0.072)),
+  preset("surprise", [0, 3, 0], 0.762, eyePair(0.422, 0.422, 0, 0, 0.04, 1)),
+  preset("concern", [0, -12, 0], 0.588, eyePair(0.42, 0.15, -34, -0.022, 0.06)),
+  preset("firm", [0, 1, 0], 0.732, eyePair(0.422, 0.16, 33, 0, 0.03)),
+  preset("drowsy", [-5, -10, 5], 0.644, eyePair(0.42, 0.144, 0, -0.05, 0.115)),
+];
 /** Fixed camera angles in degrees, shared by every expression using the same view. */
 const views = {
   center: { yaw: 0, pitch: 0, roll: 0 },
@@ -48,11 +42,9 @@ const EXPRESSIONS: readonly Expression[] = expressions;
 const DEFAULT_EXPRESSION = "natural" satisfies ExpressionId;
 
 /** A raw Face may carry unrelated application IDs. Only catalog IDs select a motion profile. */
-const presets = new Map<unknown, { face: Expression & ResolvedFace; style: Style }>(
-  expressions.map((face) => [face.id, { face, style: { preset: face.id, blink: undefined } }]),
+const presets = new Map<unknown, Expression & ResolvedFace>(
+  expressions.map((face) => [face.id, face]),
 );
-/** Motion used by plain face geometry. */
-const natural = presets.get(DEFAULT_EXPRESSION)!;
 /** Resolve each read-only face once, including copies with new eyes. */
 const resolvedFaces = new WeakMap<Face, ResolvedFace>();
 
@@ -84,7 +76,7 @@ interface ExpressionOptions {
 
 interface Style extends MotionStyle {
   readonly preset: ExpressionId;
-  readonly blink: Blink | undefined;
+  readonly blink?: Blink | undefined;
 }
 
 interface CustomExpression extends ResolvedFace {
@@ -92,13 +84,29 @@ interface CustomExpression extends ResolvedFace {
   readonly [STYLE]: Style;
 }
 
-/** Plain faces use the natural motion profile. */
-function styleOf(face: Face & { readonly [STYLE]?: Style; readonly id?: unknown }): Style {
-  return face[STYLE] ?? (presets.get(face.id) ?? natural).style;
+function preset<Id extends string>(
+  id: Id,
+  [yaw, pitch, roll]: readonly [number, number, number],
+  gap: number,
+  eyes: ResolvedFace["eyes"],
+) {
+  return { id, gaze: { yaw, pitch, roll }, gap, eyes };
 }
 
-function validGaze({ yaw, pitch, roll }: HeadGaze) {
-  return Number.isFinite(yaw) && Number.isFinite(pitch) && Number.isFinite(roll);
+/** Plain faces use the natural motion profile. */
+function styleOf(face: Face & { readonly [STYLE]?: Style; readonly id?: unknown }): Style {
+  return face[STYLE] ?? { preset: presets.get(face.id)?.id ?? DEFAULT_EXPRESSION };
+}
+
+function checkGaze(gaze: HeadGaze): HeadGaze {
+  checkNumber(gaze.yaw, "yaw");
+  checkNumber(gaze.pitch, "pitch");
+  checkNumber(gaze.roll, "roll");
+  return gaze;
+}
+
+function checkGap(gap: number) {
+  return checkNumber(gap, "gap", Number.MIN_VALUE, MAX_EYE_GAP);
 }
 
 /** Read the declared fields once so the result can be used as plain pose data. */
@@ -116,32 +124,23 @@ function patchEye(base: EyeShape, patch: Partial<EyeShape> = {}): ResolvedEye {
 
 function patchGaze(base: HeadGaze, patch: Partial<HeadGaze>): HeadGaze {
   const { yaw = base.yaw, pitch = base.pitch, roll = base.roll } = patch;
-  const result = { yaw, pitch, roll };
-  if (!validGaze(result)) {
-    throw new RangeError("Expected finite gaze angles");
-  }
-  return result;
+  return checkGaze({ yaw, pitch, roll });
 }
 
 function resolveExpression(value: ExpressionValue): ResolvedFace {
   if (typeof value === "string") {
-    return presets.get(value)!.face;
+    return presets.get(value)!;
   }
   const cached = resolvedFaces.get(value);
   if (cached) {
     return cached;
   }
   const { gaze, gap, eyes } = value;
-  if (!(gap > 0 && gap <= MAX_EYE_GAP) || !validGaze(gaze)) {
-    throw new RangeError("Invalid expression geometry");
-  }
-  const preset = "id" in value && presets.get(value.id);
+  const id = "id" in value && presets.get(value.id)?.id;
   const face: ResolvedFace = {
-    ...(STYLE in value
-      ? { name: value.name, [STYLE]: value[STYLE] }
-      : preset && { id: preset.face.id }),
-    gaze,
-    gap,
+    ...(STYLE in value ? { name: value.name, [STYLE]: value[STYLE] } : id && { id }),
+    gaze: checkGaze(gaze),
+    gap: checkGap(gap),
     eyes: [patchEye(eyes[0]), patchEye(eyes[1])],
   };
   resolvedFaces.set(value, face);
@@ -161,24 +160,19 @@ function defineExpression({
 }: ExpressionOptions): CustomExpression {
   const base = resolveExpression(from);
   const inherited = styleOf(base);
-  if (motion?.durationScale !== undefined) {
-    checkNumber(motion.durationScale, "durationScale", Number.MIN_VALUE);
-  }
-  if (motion?.amplitude !== undefined) {
-    checkNumber(motion.amplitude, "amplitude", 0);
-  }
-
-  function adjust(shape: ResolvedEye, patch?: Partial<EyeShape>) {
-    const shared = both ? patchEye(shape, both) : shape;
-    return patch ? patchEye(shared, patch) : shared;
-  }
+  const style = { ...inherited, ...motion, blink: blink ?? inherited.blink };
+  checkNumber(style.durationScale ?? 1, "durationScale", Number.MIN_VALUE);
+  checkNumber(style.amplitude ?? 1, "amplitude", 0);
 
   const result: CustomExpression = {
     name,
-    [STYLE]: { ...inherited, ...motion, blink: blink ?? inherited.blink },
+    [STYLE]: style,
     gaze: gaze ? patchGaze(base.gaze, gaze) : base.gaze,
-    gap: checkNumber(gap ?? base.gap, "gap", Number.MIN_VALUE, MAX_EYE_GAP),
-    eyes: [adjust(base.eyes[0], left), adjust(base.eyes[1], right)],
+    gap: checkGap(gap ?? base.gap),
+    eyes: [
+      patchEye(patchEye(base.eyes[0], both), left),
+      patchEye(patchEye(base.eyes[1], both), right),
+    ],
   };
   resolvedFaces.set(result, result);
   return result;
@@ -218,6 +212,7 @@ export {
   defineExpression,
   resolveExpression,
   styleOf,
+  checkGap,
   patchEye,
   patchGaze,
 };

@@ -111,9 +111,7 @@ function createSampler(idleOffset = 0) {
     if (!paused) {
       engine.setLevel(level, clock);
       speech = advanceSpeech(timing, face, speech);
-      if (speech || previous?.speech) {
-        engine.syncAccent(clock, speech?.time, gesture ? undefined : speech?.start);
-      }
+      engine.syncAccent(clock, speech?.time, gesture ? undefined : speech?.start);
     }
     const frame = engine.sample(clock, size, gesture?.action, gesture?.direction);
     live = { engine, scene, attention, speech };

@@ -44,10 +44,6 @@ float distanceToPath(vec2 position, out vec2 normal) {
   normal = dist > MIN_NORMAL_LENGTH ? delta / dist : vec2(1.0, 0.0);
   return signedDistance;
 }
-
-float distanceToPath(out vec2 normal) {
-  return distanceToPath(p, normal);
-}
 `;
 
 const pathFragment =
@@ -55,7 +51,7 @@ const pathFragment =
   /* glsl */ `
 void main() {
   vec2 normal;
-  float signedDistance = distanceToPath(normal);
+  float signedDistance = distanceToPath(p, normal);
   float pixel = length(vec2(dot(normal, dFdx(p)), dot(normal, dFdy(p))));
   float w = ANTIALIAS_HALF_WIDTH * max(pixel, MIN_PIXEL_WIDTH);
   result = vec4(tint, 1.) * (1.0 - smoothstep(-w, w, signedDistance));

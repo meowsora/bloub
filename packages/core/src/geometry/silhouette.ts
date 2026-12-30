@@ -14,6 +14,11 @@ interface Silhouette {
 
 /** Body sample angles in radians, clockwise from the positive x-axis. */
 const SAMPLE_ANGLES = Array.from({ length: RADIAL_SAMPLES }, (_, i) => (i / RADIAL_SAMPLES) * TAU);
+/** Unit vector for each sample angle. */
+const DIRECTIONS: readonly Point[] = SAMPLE_ANGLES.map((angle) => ({
+  x: Math.cos(angle),
+  y: Math.sin(angle),
+}));
 
 /** Interpolate the radius between the two nearest samples. */
 function radiusAt(radii: readonly number[], angle: number): number {
@@ -29,5 +34,5 @@ function blendRadii(from: readonly number[], to: readonly number[], t: number): 
   return to.map((radius, i) => lerp(from[i]!, radius, t));
 }
 
-export { SAMPLE_ANGLES, radiusAt, blendRadii };
+export { SAMPLE_ANGLES, DIRECTIONS, radiusAt, blendRadii };
 export type { Point, Silhouette };

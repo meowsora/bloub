@@ -66,19 +66,9 @@ function eyePair(
   width: number,
   height: number,
   tilt = 0,
-  bend = 0,
-  dy = 0,
-  oval = 0,
+  ...rest: [bend?: number, dy?: number, oval?: number]
 ): ResolvedFace["eyes"] {
-  return [eye(width, height, tilt, bend, dy, oval), eye(width, height, -tilt, bend, dy, oval)];
-}
-
-function createFace(
-  [yaw, pitch, roll]: readonly [number, number, number],
-  gap: number,
-  eyes: ResolvedFace["eyes"],
-): ResolvedFace {
-  return { gaze: { yaw, pitch, roll }, gap, eyes };
+  return [eye(width, height, tilt, ...rest), eye(width, height, -tilt, ...rest)];
 }
 
 function blendEyes(from: ResolvedEye, to: ResolvedEye, t: number): ResolvedEye {
@@ -101,14 +91,6 @@ function blendGaze(from: HeadGaze, to: HeadGaze, t: number): HeadGaze {
   };
 }
 
-function blendFaces(from: ResolvedFace, to: ResolvedFace, t: number): ResolvedFace {
-  return {
-    gaze: blendGaze(from.gaze, to.gaze, t),
-    gap: lerp(from.gap, to.gap, t),
-    eyes: [blendEyes(from.eyes[0], to.eyes[0], t), blendEyes(from.eyes[1], to.eyes[1], t)],
-  };
-}
-
 /** Enlarge the full eye and favor thickness over span on wide lids. */
 function opticalFace(base: ResolvedFace, size: number): ResolvedFace {
   const weight = sizeWeight(size, EYE_MID_SIZE, EYE_SLOPE);
@@ -126,10 +108,9 @@ function opticalFace(base: ResolvedFace, size: number): ResolvedFace {
     const arc = ease(width - height, 0, ARC_SPAN) * ease(Math.abs(bend), 0, ARC_RISE);
     const thickened = height * (1 + gain) + extra * (1 - ARC_RELIEF * arc);
     const chord = Math.max(0, width - height);
-    const span = lerp(widened, thickened + chord, arc);
     return {
       ...shape,
-      width: span,
+      width: lerp(widened, thickened + chord, arc),
       height: thickened,
       bend: bend * lerp(scaleX, 1, arc),
     };
@@ -145,5 +126,5 @@ function opticalFace(base: ResolvedFace, size: number): ResolvedFace {
   };
 }
 
-export { eye, eyePair, createFace, blendEyes, blendGaze, blendFaces, opticalFace };
+export { eye, eyePair, blendEyes, blendGaze, opticalFace };
 export type { EyeShape, HeadGaze, Face, ResolvedFace, ResolvedEye };

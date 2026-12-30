@@ -13,7 +13,6 @@ const idle = createStateClip({
   id: "idle",
   duration: 7.6,
   morph: 0.3,
-  poster: 0,
   follow: true,
   pose(_progress, frame) {
     const breath = 0.62 * frame.wave(0, 2) + 0.38 * frame.wave(0, 3);

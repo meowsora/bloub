@@ -1,5 +1,6 @@
 import { STANDARD_TRAVEL } from "../constants.js";
 import { lerp } from "../math.js";
+import { checkNumber } from "../validation.js";
 import { radialProfile } from "./profiles.js";
 import { blendRadii } from "./silhouette.js";
 
@@ -19,41 +20,18 @@ interface ShapeGeometry {
 
 type FittedShape = Required<ShapeGeometry>;
 
-function validateRadii(name: string, values: readonly number[]) {
-  if (values.length === 0) {
-    throw new RangeError(`${name} must contain at least one radius`);
-  }
-  for (const value of values) {
-    if (!Number.isFinite(value) || value < 0) {
-      throw new RangeError(`${name} must contain finite, nonnegative radii`);
-    }
-  }
-}
-
 function fitShape(shape: ShapeGeometry): FittedShape {
   const { radii, safeRadii, zoom, shiftY, faceY = 0, travel = STANDARD_TRAVEL } = shape;
-  validateRadii("radii", radii);
-  if (safeRadii !== undefined) {
-    validateRadii("safeRadii", safeRadii);
-  }
-  if (![zoom, shiftY, faceY, travel[0], travel[1]].every(Number.isFinite)) {
-    throw new RangeError("Shape zoom, shiftY, faceY and travel must be finite");
-  }
-
-  if (zoom <= 0) {
-    throw new RangeError("Shape must have positive zoom");
-  }
-  return { ...radialProfile(radii, safeRadii), zoom, shiftY, faceY, travel: [...travel] };
+  return {
+    ...radialProfile(radii, safeRadii),
+    zoom: checkNumber(zoom, "zoom", Number.MIN_VALUE),
+    shiftY: checkNumber(shiftY, "shiftY"),
+    faceY: checkNumber(faceY, "faceY"),
+    travel: [checkNumber(travel[0], "travel"), checkNumber(travel[1], "travel")],
+  };
 }
 
 function blendShapes(from: FittedShape, to: FittedShape, t: number): FittedShape {
-  if (from === to || t === 0) {
-    return from;
-  }
-  if (t === 1) {
-    return to;
-  }
-
   return {
     radii: blendRadii(from.radii, to.radii, t),
     safeRadii: blendRadii(from.safeRadii, to.safeRadii, t),

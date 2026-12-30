@@ -43,31 +43,16 @@ function advanceSpeech(
   if (!input || input.ended) {
     return undefined;
   }
-  const { accents } = input;
   const continuing = previous && input.time >= previous.time - CLOCK_TOLERANCE;
   const time = continuing ? Math.max(previous.time, input.time) : input.time;
   const consumed = continuing ? previous.consumed : -1;
-  const lead = NOD.posterFor(face);
-  let low = 0;
-  let high = accents.length;
-  while (low < high) {
-    const mid = Math.floor((low + high) / 2);
-    const at = accents[mid]!;
-    if (at < time || at <= consumed) {
-      low = mid + 1;
-    } else {
-      high = mid;
-    }
+  const next = input.accents.find((at) => at >= time && at > consumed) ?? Infinity;
+  const onset = next - NOD.posterFor(face);
+  if (onset > time) {
+    return { time, consumed, start: undefined };
   }
-
-  const next = accents[low];
-  if (next !== undefined && next - lead <= time) {
-    // A new utterance or a late cue must begin at rest, even without a full lead-in.
-    const onset = next - lead;
-    const start = previous && previous.time <= onset ? onset : time;
-    return { time, consumed: next, start };
-  }
-  return { time, consumed, start: undefined };
+  // A new utterance or a late cue must begin at rest, even without a full lead-in.
+  return { time, consumed: next, start: previous && previous.time <= onset ? onset : time };
 }
 
 export { advanceSpeech, resolveSpeech };

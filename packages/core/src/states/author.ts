@@ -1,5 +1,4 @@
-import { patchEye, patchGaze } from "../catalog/expressions.js";
-import { MAX_EYE_GAP } from "../constants.js";
+import { checkGap, patchEye, patchGaze } from "../catalog/expressions.js";
 import type { Stance } from "../geometry/body.js";
 import { blendEyes } from "../geometry/face.js";
 import type { EyeShape, HeadGaze, ResolvedFace } from "../geometry/face.js";
@@ -88,21 +87,26 @@ function weight(n: number) {
   return checkNumber(n, "weight", 0, 1);
 }
 
-function source<T extends object, Input extends Appearance>(
+/** Adapt an authored callback to a clip. The declared pose type hides the other kind's extras. */
+function source(
   duration: number,
-  handler: (progress: number, tools: MotionPose & T) => void,
-  extras: (frame: Performance, input: Input) => T,
+  handler: (progress: number, tools: StatePose & ActionPose) => void,
 ) {
   checkNumber(duration, "duration", Number.MIN_VALUE);
 
-  function pose(progress: number, frame: Performance, input: Input) {
+  function pose(
+    progress: number,
+    frame: Performance,
+    { direction = 1 }: Appearance & Partial<Pick<ActionAppearance, "direction">>,
+  ) {
     let movement: Partial<Stance> | undefined;
-    const tools: MotionPose & T = {
-      ...extras(frame, input),
+    handler(progress, {
       level: frame.level,
       input: frame.input,
       wave: frame.wave,
       bump: frame.bump,
+      blink: frame.scheduleBlink,
+      direction,
       get gaze() {
         return frame.gaze;
       },
@@ -113,13 +117,10 @@ function source<T extends object, Input extends Appearance>(
         return frame.gap;
       },
       set gap(value) {
-        frame.gap = checkNumber(value, "gap", Number.MIN_VALUE, MAX_EYE_GAP);
+        frame.gap = checkGap(value);
       },
       move(fields) {
-        const { squash = 0, scale = 1, ground = 0 } = fields;
-        if (squash <= -1 || scale <= 0 || ground < 0 || ground > 1) {
-          throw new RangeError("Invalid body movement in pose()");
-        }
+        checkNumber(fields.ground ?? 0, "ground", 0, 1);
         movement = { ...movement, ...fields };
       },
       aim(target, amount = 1) {
@@ -136,9 +137,7 @@ function source<T extends object, Input extends Appearance>(
       close(side, amount) {
         frame.shut(weight(amount), EYE_INDEX[side]);
       },
-    };
-
-    handler(progress, tools);
+    });
     if (movement) {
       // An explicit ground target is independent of body takeover.
       frame.move(movement, 1);
@@ -157,12 +156,11 @@ function defineState({
   follow,
   allowActions,
 }: StateOptions): CustomState {
-  const base = source(duration, pose, (frame) => ({ blink: frame.scheduleBlink }));
   if (!(posterAt >= 0 && posterAt < duration)) {
     throw new RangeError("posterAt must be inside the loop");
   }
   const clip = createStateClip({
-    ...base,
+    ...source(duration, pose),
     morph: checkNumber(enter, "enter", 0),
     poster: posterAt / duration,
     follow,
@@ -186,8 +184,7 @@ function defineAction({
     checkNumber(protectBlink.tail ?? 0, "tail", 0);
   }
   const clip = createActionClip({
-    ...source(duration, pose, (_, action: ActionAppearance) => ({ direction: action.direction })),
-    poster: 0,
+    ...source(duration, pose),
     morph: checkNumber(handoff, "handoff", 0),
     direction,
     adapt,

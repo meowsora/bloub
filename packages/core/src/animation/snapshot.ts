@@ -1,7 +1,7 @@
 import type { Frame } from "../drawing.js";
-import { bodyMotion } from "../geometry/body.js";
+import { fitBody } from "../geometry/body.js";
 import type { Lean } from "../geometry/body.js";
-import { blendFaces, opticalFace } from "../geometry/face.js";
+import { blendEyes, blendGaze, opticalFace } from "../geometry/face.js";
 import type { HeadGaze } from "../geometry/face.js";
 import { fitEyes } from "../geometry/projection.js";
 import type { FittedShape } from "../geometry/shape.js";
@@ -24,17 +24,12 @@ function capturePose(pose: Pose, reference: HeadGaze): CapturedPose {
 }
 
 function blendPoses(from: Pose, to: Pose, t: number): Pose {
-  if (t === 0) {
-    return from;
-  }
-  if (t === 1) {
-    return to;
-  }
-
   const a = from.stance;
   const b = to.stance;
   return {
-    ...blendFaces(from, to, t),
+    gaze: blendGaze(from.gaze, to.gaze, t),
+    gap: lerp(from.gap, to.gap, t),
+    eyes: [blendEyes(from.eyes[0], to.eyes[0], t), blendEyes(from.eyes[1], to.eyes[1], t)],
     stance: {
       x: lerp(a.x, b.x, t),
       y: lerp(a.y, b.y, t),
@@ -48,11 +43,7 @@ function blendPoses(from: Pose, to: Pose, t: number): Pose {
 
 /** Fit once, after composing the loop, expression and gesture at this time. */
 function renderFrame(pose: Pose, shape: FittedShape, size?: number, lean?: Lean): Frame {
-  const transform = bodyMotion(shape, pose.stance, lean);
-  if (!Object.values(transform).every(Number.isFinite)) {
-    throw new RangeError("Body transform must be finite");
-  }
-
+  const { transform } = fitBody(shape, pose.stance, lean);
   // Size the blended pose before projection so resizing preserves active gestures.
   const face =
     size === undefined

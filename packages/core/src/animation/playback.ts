@@ -1,5 +1,5 @@
 import { APPEARANCE_DURATION } from "../constants.js";
-import { footOffset } from "../geometry/body.js";
+import { fitBody } from "../geometry/body.js";
 import type { Lean } from "../geometry/body.js";
 import { blendGaze } from "../geometry/face.js";
 import type { HeadGaze, ResolvedFace } from "../geometry/face.js";
@@ -11,6 +11,7 @@ import { NATURAL_LOOK } from "../states/gaze.js";
 import type { Look } from "../states/gaze.js";
 import { resolveAction } from "../states/index.js";
 import { createLoop } from "./loop.js";
+import type { Departure } from "./loop.js";
 import { blendPoses, capturePose, renderFrame } from "./snapshot.js";
 import type { CapturedPose } from "./snapshot.js";
 import { appearanceWeight, createTween } from "./tween.js";
@@ -23,10 +24,6 @@ interface PlaybackOptions {
   readonly now?: number;
   readonly idleOffset?: number;
 }
-
-type Loop = ReturnType<typeof createLoop>;
-
-type Departure = ReturnType<Loop["leave"]> | { snapshot: CapturedPose; hasGesture: boolean };
 
 /** Animate the old expression until a second change interrupts the blend. */
 interface ExpressionFade {
@@ -63,10 +60,6 @@ function createPlaybackEngine(options: PlaybackOptions) {
     return now < active.morphEnd ? departure : undefined;
   }
 
-  function hasCapturedGesture(outgoing: typeof departure) {
-    return !!outgoing && "snapshot" in outgoing && outgoing.hasGesture;
-  }
-
   function gestureAt(now: number) {
     return gesture && (gesture.audioTime ?? now) < gesture.startedAt + gesture.duration
       ? gesture
@@ -94,8 +87,7 @@ function createPlaybackEngine(options: PlaybackOptions) {
     if (!previous) {
       return arriving;
     }
-    const leaving =
-      "snapshot" in previous ? previous.snapshot(arriving.gaze) : previous.pose(now, input);
+    const leaving = previous.pose(arriving.gaze, now, input);
     return blendPoses(leaving, arriving, ease(now, active.startedAt, active.morphEnd));
   }
 
@@ -129,7 +121,7 @@ function createPlaybackEngine(options: PlaybackOptions) {
     const phase = elapsed / duration;
     const accent = clip.pose(phase * clip.duration, {
       ...base,
-      footOffset: () => footOffset(silhouette, base.stance, lean),
+      footOffset: () => fitBody(silhouette, base.stance, lean).footOffset,
       look,
       direction,
       character: action.character,
@@ -169,13 +161,10 @@ function createPlaybackEngine(options: PlaybackOptions) {
     if (active.state.id === "speak" && clip.id === "nod" && playing?.clip === clip) {
       return;
     }
-    const duration = clip.durationFor(character);
-    if (!Number.isFinite(duration) || duration <= 0) {
-      throw new RangeError("Invalid action duration");
-    }
 
+    const duration = clip.durationFor(character);
     const previous = outgoingAt(now);
-    const releasing = hasCapturedGesture(previous);
+    const releasing = !!previous?.hasGesture;
     const handoff = clip.morph > 0 && (releasing || !!playing);
     let direction = fixedDirection(clip, side);
     let frame: ReturnType<typeof baseAt> | undefined;
@@ -205,9 +194,7 @@ function createPlaybackEngine(options: PlaybackOptions) {
     const protection = clip.protectBlink;
     const until = protection ? now + duration * protection.until + (protection.tail ?? 0) : now;
     active.protect(now, until);
-    if (previous && "protect" in previous) {
-      previous.protect(now, until);
-    }
+    previous?.protect?.(now, until);
 
     gesture = {
       clip,
@@ -243,14 +230,13 @@ function createPlaybackEngine(options: PlaybackOptions) {
     const playing = gestureAt(now);
     // Only live expressions can follow a new loop. A snapshot owns the whole stance.
     if (playing || previous || typeof fadeAt(now)?.from === "function") {
-      const visible = next.morph > 0 ? visibleAt(now) : undefined;
-      departure = visible && {
-        snapshot: capturePose(visible, incoming.pose(now, appearanceAt(now)).gaze),
-        hasGesture: !!playing || hasCapturedGesture(previous),
+      departure = {
+        pose: capturePose(visibleAt(now), incoming.pose(now, appearanceAt(now)).gaze),
+        hasGesture: !!playing || !!previous?.hasGesture,
       };
       expressionFade = undefined;
     } else {
-      departure = next.morph > 0 ? active.leave(now) : undefined;
+      departure = active.leave(now);
     }
     gesture = undefined;
     active = incoming;

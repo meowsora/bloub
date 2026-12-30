@@ -1,82 +1,107 @@
 import { VIEW_EXTENT } from "../constants.js";
-import type { AvatarColors, Frame } from "../drawing.js";
 import { createPrimitives } from "./primitives.js";
-import type { Surface, SurfaceBinding, SurfaceFactory, SurfaceInput } from "./surface.js";
+import { createProgram } from "./program.js";
+import type { Surface, SurfaceErrorListener, SurfaceFactory, SurfaceInput } from "./surface.js";
 
 /** GPU programs are shared. Each instance has its own error listener. */
 interface SharedSurface {
   readonly surface: Surface;
-  readonly owners: Map<object, SurfaceInput["onError"]>;
-  releaseDepth: number;
+  readonly instances: Map<object, SurfaceErrorListener>;
+  cleanUp(onError: SurfaceErrorListener): void;
+}
+
+/** One avatar's use of a shared surface. */
+interface SurfaceBinding {
+  readonly create: SurfaceFactory;
+  readonly instance: object;
 }
 
 function createRenderer(gl: WebGL2RenderingContext) {
   const primitives = createPrimitives(gl);
   const surfaces = new Map<SurfaceFactory, SharedSurface>();
 
-  function acquire(input: SurfaceInput) {
-    const { create, owner, onError } = input;
-    let entry = surfaces.get(create);
-    if (!entry) {
-      entry = { surface: create(gl, primitives), owners: new Map(), releaseDepth: 0 };
-      surfaces.set(create, entry);
-    }
-    // Register before drawing so a partially initialized instance can be released.
-    entry.owners.set(owner, onError);
-    return entry.surface;
-  }
+  function open(create: SurfaceFactory, onError: SurfaceErrorListener): SharedSurface {
+    const cleanups: (() => void)[] = [];
 
-  function release({ create, owner }: SurfaceBinding) {
-    const entry = surfaces.get(create);
-    const report = entry?.owners.get(owner);
-    if (!entry || !report) {
-      return;
-    }
-    entry.owners.delete(owner);
-    if (entry.owners.size === 0) {
-      surfaces.delete(create);
-    }
-
-    // A nested release can remove the last owner while an outer callback still needs the surface.
-    entry.releaseDepth++;
-    try {
-      entry.surface.release?.(owner);
-    } catch (cause) {
-      report("release", cause);
-    } finally {
-      entry.releaseDepth--;
-      if (entry.releaseDepth === 0 && entry.owners.size === 0) {
+    function cleanUp(report: SurfaceErrorListener) {
+      for (const cleanup of cleanups.reverse()) {
         try {
-          entry.surface.dispose();
+          cleanup();
         } catch (cause) {
           report("dispose", cause);
         }
       }
     }
+
+    try {
+      const surface = create({
+        gl,
+        primitives,
+        onDispose: (cleanup) => cleanups.push(cleanup),
+        program(vertex, fragment) {
+          const program = createProgram(gl, vertex, fragment);
+          cleanups.push(program.dispose);
+          return program;
+        },
+      });
+      return { surface, instances: new Map(), cleanUp };
+    } catch (cause) {
+      cleanUp(onError);
+      throw cause;
+    }
   }
 
+  function release({ create, instance }: SurfaceBinding) {
+    const entry = surfaces.get(create);
+    const onError = entry?.instances.get(instance);
+    if (!entry || !onError) {
+      return;
+    }
+    try {
+      entry.surface.release?.(instance);
+    } catch (cause) {
+      onError("release", cause);
+    }
+    // Releasing can destroy other avatars. Keep this instance registered until its callback returns.
+    entry.instances.delete(instance);
+    if (entry.instances.size === 0) {
+      surfaces.delete(create);
+      entry.cleanUp(onError);
+    }
+  }
+
+  /** Run every material's callbacks after a context loss. The GPU objects are already gone. */
   function dispose() {
-    for (const [create, entry] of surfaces) {
-      for (const owner of entry.owners.keys()) {
-        release({ create, owner });
+    for (const [create, { instances }] of surfaces) {
+      for (const instance of instances.keys()) {
+        release({ create, instance });
       }
     }
-    primitives.dispose();
   }
 
-  function draw(frame: Frame, colors: AvatarColors, input: SurfaceInput) {
-    let surface: Surface | undefined;
+  function draw(
+    { create, instance }: SurfaceBinding,
+    input: Omit<SurfaceInput, "instance" | "pixel">,
+    onError: SurfaceErrorListener,
+  ) {
+    let entry = surfaces.get(create);
     try {
-      surface = acquire(input);
+      if (!entry) {
+        entry = open(create, onError);
+        surfaces.set(create, entry);
+      }
+      // Register before drawing so a partially initialized instance can be released.
+      entry.instances.set(instance, onError);
+
       const { drawingBufferWidth, drawingBufferHeight } = gl;
       const pixel = VIEW_EXTENT / Math.min(drawingBufferWidth, drawingBufferHeight);
       primitives.bind();
       gl.viewport(0, 0, drawingBufferWidth, drawingBufferHeight);
       gl.clear(gl.COLOR_BUFFER_BIT);
-      surface.drawBody(frame, colors, pixel, input);
+      entry.surface.drawBody({ ...input, instance, pixel });
     } catch (cause) {
       if (!gl.isContextLost()) {
-        input.onError(surface ? "draw" : "create", cause);
+        onError(entry ? "draw" : "create", cause);
       }
       throw cause;
     }
@@ -86,3 +111,4 @@ function createRenderer(gl: WebGL2RenderingContext) {
 }
 
 export { createRenderer };
+export type { SurfaceBinding };

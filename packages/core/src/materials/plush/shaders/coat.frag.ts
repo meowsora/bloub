@@ -11,6 +11,7 @@ const coatFragment =
 const float PRESS_LIGHT = .115;
 const float DARK_PRESS_LIMIT = .26;
 const float PRESS_SHEEN = .21;
+const float ANGLE_EPSILON = 1e-8;
 const vec2 PRESS_SLOPE = vec2(.035, .4);
 const vec2 PRESS_LOFT = vec2(.4, .61);
 const float DENT_STEP = .065;
@@ -59,7 +60,7 @@ void main() {
   vec4 stamp = deformation(screen);
   vec2 bend = inverseTurn * stamp.xy;
   vec2 material = p - shift(p) - COMB_GAIN * bend + p * stamp.z * DENT_PRESS;
-  vec4 profile = profileAt(atan(material.y, material.x + 1e-8) / TAU);
+  vec4 profile = profileAt(atan(material.y, material.x + ANGLE_EPSILON) / TAU);
   vec2 disk = material / mix(1., profile.x, sat(length(material) / profile.x));
   vec4 silk = coatAt(disk, uPixel / profile.x, uCompact);
   vec4 coat = vec4(0.);

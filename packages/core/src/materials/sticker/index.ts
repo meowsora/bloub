@@ -1,10 +1,10 @@
 import { EDGE_MARGIN_PIXELS, PATH_POINTS, RADIAL_SAMPLES, TAU } from "../../constants.js";
-import type { AvatarColors, Frame, Rgb } from "../../drawing.js";
+import type { Frame, Rgb } from "../../drawing.js";
+import { DIRECTIONS } from "../../geometry/silhouette.js";
+import type { Point } from "../../geometry/silhouette.js";
 import { radians } from "../../math.js";
-import type { Primitives } from "../../webgl/primitives.js";
-import { createProgram } from "../../webgl/program.js";
 import { quadVertex } from "../../webgl/shaders/quad.vert.js";
-import type { Surface, SurfaceInput } from "../../webgl/surface.js";
+import type { Surface, SurfaceContext } from "../../webgl/surface.js";
 import { placeOutline } from "../outline.js";
 import { createMaterial } from "../value.js";
 import { bodyFragment } from "./body.frag.js";
@@ -24,10 +24,6 @@ const CLEARANCE = 0.09;
 const ANGLE = radians(35);
 const NX = Math.cos(ANGLE);
 const NY = Math.sin(ANGLE);
-/** Projection of each unit ray onto the crease normal. */
-const PROJECTION = Float32Array.from({ length: RADIAL_SAMPLES }, (_, i) =>
-  Math.cos((i * TAU) / RADIAL_SAMPLES - ANGLE),
-);
 /** Flex in body radii and oscillation speed in radians per second. */
 const FLEX = 0.012;
 const FREQUENCY = 1.6;
@@ -41,77 +37,63 @@ const STARS = [
 /** Reflect only the available corner. Keep the entire returned flap clear of both eye paths. */
 function foldPlane(frame: Frame, clock: number) {
   const { radii } = frame.body;
-  let reach = 0;
-  let face = 0;
-  for (let i = 0; i < RADIAL_SAMPLES; i++) {
-    reach = Math.max(reach, radii[i]! * PROJECTION[i]!);
-  }
-  for (const eye of frame.eyes) {
-    for (const point of eye.points) {
-      face = Math.max(face, point.x * NX + point.y * NY);
-    }
-  }
+  const along = ({ x, y }: Point) => x * NX + y * NY;
+  const reach = Math.max(...DIRECTIONS.map((ray, i) => radii[i]! * along(ray)));
+  const face = Math.max(0, ...frame.eyes.flatMap((eye) => eye.points.map(along)));
   const edge = reach + PAPER;
   const depth = DEPTH + FLEX * Math.sin(clock * FREQUENCY + frame.transform.roll);
   const crease = Math.max(edge - depth, (edge + face + CLEARANCE) / 2);
   return [NX, NY, crease, PAPER] as const;
 }
 
-function createSticker(gl: WebGL2RenderingContext, primitives: Primitives): Surface {
-  const body = createProgram(gl, quadVertex, bodyFragment);
+function createSticker({ gl, primitives, program }: SurfaceContext): Surface {
+  const body = program(quadVertex, bodyFragment);
   const stars = new Float32Array(STARS.length * 4);
   // Pair the left and right points in each vec4 to fit beside the radial profile.
   const paths = new Float32Array(PATH_POINTS * 4);
 
+  function placeStars(radii: readonly number[]) {
+    for (const [i, [degrees, fraction, radius, phase]] of STARS.entries()) {
+      const angle = radians(degrees);
+      const r = fraction * radii[Math.round((angle / TAU) * RADIAL_SAMPLES)]!;
+      stars.set([Math.cos(angle) * r, Math.sin(angle) * r, radius, phase], i * 4);
+    }
+    body.setArray("uStars", stars, 4);
+  }
+
   function placeEyes(eyes: Frame["eyes"]) {
-    body.setInt("uEyeCount", eyes.length);
-    if (!eyes.length) {
-      return;
-    }
-    for (const [side, eye] of eyes.entries()) {
+    for (const [side, { x, y, points }] of eyes.entries()) {
       let extent = 0;
-      for (let i = 0; i < eye.points.length; i++) {
-        const { x, y } = eye.points[i]!;
-        const offset = 4 * i + 2 * side;
-        paths[offset] = x;
-        paths[offset + 1] = y;
-        extent = Math.max(extent, (x - eye.x) ** 2 + (y - eye.y) ** 2);
+      for (const [i, point] of points.entries()) {
+        paths[4 * i + 2 * side] = point.x;
+        paths[4 * i + 2 * side + 1] = point.y;
+        extent = Math.max(extent, Math.hypot(point.x - x, point.y - y));
       }
-      body.set(`uEyes[${side}]`, eye.x, eye.y, Math.sqrt(extent));
+      body.set(`uEyes[${side}]`, x, y, extent);
     }
+    body.setInt("uEyeCount", eyes.length);
     body.setArray("uPaths", paths, 4);
   }
 
-  function drawBody(frame: Frame, colors: AvatarColors, pixel: number, input: SurfaceInput) {
-    const { pose, localPixel } = placeOutline(
-      primitives,
-      body,
-      frame,
-      colors.body,
-      pixel,
-      BODY_SCALE,
-    );
-    const { clock } = input;
-    body.set("uInk", ...INK);
-    body.set("uFold", ...foldPlane(frame, clock));
-    body.set("uLight", clock, pose.roll);
-    placeEyes(frame.eyes);
-    for (const [i, [degrees, fraction, radius, phase]] of STARS.entries()) {
-      const angle = radians(degrees);
-      const r = fraction * frame.body.radii[Math.round((angle / TAU) * RADIAL_SAMPLES)]!;
-      const x = Math.cos(angle) * r;
-      const y = Math.sin(angle) * r;
-      stars.set([x, y, radius, phase], i * 4);
-    }
-    body.setArray("uStars", stars, 4);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-
-    if (frame.eyes.length) {
+  return {
+    drawBody({ frame, colors, pixel, clock }) {
+      const { pose, localPixel } = placeOutline(
+        primitives,
+        body,
+        frame,
+        colors.body,
+        pixel,
+        BODY_SCALE,
+      );
+      body.set("uInk", ...INK);
+      body.set("uFold", ...foldPlane(frame, clock));
+      body.set("uLight", clock, pose.roll);
+      placeStars(frame.body.radii);
+      placeEyes(frame.eyes);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       primitives.drawEyes(frame.eyes, pose, pixel, INK, EDGE_MARGIN_PIXELS * localPixel);
-    }
-  }
-
-  return { drawBody, dispose: body.dispose };
+    },
+  };
 }
 
 export { sticker };

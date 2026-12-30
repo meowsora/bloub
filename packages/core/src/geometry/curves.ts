@@ -1,5 +1,14 @@
 import type { Point } from "./silhouette.js";
 
+/** Catalog contours are closed cubic paths with a repeated final anchor. */
+function pathControls(path: string): Point[] {
+  const values = path.match(/-?[\d.]+/g)!.map(Number);
+  return Array.from({ length: values.length / 2 }, (_, i) => ({
+    x: values[2 * i]!,
+    y: values[2 * i + 1]!,
+  }));
+}
+
 /** A closed run of cubic Béziers. Keep the first anchor of each segment only once. */
 function sampleCubics(controls: readonly Point[], steps: number): Point[] {
   const points: Point[] = [];
@@ -25,4 +34,4 @@ function sampleCubics(controls: readonly Point[], steps: number): Point[] {
   return points;
 }
 
-export { sampleCubics };
+export { pathControls, sampleCubics };

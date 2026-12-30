@@ -1,10 +1,9 @@
 import { VIEW_EXTENT } from "../constants.js";
-import type { AvatarColors, Frame } from "../drawing.js";
-import type { StateValue } from "../states/index.js";
+import type { Rgb } from "../drawing.js";
 import { createBoundary } from "../webgl/boundary.js";
 import { createPainter } from "../webgl/paint.js";
 import type { Paint } from "../webgl/paint.js";
-import type { Contact, SurfaceFactory } from "../webgl/surface.js";
+import type { SurfaceFactory, SurfaceInput } from "../webgl/surface.js";
 import { createMaterial } from "./value.js";
 import type { MaterialValue } from "./value.js";
 
@@ -14,21 +13,9 @@ interface MaterialContext {
   onDispose(cleanup: () => void): void;
 }
 
-interface BodyInput<P extends object = object> {
-  readonly options: Readonly<P>;
-  readonly instance: object;
-  /** CSS side length, reference radii per buffer pixel and short side in radii. */
-  readonly size: number;
-  readonly pixel: number;
+interface BodyInput<P extends object = object> extends SurfaceInput<P> {
+  /** Short canvas side in reference radii. */
   readonly viewExtent: number;
-  /** Playback time in seconds. */
-  readonly clock: number;
-  /** Selected state ID or original custom state. Transitions expose the target and actions keep it. */
-  readonly state: StateValue;
-  readonly still: boolean;
-  readonly contact: Contact | null;
-  readonly frame: Frame;
-  readonly colors: AvatarColors;
   readonly paint: Paint;
 }
 
@@ -62,70 +49,38 @@ interface ConfiguredMaterial<P extends object> extends MaterialValue {
 }
 
 function customFactory<P extends object>(create: CreateRenderer<P>): SurfaceFactory {
-  return (gl, primitives) => {
+  return (context) => {
+    const { gl, primitives, onDispose } = context;
     const boundary = createBoundary(gl, primitives);
-    const painter = createPainter(gl, primitives);
-    const cleanups: (() => void)[] = [painter.dispose];
+    const prepare = createPainter(context);
 
-    function cleanup() {
-      const errors: unknown[] = [];
-      for (const fn of cleanups.reverse()) {
-        try {
-          fn();
-        } catch (error) {
-          errors.push(error);
-        }
-      }
-      if (errors.length) {
-        throw new AggregateError(errors, "Material cleanup failed");
-      }
+    /** Draw with the shared state, then leave the material its own vertex array. */
+    function shared(draw: (color: Rgb) => void) {
+      return (color: Rgb) => {
+        boundary.target(true);
+        draw(color);
+        gl.bindVertexArray(null);
+      };
     }
 
-    const renderer = boundary.run(() => {
-      try {
-        return create({ gl, onDispose: (fn) => cleanups.push(fn) });
-      } catch (cause) {
-        try {
-          cleanup();
-        } catch (failure) {
-          throw new AggregateError([cause, failure], "Material creation and cleanup failed");
-        }
-        throw cause;
-      }
-    });
-    if (renderer.dispose) {
-      cleanups.push(renderer.dispose.bind(renderer));
-    }
-    const release = renderer.release?.bind(renderer);
+    const renderer = boundary.run(() =>
+      create({ gl, onDispose: (cleanup) => onDispose(() => boundary.run(cleanup)) }),
+    );
+    onDispose(() => boundary.run(() => renderer.dispose?.()));
 
     return {
-      drawBody(frame, colors, pixel, input) {
-        const { options, owner, clock, size, still, contact } = input;
+      drawBody(input) {
+        const paint = prepare(input.frame, input.pixel);
         boundary.run(() =>
           renderer.drawBody({
-            instance: owner,
-            state: input.state,
-            options: options as P,
-            clock,
-            size,
-            still,
-            pixel,
-            contact,
+            ...input,
+            options: input.options as P,
             viewExtent: VIEW_EXTENT,
-            frame,
-            colors,
-            paint: painter.prepare(frame, pixel, boundary.target),
+            paint: { body: shared(paint.body), eyes: shared(paint.eyes) },
           }),
         );
       },
-      release(instance) {
-        if (release) {
-          boundary.run(() => release(instance));
-        }
-      },
-      dispose() {
-        boundary.run(cleanup);
-      },
+      release: (instance) => boundary.run(() => renderer.release?.(instance)),
     };
   };
 }
@@ -141,7 +96,7 @@ function defineMaterial<P extends object>({
   create,
   drawBody,
 }: MaterialSource<P> & { defaults?: P }): MaterialValue {
-  const factory = customFactory(drawBody ? () => ({ drawBody }) : create);
+  const factory = customFactory(create ?? (() => ({ drawBody })));
   const material = createMaterial(name, factory, contact);
 
   function configure(options: P): ConfiguredMaterial<P> {

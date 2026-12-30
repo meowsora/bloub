@@ -1,21 +1,20 @@
 import { RADIAL_SAMPLES, VIEW_EXTENT } from "../../constants.js";
 import type { AvatarColors, Frame } from "../../drawing.js";
 import { clamp, sizeWeight } from "../../math.js";
-import type { Primitives } from "../../webgl/primitives.js";
 import type { Program } from "../../webgl/program.js";
 import { quadVertex } from "../../webgl/shaders/quad.vert.js";
-import type { Surface, SurfaceInput } from "../../webgl/surface.js";
+import type { Surface, SurfaceContext } from "../../webgl/surface.js";
 import { createMaterial } from "../value.js";
 import { createBrushes } from "./brush.js";
 import { createCoat } from "./cache.js";
 import { RESOLUTION } from "./constants.js";
 import { createProfile } from "./profile.js";
-import { createResources } from "./resources.js";
 import { coatFragment } from "./shaders/coat.frag.js";
 import { eyeFragment } from "./shaders/eyes.frag.js";
-import { liveFragment } from "./shaders/guard.frag.js";
+import { strandFragment } from "./shaders/fiber.frag.js";
 import { liveVertex } from "./shaders/guard.vert.js";
 import { quad } from "./shaders/quad.vert.js";
+import { createTexture } from "./texture.js";
 
 /** Fur that responds to pointer movement and touch drags. */
 const plush = createMaterial("plush", createPlush, "drag");
@@ -29,6 +28,8 @@ const FLOOR_CLEARANCE = 0.165;
 const SHADOW_OPACITY = 0.43;
 /** Ignore projection roundoff on flat eyelids, in reference radii. */
 const MIN_RISE = 1e-6;
+/** Fraction of a guard hair's half-width where its edge starts to fade. */
+const LIVE_FADE = 0.32;
 
 /** Reference sizes for short and long fur, in projected CSS pixels. */
 const SHORT_SIZE = 220;
@@ -63,40 +64,34 @@ function placeFelt(program: Program, eye: Frame["eyes"][number], index: number) 
 }
 
 /** Cloud Plush uses one set of programs per device, with independent interaction per player. */
-function createPlush(gl: WebGL2RenderingContext, primitives: Primitives): Surface {
-  const resources = createResources(gl);
-  try {
-    return setup(gl, primitives, resources);
-  } catch (error) {
-    resources.dispose();
-    throw error;
-  }
-}
-
-function setup(
-  gl: WebGL2RenderingContext,
-  primitives: Primitives,
-  resources: ReturnType<typeof createResources>,
-): Surface {
-  const felt = resources.program(quadVertex, eyeFragment);
-  const shade = resources.program(quad, coatFragment);
-  const live = resources.program(liveVertex, liveFragment);
-  const profile = resources.texture(RADIAL_SAMPLES, 1, gl.RGBA32F);
-  const field = resources.texture(RESOLUTION, RESOLUTION, gl.RGBA8);
-  const coat = createCoat(gl, primitives, resources);
+function createPlush(context: SurfaceContext): Surface {
+  const { gl, primitives, program } = context;
+  const felt = program(quadVertex, eyeFragment);
+  const shade = program(quad, coatFragment);
+  const live = program(liveVertex, strandFragment(LIVE_FADE));
+  const profile = createTexture(context, RADIAL_SAMPLES, 1, gl.RGBA32F);
+  const field = createTexture(context, RESOLUTION, RESOLUTION, gl.RGBA8);
+  const coat = createCoat(context);
   const uploadProfile = createProfile(gl);
   const sampleBrush = createBrushes();
+
+  for (const surface of [shade, live]) {
+    surface.use();
+    surface.setInt("uProfile", 1);
+    surface.setInt("uField", 2);
+  }
 
   function bind(unit: number, texture: WebGLTexture) {
     gl.activeTexture(gl.TEXTURE0 + unit);
     gl.bindTexture(gl.TEXTURE_2D, texture);
   }
 
-  function drawEyes(frame: Frame, colors: AvatarColors, pixel: number, compact: number) {
-    const { transform, eyes } = frame;
-    if (!eyes.length) {
-      return;
-    }
+  function drawEyes(
+    { transform, eyes }: Frame,
+    colors: AvatarColors,
+    pixel: number,
+    compact: number,
+  ) {
     const pad = Math.max(EYE_PADDING, (2 * pixel) / Math.min(transform.scaleX, transform.scaleY));
     primitives.place(felt, transform, pixel);
     felt.set("uCompact", compact);
@@ -108,70 +103,68 @@ function setup(
     }
   }
 
-  function drawBody(frame: Frame, colors: AvatarColors, pixel: number, input: SurfaceInput) {
-    const { clock } = input;
-    const { transform } = frame;
-    const scale = Math.sqrt(transform.scaleX * transform.scaleY);
-    const pixels = (VIEW_EXTENT * scale) / pixel;
-    const sx = transform.scaleX * BODY_SCALE;
-    const sy = transform.scaleY * BODY_SCALE;
-    const localPixel = pixel / Math.min(sx, sy);
-    const brush = sampleBrush(input, transform);
-    const compact = sizeWeight(input.size * scale, MID_SIZE, SLOPE);
-    bind(0, coat.texture);
-    bind(1, profile);
-    const floor = uploadProfile(frame.body.radii, transform);
-    bind(2, field);
-    if (brush.field) {
-      gl.texSubImage2D(
-        gl.TEXTURE_2D,
-        0,
-        0,
-        0,
-        RESOLUTION,
-        RESOLUTION,
-        gl.RGBA,
-        gl.UNSIGNED_BYTE,
-        brush.field,
-      );
-    }
+  return {
+    drawBody(input) {
+      const { frame, colors, pixel, clock } = input;
+      const { transform } = frame;
+      const scale = Math.sqrt(transform.scaleX * transform.scaleY);
+      const pixels = (VIEW_EXTENT * scale) / pixel;
+      const sx = transform.scaleX * BODY_SCALE;
+      const sy = transform.scaleY * BODY_SCALE;
+      const brush = sampleBrush(input, transform);
+      const compact = sizeWeight(input.size * scale, MID_SIZE, SLOPE);
 
-    function setPose(program: Program) {
-      program.use();
-      program.setInt("uProfile", 1);
-      program.setInt("uField", 2);
-      program.setInt("uContact", brush.field ? 1 : 0);
-      program.set(
-        "uScreen",
-        (gl.drawingBufferWidth * pixel) / 2,
-        (-gl.drawingBufferHeight * pixel) / 2,
-      );
-      program.set("uScene", transform.x, transform.y, sx, sy);
-      program.set("uTurn", Math.cos(transform.roll), Math.sin(transform.roll));
-      program.set("uTime", clock);
-      program.set("uDrift", ...brush.drift);
-      program.set("uPixel", localPixel);
-      program.set("uCompact", compact);
-      program.set("uColor", ...colors.body);
-    }
-    setPose(shade);
-    shade.setInt("uCoat", 0);
-    shade.set(
-      "uShadow",
-      transform.x,
-      transform.y + floor * BODY_SCALE + FLOOR_CLEARANCE * sy,
-      sx,
-      SHADOW_OPACITY * (1 - compact) * clamp(sy),
-    );
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    setPose(live);
-    coat.drawGuards(live, pixels, compact);
-    gl.activeTexture(gl.TEXTURE0);
-    primitives.bind();
-    drawEyes(frame, colors, pixel, compact);
-  }
+      function setPose(surface: Program) {
+        surface.use();
+        surface.setInt("uContact", brush.field ? 1 : 0);
+        surface.set(
+          "uScreen",
+          (gl.drawingBufferWidth * pixel) / 2,
+          (-gl.drawingBufferHeight * pixel) / 2,
+        );
+        surface.set("uScene", transform.x, transform.y, sx, sy);
+        surface.set("uTurn", Math.cos(transform.roll), Math.sin(transform.roll));
+        surface.set("uTime", clock);
+        surface.set("uDrift", ...brush.drift);
+        surface.set("uPixel", pixel / Math.min(sx, sy));
+        surface.set("uCompact", compact);
+        surface.set("uColor", ...colors.body);
+      }
 
-  return { drawBody, dispose: resources.dispose };
+      bind(0, coat.texture);
+      bind(1, profile);
+      const floor = uploadProfile(frame.body.radii, transform);
+      bind(2, field);
+      if (brush.field) {
+        gl.texSubImage2D(
+          gl.TEXTURE_2D,
+          0,
+          0,
+          0,
+          RESOLUTION,
+          RESOLUTION,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          brush.field,
+        );
+      }
+
+      setPose(shade);
+      shade.set(
+        "uShadow",
+        transform.x,
+        transform.y + floor * BODY_SCALE + FLOOR_CLEARANCE * sy,
+        sx,
+        SHADOW_OPACITY * (1 - compact) * clamp(sy),
+      );
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      setPose(live);
+      coat.drawGuards(live, pixels, compact);
+      gl.activeTexture(gl.TEXTURE0);
+      primitives.bind();
+      drawEyes(frame, colors, pixel, compact);
+    },
+  };
 }
 
 export { plush };

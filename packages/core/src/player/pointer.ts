@@ -98,7 +98,7 @@ function trackPointer(canvas: HTMLCanvasElement) {
     const point = position?.pressed ? position : (tap ?? position);
     tap = null;
     if (!target && !point) {
-      return null;
+      return { gaze: null, contact: null };
     }
     const { left, top, right, bottom, width, height } = canvas.getBoundingClientRect();
 

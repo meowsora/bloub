@@ -1,14 +1,12 @@
 import { VIEW_EXTENT } from "../constants.js";
 import { clamp, radians } from "../math.js";
 import type { FittedShape } from "./shape.js";
-import { SAMPLE_ANGLES } from "./silhouette.js";
+import { DIRECTIONS } from "./silhouette.js";
 
 /** Half-canvas in reference radii allowing for antialiasing and fur. */
 const LIMIT = VIEW_EXTENT / 2 - 0.065;
 /** Iterations to fit a stretched silhouette, only needed near the edge of the canvas. */
 const FIT_STEPS = 10;
-/** Unit vectors for each angular sample. */
-const directions = SAMPLE_ANGLES.map((angle) => [Math.cos(angle), Math.sin(angle)] as const);
 
 /** Body offsets in radii, clockwise turn in degrees and unitless deformation weights. */
 interface Stance {
@@ -27,8 +25,11 @@ interface Lean {
   readonly roll: number;
 }
 
+/** No pointer influence. */
+const UPRIGHT: Lean = { x: 0, y: 0, roll: 0 };
+
 /** Keep the foot fixed even when a different corner becomes the lowest point. */
-function fitBody(shape: FittedShape, stance: Stance, lean?: Lean) {
+function fitBody(shape: FittedShape, stance: Stance, lean: Lean = UPRIGHT) {
   const { radii, zoom, shiftY } = shape;
   const { turn, squash, scale, ground } = stance;
   // A loop and a gesture can each be valid but collapse the body when combined.
@@ -36,25 +37,24 @@ function fitBody(shape: FittedShape, stance: Stance, lean?: Lean) {
     throw new RangeError("Expected a finite pose with positive body dimensions");
   }
 
-  const x = stance.x + (lean?.x ?? 0);
-  const roll = radians(turn) + (lean?.roll ?? 0);
+  const x = stance.x + lean.x;
+  const roll = radians(turn) + lean.roll;
   const cos = Math.cos(roll);
   const sin = Math.sin(roll);
-  const bodyScale = scale * zoom;
-  const offset = stance.y + shiftY + (lean?.y ?? 0);
+  const offset = stance.y + shiftY + lean.y;
 
-  function bounds(width: number) {
-    const scaleX = bodyScale * width;
-    const scaleY = bodyScale / width;
-    let left = 0,
-      right = 0,
-      low = 0,
-      high = 0,
-      foot = 0;
+  function bounds(width: number, shrink = 1) {
+    const scaleX = scale * zoom * shrink * width;
+    const scaleY = (scale * zoom * shrink) / width;
+    let left = 0;
+    let right = 0;
+    let low = 0;
+    let high = 0;
+    let foot = 0;
     for (let i = 0; i < radii.length; i++) {
-      const r = radii[i]!;
-      const dx = r * directions[i]![0] * scaleX;
-      const restY = r * directions[i]![1];
+      const ray = DIRECTIONS[i]!;
+      const dx = radii[i]! * ray.x * scaleX;
+      const restY = radii[i]! * ray.y;
       const dy = restY * scaleY;
       const px = dx * cos - dy * sin;
       const py = dx * sin + dy * cos;
@@ -65,61 +65,46 @@ function fitBody(shape: FittedShape, stance: Stance, lean?: Lean) {
       foot = Math.max(foot, restY);
     }
     // Compare the rest foot, transformed outline and offsets in canvas coordinates.
-    foot *= zoom;
-    const lift = offset + (foot - high) * ground;
-    return { left, right, low, high, lift, scaleX, scaleY, foot };
+    const drop = high - foot * zoom;
+    return { left, right, low, high, drop, lift: offset - drop * ground, scaleX, scaleY };
   }
 
   // Preserve the intended placement when a lean and a squash would exhaust the same margin.
-  function overflow(test: ReturnType<typeof bounds>) {
+  function overflows({ left, right, low, high, lift }: ReturnType<typeof bounds>) {
     return squash < 0
-      ? Math.max(test.high + test.lift, -test.low - test.lift) > LIMIT
-      : Math.max(test.right + x, -test.left - x) > LIMIT;
+      ? Math.max(high + lift, -low - lift) > LIMIT
+      : Math.max(right + x, -left - x) > LIMIT;
   }
-  let fit = bounds(1 + squash);
-  if (squash !== 0 && overflow(fit)) {
-    let safe = 1;
-    let excess = 1 + squash;
+
+  let width = 1 + squash;
+  let fit = bounds(width);
+  if (squash !== 0 && overflows(fit)) {
+    let excess = width;
+    width = 1;
     for (let i = 0; i < FIT_STEPS; i++) {
-      const mid = (safe + excess) / 2;
-      if (overflow(bounds(mid))) {
+      const mid = (width + excess) / 2;
+      if (overflows(bounds(mid))) {
         excess = mid;
       } else {
-        safe = mid;
+        width = mid;
       }
     }
-    fit = bounds(safe);
+    fit = bounds(width);
   }
   // Translation alone cannot fit an oversized custom outline.
   const span = Math.max(fit.right - fit.left, fit.high - fit.low);
   if (span > 2 * LIMIT) {
-    const shrink = (2 * LIMIT) / span;
-    fit.left *= shrink;
-    fit.right *= shrink;
-    fit.low *= shrink;
-    fit.high *= shrink;
-    fit.scaleX *= shrink;
-    fit.scaleY *= shrink;
-    fit.lift = offset + (fit.foot - fit.high) * ground;
+    fit = bounds(width, (2 * LIMIT) / span);
   }
+
+  const { scaleX, scaleY, drop } = fit;
+  const y = clamp(fit.lift, -LIMIT - fit.low, LIMIT - fit.high);
   return {
-    ...fit,
-    roll,
-    x: clamp(x, -LIMIT - fit.left, LIMIT - fit.right),
-    y: clamp(fit.lift, -LIMIT - fit.low, LIMIT - fit.high),
+    transform: { x: clamp(x, -LIMIT - fit.left, LIMIT - fit.right), y, scaleX, scaleY, roll },
+    /** Height of the lowest point relative to the resting foot, before any lean. */
+    footOffset: y - shiftY - lean.y + drop,
   };
 }
 
-/** Height of the live loop's bottom relative to the resting foot, in body radii. */
-function footOffset(shape: FittedShape, stance: Stance, lean?: Lean) {
-  const fit = fitBody(shape, stance, lean);
-  return fit.y - shape.shiftY - (lean?.y ?? 0) + (fit.high - fit.foot);
-}
-
-function bodyMotion(shape: FittedShape, stance: Stance, lean?: Lean) {
-  const { x, y, scaleX, scaleY, roll } = fitBody(shape, stance, lean);
-  return { x, y, scaleX, scaleY, roll };
-}
-
-export { bodyMotion, footOffset };
+export { fitBody };
 export type { Lean, Stance };

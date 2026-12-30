@@ -25,7 +25,7 @@ let idleOffsetMs = 0;
 function unavailable(
   canvas: HTMLCanvasElement,
   options: AvatarOptions,
-  cause?: unknown,
+  cause: unknown,
 ): MountedAvatar {
   let current: AvatarOptions | undefined = options;
   // A framework may discard a transient mount before the first status callback.
@@ -33,9 +33,7 @@ function unavailable(
   return {
     canvas,
     update(props) {
-      if (current) {
-        current = props;
-      }
+      current = props;
     },
     play() {},
     replay() {},
@@ -53,22 +51,26 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions): Mounted
   let restartPending = false;
   let queuedGesture: GestureRequest | undefined;
   let destroyed = false;
-  let device: DeviceConnection | undefined;
+  let device: DeviceConnection;
   resize();
   try {
     device = connectDevice(canvas, { onLost: lost, onRestored: restored });
   } catch (cause) {
     return unavailable(canvas, initial, cause);
   }
-  if (!device) {
-    return unavailable(canvas, initial);
-  }
 
   const { draw, renew, disconnect } = device;
   const sampler = createSampler(idleOffsetMs / 1000);
   idleOffsetMs = (idleOffsetMs + BLINK_STEP_MS) % BLINK_RANGE_MS;
   const pointer = trackPointer(canvas);
-  let viewport: ReturnType<typeof watchViewport>;
+  const viewport = watchViewport(canvas, {
+    onResize() {
+      if (fitBuffer(canvas, options.scene.size)) {
+        schedule();
+      }
+    },
+    onVisibilityChange: schedule,
+  });
   let unsubscribe: (() => void) | undefined;
   let status: RenderStatus | undefined;
   let contextLost = false;
@@ -120,6 +122,7 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions): Mounted
 
   function lost() {
     contextLost = true;
+    renew();
     deactivate();
     report("lost");
   }
@@ -138,9 +141,6 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions): Mounted
       return;
     }
     const { paused, follow, scene } = options;
-    if (paused) {
-      sampler.suspend();
-    }
     if (!paused && (follow || scene.material.contact)) {
       pointer.start(scene.material.contact);
     } else {
@@ -175,24 +175,26 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions): Mounted
       stop();
     }
 
-    const point = pointer.read(options.follow && scene.state.follow);
+    const { gaze, contact } = pointer.read(options.follow && scene.state.follow);
     // A gesture triggered by this frame's callbacks belongs to the next sample.
     const gesture = queuedGesture;
     queuedGesture = undefined;
     let presented: boolean;
     try {
-      const frame = sampler.sample(options, ms, point?.gaze ?? null, gesture);
+      const frame = sampler.sample(options, ms, gaze, gesture);
       if (destroyed) {
         return;
       }
-      presented = draw(frame, scene.colors, {
+      presented = draw({
         create: material[SURFACE],
+        frame,
+        colors: scene.colors,
         options: material.options,
         clock: sampler.clock,
         state: scene.targetState,
         size: scene.size,
         still: options.paused,
-        contact: point?.contact ?? null,
+        contact,
         onError: (phase, cause) => materialError({ material, phase, cause }),
       });
     } catch (cause) {
@@ -253,15 +255,11 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions): Mounted
   }
 
   function update(props: AvatarOptions) {
-    if (!destroyed) {
-      request(resolveOptions(props, requested));
-    }
+    request(resolveOptions(props, requested));
   }
 
   function replay() {
-    if (!destroyed) {
-      request(requested, true);
-    }
+    request(requested, true);
   }
 
   function play(action: ActionValue, direction?: ActionDirection) {
@@ -280,20 +278,6 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions): Mounted
     if (!rendering) {
       disconnect();
     }
-  }
-
-  try {
-    viewport = watchViewport(canvas, {
-      onResize() {
-        if (fitBuffer(canvas, options.scene.size)) {
-          schedule();
-        }
-      },
-      onVisibilityChange: schedule,
-    });
-  } catch (cause) {
-    disconnect();
-    throw cause;
   }
 
   return { canvas, update, replay, play, destroy };

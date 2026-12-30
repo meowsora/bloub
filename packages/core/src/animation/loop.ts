@@ -1,6 +1,15 @@
+import type { HeadGaze } from "../geometry/face.js";
 import type { StateClip } from "../states/define.js";
-import type { Appearance } from "../states/poses.js";
+import type { Appearance, Pose } from "../states/poses.js";
 import { createEnvelope } from "./envelope.js";
+
+/** The outgoing side of a state transition, either still moving or held as a snapshot. */
+interface Departure {
+  /** A snapshot only follows the direction of the incoming gaze. */
+  pose(direction: HeadGaze, now: number, input: Appearance): Pose;
+  protect?(now: number, until: number): void;
+  readonly hasGesture: boolean;
+}
 
 /** Tolerance for comparing a cyclic blink onset to an absolute boundary, in seconds. */
 const TIME_EPSILON = 1e-9;
@@ -37,10 +46,14 @@ function createLoop(state: StateClip, startedAt: number, idleOffset: number, lev
   }
 
   /** Keep moving with the last voice sample and release future blinks. */
-  function leave(now: number) {
+  function leave(now: number): Departure {
     protect(now);
     const voice = envelope.at(now);
-    return { pose: (time: number, input: Appearance) => pose(time, input, voice), protect };
+    return {
+      pose: (_direction, time, input) => pose(time, input, voice),
+      protect,
+      hasGesture: false,
+    };
   }
 
   return {
@@ -56,3 +69,4 @@ function createLoop(state: StateClip, startedAt: number, idleOffset: number, lev
 }
 
 export { createLoop };
+export type { Departure };

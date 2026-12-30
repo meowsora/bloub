@@ -1,5 +1,5 @@
 import { STANDARD_TRAVEL } from "../constants.js";
-import { pathProfile } from "../geometry/profiles.js";
+import { pathRadii, radialProfile } from "../geometry/profiles.js";
 import { fitShape } from "../geometry/shape.js";
 import type { FittedShape, ShapeGeometry } from "../geometry/shape.js";
 import { SAMPLE_ANGLES } from "../geometry/silhouette.js";
@@ -8,13 +8,9 @@ import type { ColorId, ColorValue } from "./colors.js";
 import { contours } from "./contours.js";
 import { createLookup } from "./lookup.js";
 
-type ShapeId = keyof typeof contours;
+type ShapeId = "circle" | keyof typeof contours;
 
-interface ResolvedShape extends FittedShape {
-  readonly color: ColorValue;
-}
-
-interface Shape extends ResolvedShape {
+interface Shape extends FittedShape {
   readonly id: ShapeId;
   readonly color: ColorId;
 }
@@ -28,10 +24,10 @@ function presetShape(
   faceY = 0,
   travel: readonly [number, number] = STANDARD_TRAVEL,
 ): Shape {
-  let profile: ReturnType<typeof pathProfile> | undefined;
+  let profile: ReturnType<typeof radialProfile> | undefined;
 
-  function geometry() {
-    profile ??= pathProfile(contours[id], id === "circle");
+  function sampled() {
+    profile ??= radialProfile(id === "circle" ? [1] : pathRadii(contours[id]));
     return profile;
   }
 
@@ -43,10 +39,10 @@ function presetShape(
     zoom: 1,
     shiftY: 0,
     get radii() {
-      return geometry().radii;
+      return sampled().radii;
     },
     get safeRadii() {
-      return geometry().safeRadii;
+      return sampled().safeRadii;
     },
   };
 }
@@ -72,7 +68,7 @@ const SHAPES: readonly Shape[] = [
 /** Resolve built-in IDs without sampling unused contours. */
 const findShape = createLookup(SHAPES);
 /** Presets and custom definitions are already sampled on the rendering grid. */
-const fitted = new WeakMap<ShapeGeometry, ResolvedShape>(SHAPES.map((shape) => [shape, shape]));
+const fitted = new WeakMap<ShapeGeometry, FittedShape>(SHAPES.map((shape) => [shape, shape]));
 
 type ShapeValue = ShapeId | ShapeGeometry;
 
@@ -84,8 +80,9 @@ type ShapeOptions = Partial<Omit<ShapeGeometry, "radii">> & {
     | { radius(angle: number): number; radii?: never }
   );
 
-interface CustomShape extends ResolvedShape {
+interface CustomShape extends FittedShape {
   readonly name: string;
+  readonly color: ColorValue;
 }
 
 function defineShape({
@@ -111,24 +108,25 @@ function defineShape({
   return shape;
 }
 
-/** Only raw geometry needs fitting. The headless engine never reads its color. */
-function resolveShape(value: ShapeValue): ResolvedShape {
+/** Only raw geometry needs fitting. */
+function resolveShape(value: ShapeValue): FittedShape {
   if (typeof value === "string") {
     return findShape(value);
   }
   let shape = fitted.get(value);
   if (!shape) {
-    const source: ShapeGeometry & Pick<ShapeOptions, "color"> = value;
-    shape = {
-      ...fitShape(source),
-      get color() {
-        return source.color ?? DEFAULT_COLOR;
-      },
-    };
+    shape = fitShape(value);
     fitted.set(value, shape);
   }
   return shape;
 }
 
-export { SHAPES, DEFAULT_SHAPE, defineShape, resolveShape };
+/** Presets, custom shapes and their copies carry a color. Raw geometry uses the default. */
+function shapeColor(value: ShapeValue): ColorValue {
+  const source: ShapeGeometry & Pick<ShapeOptions, "color"> =
+    typeof value === "string" ? findShape(value) : value;
+  return source.color ?? DEFAULT_COLOR;
+}
+
+export { SHAPES, DEFAULT_SHAPE, defineShape, resolveShape, shapeColor };
 export type { ShapeId, Shape, ShapeValue, ShapeOptions, CustomShape };

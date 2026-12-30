@@ -16,13 +16,13 @@ Each module in `src/` may import directly from the dependencies listed below.
 | Module                                    | May depend on                                                                                                                       |
 | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `constants`, `math`, `validation`, `warn` | No internal dependencies                                                                                                            |
-| `geometry/`                               | `constants`, `math`                                                                                                                 |
+| `geometry/`                               | `constants`, `math`, `validation`                                                                                                   |
 | `drawing`                                 | Types from `geometry`                                                                                                               |
 | `catalog/`                                | `constants`, `geometry`, `drawing`, `validation`                                                                                    |
 | `states/`                                 | `catalog`, `constants`, `geometry`, `math`, `validation`                                                                            |
 | `animation/`                              | `states`, `catalog`, `constants`, `geometry`, `drawing`, `math`, `validation`                                                       |
 | `webgl/`                                  | `drawing`, `constants`, types from `geometry` and `states`                                                                          |
-| `materials/`                              | `drawing`, `constants`, `math`, `webgl`, types from `states`                                                                        |
+| `materials/`                              | `drawing`, `constants`, `geometry`, `math`, `webgl`, types from `states`                                                            |
 | `player/`                                 | `animation`, `catalog`, `constants`, `drawing`, `materials`, `math`, `states`, `validation`, `warn`, `webgl`, types from `geometry` |
 | `index.ts`                                | `animation`, `states`, `catalog`, `geometry`, `drawing`                                                                             |
 
@@ -63,8 +63,8 @@ controls the whole transition. A zero duration immediately discards the old pose
 The captured gaze follows changes in the underlying direction, including view edits while
 paused. The current silhouette always determines the final fit.
 
-Validate movement fields at the authoring boundary. Easing weights stay in the unit interval.
-Body fitting checks that the composed stance has finite values and positive dimensions.
+Validate weights and ground targets at the authoring boundary. Easing weights stay in the
+unit interval. Body fitting checks that the composed stance has finite values and positive dimensions.
 Fit the outline after zoom and vertical shift. Scale it down uniformly only if translation
 cannot bring the full outline inside the canvas.
 
@@ -95,10 +95,10 @@ All frame coordinates must be finite. Colors, time and pointer contact travel se
 - Treat shared outlines, palettes and expressions as read-only. Raw geometry is sampled
   once per object. Create a new object to change it. Resolve optional eye fields before
   blending, posing or projecting a face.
-- Normalize the visible and clearance profiles on the same angular grid. Reject empty,
-  negative or non-finite radii and nonpositive zoom. The resampled body must keep at least
-  one positive radius. Default `faceY` and `travel` independently. Derive clearance only
-  when `safeRadii` is absent.
+- Normalize the visible and clearance profiles of presets and custom shapes on the same
+  angular grid. Reject empty, negative or non-finite radii and nonpositive zoom. The
+  resampled body must keep at least one positive radius. Default `faceY` and `travel`
+  independently. Derive clearance only when `safeRadii` is absent.
 - At each projected point, compare the distance from the origin to both profiles. Apply the
   tightest radial limit to the pair and their displacement. This keeps both eyes inside
   concave shapes. A zero limit leaves no room to draw eyes.
@@ -147,12 +147,14 @@ The player draws the scene's material directly. A creation or draw failure stops
 and reports `error`. Update the material or call `replay()` to retry. `onMaterialError`
 identifies the material and phase, including failures during cleanup.
 
-`webgl/device.ts` uses `OffscreenCanvas` to share one WebGL 2 device per document. If a
-bitmap or offscreen context is unavailable, it requests WebGL 2 directly on the canvas.
-Each connection owns one material
+`webgl/device.ts` uses `OffscreenCanvas` to share one WebGL 2 device per document. The
+player reports `unavailable` if the canvas already has another drawing context. Releasing
+the last canvas frees the device and its GPU resources. Each connection owns one material
 instance. Parameter changes reuse it. Replay and factory changes start a new instance.
-`webgl/renderer.ts` shares programs by factory until the last instance is released.
-Context loss discards GPU resources and instances. Restoration redraws the current scene.
+`webgl/renderer.ts` shares programs by factory until the last instance is released. It then
+runs the cleanups registered by the factory in reverse order, as it does if creation fails.
+Factories never dispose resources themselves. Context loss discards GPU resources and
+instances. Restoration redraws the current scene.
 
 A custom factory is synchronous. `webgl/boundary.ts` restores the renderer's GL state around
 trusted callbacks. `paint.body` and `paint.eyes` draw the current frame. The flat material

@@ -1,98 +1,66 @@
 import { DESIGN_RADIUS } from "../constants.js";
-import { sampleCubics } from "./curves.js";
-import { pathControls, roundSample } from "./path.js";
-import { SAMPLE_ANGLES, radiusAt } from "./silhouette.js";
+import { checkNumber } from "../validation.js";
+import { pathControls, sampleCubics } from "./curves.js";
+import { DIRECTIONS, SAMPLE_ANGLES, radiusAt } from "./silhouette.js";
 
 /** Target point count along the SVG path before measuring radii. */
 const TARGET_SAMPLE_COUNT = 740;
-/** Minimum samples per cubic curve. */
-const MIN_STEPS_PER_SEGMENT = 10;
+/** Inset from the body edge used to fit the eyes, in reference radii. */
+const EYE_CLEARANCE = 0.202;
 
-/** Inset from the body edge used to fit the eyes, in design units. */
-const EYE_CLEARANCE = 20.2;
-/** Eye inset in reference radii for custom shapes. */
-const NORMALIZED_CLEARANCE = roundSample(EYE_CLEARANCE / DESIGN_RADIUS);
-
-/** Nearest position on a ray where an eye would touch this outline point. */
-function eyeLimit(along: number, across: number, clearance: number): number {
-  if (along <= 0 || Math.abs(across) >= clearance) {
-    return Infinity;
-  }
-  return along - Math.sqrt(clearance ** 2 - across ** 2);
-}
-
-/** Measure the outermost edge and the innermost eye limit along each shader direction. */
-function pathProfile(path: string, unitCircle: boolean) {
+/** Measure the outermost edge of a catalog contour along each shader direction. */
+function pathRadii(path: string): number[] {
   const controls = pathControls(path);
   const segments = (controls.length - 1) / 3;
-  const steps = Math.max(MIN_STEPS_PER_SEGMENT, Math.ceil(TARGET_SAMPLE_COUNT / segments));
-  const points = sampleCubics(controls, steps);
-  const radii: number[] = [];
-  const safeRadii: number[] = [];
+  const points = sampleCubics(controls, Math.ceil(TARGET_SAMPLE_COUNT / segments));
 
-  for (const angle of SAMPLE_ANGLES) {
-    const dx = Math.cos(angle);
-    const dy = Math.sin(angle);
+  return DIRECTIONS.map((ray) => {
     let radius = 0;
-    let safe = Infinity;
-
-    for (let i = 0; i < points.length; i++) {
-      const { x, y } = points[i]!;
-      const next = points[(i + 1) % points.length]!;
-      const along = x * dx + y * dy;
-      const across = x * dy - y * dx;
-      const nextAcross = next.x * dy - next.y * dx;
-      if (across * nextAcross <= 0 && across !== nextAcross) {
-        const t = across / (across - nextAcross);
-        radius = Math.max(radius, along + t * ((next.x - x) * dx + (next.y - y) * dy));
+    let from = points.at(-1)!;
+    for (const to of points) {
+      const start = from.x * ray.y - from.y * ray.x;
+      const end = to.x * ray.y - to.y * ray.x;
+      if (start * end <= 0 && start !== end) {
+        const t = start / (start - end);
+        const x = from.x + t * (to.x - from.x);
+        const y = from.y + t * (to.y - from.y);
+        radius = Math.max(radius, x * ray.x + y * ray.y);
       }
-      safe = Math.min(safe, eyeLimit(along, across, EYE_CLEARANCE));
+      from = to;
     }
-
-    // The reference circle has an exact unit radius. Its eye limits still follow the path.
-    radii.push(unitCircle ? 1 : roundSample(radius / DESIGN_RADIUS));
-    safeRadii.push(roundSample(safe / DESIGN_RADIUS));
-  }
-
-  return { radii, safeRadii };
+    return radius / DESIGN_RADIUS;
+  });
 }
 
-/** Keep fitting buffers independent of the caller, even for a complete sample grid. */
+/** Copy a profile onto the shader grid, independent of the caller's array. */
 function resample(radii: readonly number[]): readonly number[] {
-  return radii.length === SAMPLE_ANGLES.length
-    ? [...radii]
-    : SAMPLE_ANGLES.map((angle) => radiusAt(radii, angle));
+  return SAMPLE_ANGLES.map((angle) => checkNumber(radiusAt(radii, angle), "radius", 0));
 }
 
-/** Custom outlines and optional clearance samples use reference radii. */
-function radialProfile(radii: readonly number[], clearance?: readonly number[]) {
-  const samples = resample(radii);
-  if (!samples.some((radius) => radius > 0)) {
-    throw new RangeError("Shape must have a positive radius after resampling");
-  }
-  if (clearance !== undefined) {
-    return { radii: samples, safeRadii: resample(clearance) };
-  }
+/** Farthest position on each ray where an eye still clears every point of the outline. */
+function clearanceOf(radii: readonly number[]): readonly number[] {
+  const points = DIRECTIONS.map(({ x, y }, i) => ({ x: x * radii[i]!, y: y * radii[i]! }));
 
-  const points = samples.map((r, i) => ({
-    x: r * Math.cos(SAMPLE_ANGLES[i]!),
-    y: r * Math.sin(SAMPLE_ANGLES[i]!),
-  }));
-
-  const safeRadii = SAMPLE_ANGLES.map((angle, i) => {
-    const dx = Math.cos(angle);
-    const dy = Math.sin(angle);
-    let safe = samples[i]!;
-
-    for (const point of points) {
-      const along = point.x * dx + point.y * dy;
-      const across = point.x * dy - point.y * dx;
-      safe = Math.min(safe, eyeLimit(along, across, NORMALIZED_CLEARANCE));
+  return DIRECTIONS.map((ray, i) => {
+    let safe = radii[i]!;
+    for (const { x, y } of points) {
+      const along = x * ray.x + y * ray.y;
+      const across = x * ray.y - y * ray.x;
+      if (along > 0 && Math.abs(across) < EYE_CLEARANCE) {
+        safe = Math.min(safe, along - Math.sqrt(EYE_CLEARANCE ** 2 - across ** 2));
+      }
     }
     return Math.max(0, safe);
   });
-
-  return { radii: samples, safeRadii };
 }
 
-export { pathProfile, radialProfile };
+/** Sample an outline and its eye clearance, deriving the clearance when it is absent. */
+function radialProfile(source: readonly number[], clearance?: readonly number[]) {
+  const radii = resample(source);
+  if (!radii.some((radius) => radius > 0)) {
+    throw new RangeError("Shape must have a positive radius");
+  }
+  return { radii, safeRadii: clearance ? resample(clearance) : clearanceOf(radii) };
+}
+
+export { pathRadii, radialProfile };

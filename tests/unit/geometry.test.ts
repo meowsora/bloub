@@ -2,7 +2,7 @@ import { expect, expectTypeOf, test } from "vitest";
 
 import { contours } from "../../packages/core/src/catalog/contours.js";
 import { PATH_POINTS, RADIAL_SAMPLES, VIEW_EXTENT } from "../../packages/core/src/constants.js";
-import { pathControls } from "../../packages/core/src/geometry/path.js";
+import { pathControls } from "../../packages/core/src/geometry/curves.js";
 import { radiusAt, SAMPLE_ANGLES } from "../../packages/core/src/geometry/silhouette.js";
 import { createEngine, defineShape, EXPRESSIONS, SHAPES } from "../../packages/core/src/index.js";
 

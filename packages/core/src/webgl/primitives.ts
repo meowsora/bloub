@@ -9,25 +9,9 @@ import { quadVertex } from "./shaders/quad.vert.js";
 type Primitives = ReturnType<typeof createPrimitives>;
 
 function createPrimitives(gl: WebGL2RenderingContext) {
+  const path = createProgram(gl, quadVertex, pathFragment);
   const vertexArray = gl.createVertexArray();
-  if (!vertexArray) {
-    throw new Error("Unable to allocate a vertex array");
-  }
   const coordinates = new Float32Array(PATH_POINTS * 2);
-  let path: Program;
-
-  try {
-    path = createProgram(gl, quadVertex, pathFragment);
-  } catch (error) {
-    gl.deleteVertexArray(vertexArray);
-    throw error;
-  }
-
-  function dispose() {
-    gl.useProgram(null);
-    gl.deleteVertexArray(vertexArray);
-    path.dispose();
-  }
 
   function bind(shared = true) {
     gl.bindVertexArray(shared ? vertexArray : null);
@@ -55,8 +39,7 @@ function createPrimitives(gl: WebGL2RenderingContext) {
     let right = -Infinity;
     let top = Infinity;
     let bottom = -Infinity;
-    for (let i = 0; i < points.length; i++) {
-      const { x, y } = points[i]!;
+    for (const [i, { x, y }] of points.entries()) {
       coordinates[i * 2] = x;
       coordinates[i * 2 + 1] = y;
       left = Math.min(left, x);
@@ -91,7 +74,7 @@ function createPrimitives(gl: WebGL2RenderingContext) {
     }
   }
 
-  return { bind, dispose, place, drawEyes, uploadPath };
+  return { bind, place, drawEyes, uploadPath };
 }
 
 export { createPrimitives };

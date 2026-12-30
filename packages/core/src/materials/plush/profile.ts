@@ -1,5 +1,7 @@
 import { RADIAL_SAMPLES, TAU } from "../../constants.js";
 import type { Transform } from "../../drawing.js";
+import { DIRECTIONS } from "../../geometry/silhouette.js";
+import { wrap } from "../../math.js";
 
 /** Radians between consecutive outline samples. */
 const STEP = TAU / RADIAL_SAMPLES;
@@ -9,23 +11,20 @@ const SPAN = 10;
 const WINDOW = 2 * SPAN + 1;
 /** Concave curvature at half occlusion, in inverse reference radii. */
 const HALF_OCCLUSION_CURVATURE = 4;
-/** Unit directions for projecting the rotating silhouette onto the floor. */
-const X = Float32Array.from({ length: RADIAL_SAMPLES }, (_, i) => Math.cos(i * STEP));
-const Y = Float32Array.from({ length: RADIAL_SAMPLES }, (_, i) => Math.sin(i * STEP));
 
-function wrap(i: number) {
-  return (i + RADIAL_SAMPLES) % RADIAL_SAMPLES;
+function at(profile: ArrayLike<number>, i: number) {
+  return profile[wrap(i, RADIAL_SAMPLES)]!;
 }
 
 /** A periodic sliding window keeps animated profiles linear in the sample count. */
 function smooth(input: ArrayLike<number>, output: Float64Array) {
   let sum = 0;
   for (let i = -SPAN; i <= SPAN; i++) {
-    sum += input[wrap(i)]!;
+    sum += at(input, i);
   }
   for (let i = 0; i < RADIAL_SAMPLES; i++) {
     output[i] = sum / WINDOW;
-    sum += input[wrap(i + SPAN + 1)]! - input[wrap(i - SPAN)]!;
+    sum += at(input, i + SPAN + 1) - at(input, i - SPAN);
   }
 }
 
@@ -33,18 +32,16 @@ function smooth(input: ArrayLike<number>, output: Float64Array) {
 function packProfile(radii: readonly number[], surface: Float64Array, samples: Float32Array) {
   for (let i = 0; i < RADIAL_SAMPLES; i++) {
     const r = surface[i]!;
-    const left = surface[wrap(i - 1)]!;
-    const right = surface[wrap(i + 1)]!;
+    const left = at(surface, i - 1);
+    const right = at(surface, i + 1);
     const slope = (right - left) / (2 * STEP);
     const second = (right + left - 2 * r) / (STEP * STEP);
     // Signed curvature of a polar curve, positive here only on inward bends.
     const speed2 = r * r + slope * slope;
     const hollow = Math.max(0, r * second - speed2 - slope * slope);
-    samples[4 * i] = radii[i]!;
-    samples[4 * i + 1] = slope;
-    samples[4 * i + 2] = r;
-    samples[4 * i + 3] =
-      hollow > 0 ? hollow / (hollow + HALF_OCCLUSION_CURVATURE * speed2 * Math.sqrt(speed2)) : 0;
+    const occlusion =
+      hollow && hollow / (hollow + HALF_OCCLUSION_CURVATURE * speed2 * Math.sqrt(speed2));
+    samples.set([radii[i]!, slope, r, occlusion], 4 * i);
   }
 }
 
@@ -67,11 +64,7 @@ function createProfile(gl: WebGL2RenderingContext) {
     }
     const dx = Math.sin(transform.roll) * transform.scaleX;
     const dy = Math.cos(transform.roll) * transform.scaleY;
-    let floor = 0;
-    for (let i = 0; i < RADIAL_SAMPLES; i++) {
-      floor = Math.max(floor, radii[i]! * (X[i]! * dx + Y[i]! * dy));
-    }
-    return floor;
+    return Math.max(...DIRECTIONS.map(({ x, y }, i) => radii[i]! * (x * dx + y * dy)));
   };
 }
 

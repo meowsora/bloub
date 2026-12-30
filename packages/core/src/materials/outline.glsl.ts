@@ -1,38 +1,24 @@
-import { RADIAL_SAMPLES, TAU } from "../constants.js";
+import { radial } from "../webgl/shaders/radial.glsl.js";
 
 /**
  * Measure distance to actual contour segments in a basis aligned with the ray.
  * Restrict the search to a narrow band around the edge. A radial difference alone
  * makes the trim pinch on steep flanks and at the feet of the ghost.
  */
-const outline = /* glsl */ `#version 300 es
-precision highp float;
-precision highp int;
-
-const int SAMPLE_COUNT = ${RADIAL_SAMPLES};
-const float TAU = ${TAU};
-const float STEP = TAU / float(SAMPLE_COUNT);
+const outline =
+  radial +
+  /* glsl */ `
 const vec2 TURN = vec2(cos(STEP), sin(STEP));
-const float ANGLE_EPSILON = 1e-8;
 const float MIN_EDGE_SQUARED = 1e-12;
 const float BAND = .51;
 const int SPAN = 13;
 const float AA_WIDTH = .69;
-
-in vec2 p;
-uniform vec4 radii[SAMPLE_COUNT / 4];
 uniform vec3 uColor;
 uniform float uPixel;
-out vec4 result;
 
 float coverage(float distance) {
   float w = AA_WIDTH * uPixel;
   return 1. - smoothstep(-w, w, distance);
-}
-
-float sampleAt(int i) {
-  int wrapped = i & (SAMPLE_COUNT - 1);
-  return radii[wrapped >> 2][wrapped & 3];
 }
 
 float edgeDistance(vec2 q) {

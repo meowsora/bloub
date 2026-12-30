@@ -2,6 +2,7 @@ import type { AvatarColors, Frame } from "../drawing.js";
 import type { Point } from "../geometry/silhouette.js";
 import type { StateValue } from "../states/index.js";
 import type { Primitives } from "./primitives.js";
+import type { Program } from "./program.js";
 
 /** Pointer relative to the canvas center, in reference radii. */
 interface Contact extends Point {
@@ -10,30 +11,48 @@ interface Contact extends Point {
 
 type SurfaceErrorPhase = "create" | "draw" | "release" | "dispose";
 
-/** A material instance belongs to one player. */
-interface SurfaceBinding {
-  readonly create: SurfaceFactory;
-  readonly owner: object;
-}
+type SurfaceErrorListener = (phase: SurfaceErrorPhase, cause: unknown) => void;
 
 /** Presentation data for a single draw. */
-interface SurfaceInput extends SurfaceBinding {
-  readonly options: object;
-  /** Same optical size as expressionAt, in CSS pixels before device scaling. */
+interface SurfaceInput<P extends object = object> {
+  readonly frame: Frame;
+  readonly colors: AvatarColors;
+  readonly options: Readonly<P>;
+  /** Identity of the avatar's material instance. */
+  readonly instance: object;
+  /** Side length in CSS pixels, before device scaling. */
   readonly size: number;
+  /** Reference radii per buffer pixel. */
+  readonly pixel: number;
+  /** Playback time in seconds. */
   readonly clock: number;
+  /** Selected state ID or original custom state. Transitions expose the target and actions keep it. */
   readonly state: StateValue;
   readonly still: boolean;
   readonly contact: Contact | null;
-  readonly onError: (phase: SurfaceErrorPhase, cause: unknown) => void;
 }
 
 interface Surface {
-  drawBody(frame: Frame, colors: AvatarColors, pixel: number, input: SurfaceInput): void;
+  drawBody(input: SurfaceInput): void;
   release?(instance: object): void;
-  dispose(): void;
 }
 
-type SurfaceFactory = (gl: WebGL2RenderingContext, primitives: Primitives) => Surface;
+/** The renderer runs every cleanup in reverse order, even if creation fails. */
+interface SurfaceContext {
+  readonly gl: WebGL2RenderingContext;
+  readonly primitives: Primitives;
+  onDispose(cleanup: () => void): void;
+  /** Compile a program that lives as long as the surface. */
+  program(vertex: string, fragment: string): Program;
+}
 
-export type { Contact, Surface, SurfaceBinding, SurfaceErrorPhase, SurfaceFactory, SurfaceInput };
+type SurfaceFactory = (context: SurfaceContext) => Surface;
+
+export type {
+  Surface,
+  SurfaceContext,
+  SurfaceErrorListener,
+  SurfaceErrorPhase,
+  SurfaceFactory,
+  SurfaceInput,
+};

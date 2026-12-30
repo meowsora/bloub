@@ -1,6 +1,6 @@
 import type { Transform } from "../../drawing.js";
 import { clamp } from "../../math.js";
-import type { Contact, SurfaceInput } from "../../webgl/surface.js";
+import type { SurfaceInput } from "../../webgl/surface.js";
 import {
   BYTE_MAX,
   FIELD_ZERO,
@@ -69,8 +69,8 @@ const NODE_STRIDE = 6;
 const CELL = (2 * EXTENT) / RESOLUTION;
 /** Spring nodes per brush. */
 const COUNT = RESOLUTION * RESOLUTION;
-/** No displacement or velocity. */
-const IDLE: BrushFrame = { field: null, drift: [0, 0] };
+/** No coat drift. */
+const REST: BrushFrame["drift"] = [0, 0];
 
 // Exact displacement/velocity update for a damped spring with a fixed target.
 // All nodes share the coefficients, even at low frame rates or after a stall.
@@ -156,7 +156,7 @@ function advance(
 /** Per-avatar coat inertia and a lazily allocated RGBA8 comb and pressure texture. */
 function createBrush() {
   let lattice: Lattice | undefined;
-  let previous: Contact | null = null;
+  let previous: SurfaceInput["contact"] = null;
   let clock: number | undefined;
   let touched = -Infinity;
   let pressed = -Infinity;
@@ -164,7 +164,7 @@ function createBrush() {
   let goalY = 0;
   let vx = 0;
   let vy = 0;
-  let frame = IDLE;
+  let frame: BrushFrame = { field: null, drift: REST };
 
   function lag(scene: Transform, dt: number): BrushFrame["drift"] {
     const x = scene.x + scene.roll * ROLL_LEVER;
@@ -174,7 +174,7 @@ function createBrush() {
     goalX = x;
     goalY = y;
     if (!dt || !(a || b || vx || vy)) {
-      return IDLE.drift;
+      return REST;
     }
 
     const inertia = spring(LAG, dt);
@@ -185,7 +185,7 @@ function createBrush() {
     if (Math.abs(dx) + Math.abs(dy) + (Math.abs(vx) + Math.abs(vy)) / LAG.damping < DRIFT_EPSILON) {
       vx = 0;
       vy = 0;
-      return IDLE.drift;
+      return REST;
     }
 
     return [dx, dy];
@@ -243,7 +243,7 @@ function createBrush() {
       );
     }
 
-    frame = lattice || drift !== IDLE.drift ? { field: lattice?.field ?? null, drift } : IDLE;
+    frame = { field: lattice?.field ?? null, drift };
     return frame;
   }
 
@@ -255,11 +255,11 @@ function createBrushes() {
   const brushes = new WeakMap<object, ReturnType<typeof createBrush>>();
 
   return (input: SurfaceInput, scene: Transform) => {
-    const { owner } = input;
-    let sample = brushes.get(owner);
+    const { instance } = input;
+    let sample = brushes.get(instance);
     if (!sample) {
       sample = createBrush();
-      brushes.set(owner, sample);
+      brushes.set(instance, sample);
     }
     return sample(input, scene);
   };

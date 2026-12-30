@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test, vi } from "vitest";
+import { expect, test, vi } from "vitest";
 
 import { defineColor, defineExpression } from "../../packages/core/src/index.js";
 import { defineMaterial, flat, mountAvatar, plush } from "../../packages/core/src/player/index.js";
@@ -91,15 +91,18 @@ test("a paused player resumes from its held time and replay resets its clock", a
   expect(drawBody.mock.lastCall![0].instance).not.toBe(held.instance);
 });
 
-test("the player reports unavailable when the canvas already has a 2D context", async () => {
-  const canvas = document.createElement("canvas");
-  canvas.getContext("2d");
-  const onRenderStatus = vi.fn();
-  const avatar = mountAvatar(canvas, { material: flat, onRenderStatus });
-  await Promise.resolve();
-  expect(onRenderStatus.mock.lastCall?.[0]).toBe("unavailable");
-  avatar.destroy();
-});
+test.each(["2d", "webgl2"])(
+  "the player reports unavailable when the canvas already has a %s context",
+  async (type) => {
+    const canvas = document.createElement("canvas");
+    canvas.getContext(type);
+    const onRenderStatus = vi.fn();
+    const avatar = mountAvatar(canvas, { material: flat, onRenderStatus });
+    await Promise.resolve();
+    expect(onRenderStatus).toHaveBeenCalledExactlyOnceWith("unavailable", expect.any(Error));
+    avatar.destroy();
+  },
+);
 
 test("an unavailable player only tracks the pending status callback", async () => {
   const canvas = document.createElement("canvas");
@@ -121,28 +124,9 @@ test("an unavailable player only tracks the pending status callback", async () =
   });
   await Promise.resolve();
   expect(first).not.toHaveBeenCalled();
-  expect(latest).toHaveBeenCalledExactlyOnceWith("unavailable", undefined);
+  expect(latest).toHaveBeenCalledExactlyOnceWith("unavailable", expect.any(Error));
   expect(read).not.toHaveBeenCalled();
   avatar.destroy();
-});
-
-test("a canvas with its own WebGL context renders directly", async () => {
-  const canvas = document.createElement("canvas");
-  const context = canvas.getContext("webgl2");
-  document.body.append(canvas);
-  const drawBody = vi.fn();
-  const material = defineMaterial({
-    create({ gl }) {
-      expect(gl).toBe(context);
-      return { drawBody };
-    },
-  });
-  const avatar = mountAvatar(canvas, { material, paused: true });
-  onTestFinished(() => {
-    avatar.destroy();
-    canvas.remove();
-  });
-  await expect.poll(() => drawBody).toHaveBeenCalledOnce();
 });
 
 test("a restored WebGL context recreates resources and redraws the paused avatar", async () => {

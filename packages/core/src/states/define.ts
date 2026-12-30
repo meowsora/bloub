@@ -15,7 +15,7 @@ interface ClipSource<Id extends string, Input extends Appearance> {
   duration: number;
   morph: number;
   handoffLimit?: number;
-  poster: number;
+  poster?: number;
   follow?: boolean | undefined;
   allowActions?: boolean | undefined;
   direction?: "same" | "opposite";
@@ -29,7 +29,19 @@ function createClip<Id extends string, Input extends Appearance>(
   source: ClipSource<Id, Input>,
   loop: boolean,
 ) {
-  const { id, duration, poster, follow = false, takeover = 0, adapt = true } = source;
+  const {
+    id,
+    duration,
+    morph,
+    poster = 0,
+    handoffLimit = HANDOFF_LIMIT,
+    follow = false,
+    allowActions = true,
+    direction,
+    protectBlink,
+    takeover = 0,
+    adapt = true,
+  } = source;
 
   function pose(seconds: number, appearance: Input): Pose {
     const elapsed = Math.max(0, seconds);
@@ -51,17 +63,17 @@ function createClip<Id extends string, Input extends Appearance>(
   return {
     id,
     duration,
-    durationFor,
+    morph,
+    handoffLimit,
     follow,
+    allowActions,
+    direction,
+    protectBlink,
     pose,
+    durationFor,
     /** Representative time in seconds. Omit the face for the base duration. */
     posterFor: (face?: Face) => poster * (face ? durationFor(face) : duration),
-    morph: source.morph,
-    handoffLimit: source.handoffLimit ?? HANDOFF_LIMIT,
-    allowActions: source.allowActions ?? true,
-    direction: source.direction,
-    protectBlink: source.protectBlink,
-  } as const;
+  };
 }
 
 function createStateClip<Id extends string>(source: ClipSource<Id, Appearance>) {

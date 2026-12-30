@@ -43,7 +43,6 @@ function roots(count: number, layer: keyof typeof LAYERS) {
   const rand = random(traits.seed);
   const output = new Float32Array(count * STRIDE);
   const { sin, cos, sqrt } = Math;
-  let offset = 0;
 
   for (let i = 0; i < count; i++) {
     // Composite the backing from rim to center. The live layer can draw any prefix.
@@ -87,17 +86,12 @@ function roots(count: number, layer: keyof typeof LAYERS) {
     const phase = rand();
     const flex = rand();
 
+    const glint = ROOT_LOFT + SHADE_GAIN * shade + GLINT_GAIN * flex ** 7;
     // Disk position, guide, then loft, width, flex and angle.
-    output[offset++] = x;
-    output[offset++] = y;
-    output[offset++] = reach * cos(angle);
-    output[offset++] = reach * sin(angle);
-    output[offset++] = bend;
-    output[offset++] = phase;
-    output[offset++] = ROOT_LOFT + SHADE_GAIN * shade + GLINT_GAIN * flex ** 7;
-    output[offset++] = width;
-    output[offset++] = flex;
-    output[offset++] = turn;
+    output.set(
+      [x, y, reach * cos(angle), reach * sin(angle), bend, phase, glint, width, flex, turn],
+      i * STRIDE,
+    );
   }
 
   return output;

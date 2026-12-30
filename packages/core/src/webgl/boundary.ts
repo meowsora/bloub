@@ -1,18 +1,22 @@
 import type { Primitives } from "./primitives.js";
 
-/** Reset the state used by the shared renderer without synchronous GL queries. */
+/** Isolate the GL state of custom materials without synchronous queries. */
 function createBoundary(gl: WebGL2RenderingContext, primitives: Primitives) {
-  function target(shared?: boolean) {
+  function target(shared: boolean) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     gl.enable(gl.DITHER);
-    gl.disable(gl.CULL_FACE);
-    gl.disable(gl.SCISSOR_TEST);
-    gl.disable(gl.DEPTH_TEST);
-    gl.disable(gl.STENCIL_TEST);
-    gl.disable(gl.RASTERIZER_DISCARD);
-    gl.disable(gl.SAMPLE_COVERAGE);
-    gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    for (const capability of [
+      gl.CULL_FACE,
+      gl.SCISSOR_TEST,
+      gl.DEPTH_TEST,
+      gl.STENCIL_TEST,
+      gl.RASTERIZER_DISCARD,
+      gl.SAMPLE_COVERAGE,
+      gl.SAMPLE_ALPHA_TO_COVERAGE,
+    ]) {
+      gl.disable(capability);
+    }
     gl.colorMask(true, true, true, true);
     gl.clearColor(0, 0, 0, 0);
     gl.drawBuffers([gl.BACK]);
@@ -20,25 +24,29 @@ function createBoundary(gl: WebGL2RenderingContext, primitives: Primitives) {
     primitives.bind(shared);
   }
 
-  function reset(shared: boolean) {
-    target(shared);
+  function restore() {
+    target(true);
     gl.useProgram(null);
-    gl.bindBuffer(gl.ARRAY_BUFFER, null);
-    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-    gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null);
+    for (const buffer of [gl.ARRAY_BUFFER, gl.PIXEL_PACK_BUFFER, gl.PIXEL_UNPACK_BUFFER]) {
+      gl.bindBuffer(buffer, null);
+    }
+    for (const layout of [
+      gl.PACK_ROW_LENGTH,
+      gl.PACK_SKIP_ROWS,
+      gl.PACK_SKIP_PIXELS,
+      gl.UNPACK_ROW_LENGTH,
+      gl.UNPACK_SKIP_ROWS,
+      gl.UNPACK_SKIP_PIXELS,
+      gl.UNPACK_SKIP_IMAGES,
+      gl.UNPACK_IMAGE_HEIGHT,
+      gl.UNPACK_FLIP_Y_WEBGL,
+      gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,
+    ]) {
+      gl.pixelStorei(layout, 0);
+    }
     gl.pixelStorei(gl.PACK_ALIGNMENT, 4);
-    gl.pixelStorei(gl.PACK_ROW_LENGTH, 0);
-    gl.pixelStorei(gl.PACK_SKIP_ROWS, 0);
-    gl.pixelStorei(gl.PACK_SKIP_PIXELS, 0);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.BROWSER_DEFAULT_WEBGL);
-    gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
-    gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
-    gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
-    gl.pixelStorei(gl.UNPACK_SKIP_IMAGES, 0);
-    gl.pixelStorei(gl.UNPACK_IMAGE_HEIGHT, 0);
     // The bundled renderers sample 2D textures on units 0 through 2.
     for (let unit = 2; unit >= 0; unit--) {
       gl.activeTexture(gl.TEXTURE0 + unit);
@@ -48,13 +56,14 @@ function createBoundary(gl: WebGL2RenderingContext, primitives: Primitives) {
   }
 
   function run<T>(callback: () => T): T {
-    reset(false);
+    target(false);
     try {
       return callback();
     } finally {
-      reset(true);
+      restore();
     }
   }
+
   return { run, target };
 }
 

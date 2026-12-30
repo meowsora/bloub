@@ -1,18 +1,11 @@
-import { RADIAL_SAMPLES, TAU } from "../../constants.js";
+import { radial } from "./radial.glsl.js";
 
-const bodyFragment: string = /* glsl */ `#version 300 es
-precision highp float;
-
-const int RADIAL_SAMPLES = ${RADIAL_SAMPLES};
-const float TAU = ${TAU};
+const bodyFragment =
+  radial +
+  /* glsl */ `
 const float ANTIALIAS_HALF_WIDTH = 0.69;
 const float MIN_PIXEL_WIDTH = 1e-6;
-const float ANGLE_EPSILON = 1e-8;
-
-in vec2 p;
-uniform vec4 radii[RADIAL_SAMPLES / 4];
 uniform vec3 ink;
-out vec4 result;
 
 float coverage(float distanceToEdge) {
   vec2 gradient = vec2(dFdx(distanceToEdge), dFdy(distanceToEdge));
@@ -20,13 +13,8 @@ float coverage(float distanceToEdge) {
   return 1.0 - smoothstep(-w, w, distanceToEdge);
 }
 
-float sampleAt(int index) {
-  int wrapped = index & (RADIAL_SAMPLES - 1);
-  return radii[wrapped >> 2][wrapped & 3];
-}
-
 float radiusAt(vec2 v) {
-  float sampleIndex = atan(v.y, v.x + ANGLE_EPSILON) * (float(RADIAL_SAMPLES) / TAU);
+  float sampleIndex = atan(v.y, v.x + ANGLE_EPSILON) / STEP;
   int i = int(floor(sampleIndex));
   float t = fract(sampleIndex);
   float a = sampleAt(i - 1);

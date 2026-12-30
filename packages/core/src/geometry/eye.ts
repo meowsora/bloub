@@ -4,12 +4,8 @@ import { sampleCubics } from "./curves.js";
 import type { ResolvedEye } from "./face.js";
 import type { Point } from "./silhouette.js";
 
-interface Outline {
-  width: number;
-  height: number;
-  bend: number;
-  oval: number;
-  points: Point[];
+interface Outline extends Pick<ResolvedEye, "width" | "height" | "bend" | "oval"> {
+  readonly points: readonly Point[];
 }
 
 /** Keep two local curves so asymmetric eyes can reuse both outlines. */
@@ -109,22 +105,20 @@ function eyeCurve({ width, height, bend, oval }: ResolvedEye): Point[] {
 /** Optical sizing creates new objects. Only the four curve parameters affect the outline. */
 function eyeOutline(eye: ResolvedEye): readonly Point[] {
   const { width, height, bend, oval } = eye;
-  for (const cached of outlines) {
-    if (
-      cached.width === width &&
-      cached.height === height &&
-      cached.bend === bend &&
-      cached.oval === oval
-    ) {
-      return cached.points;
-    }
+  const cached = outlines.find(
+    (entry) =>
+      entry.width === width &&
+      entry.height === height &&
+      entry.bend === bend &&
+      entry.oval === oval,
+  );
+  if (cached) {
+    return cached.points;
   }
 
   const points = sampleCubics(eyeCurve(eye), STEPS_PER_SEGMENT);
-  if (outlines.length === OUTLINE_LIMIT) {
-    outlines.shift();
-  }
-  outlines.push({ width, height, bend, oval, points });
+  outlines.unshift({ width, height, bend, oval, points });
+  outlines.length = Math.min(outlines.length, OUTLINE_LIMIT);
   return points;
 }
 

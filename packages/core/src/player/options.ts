@@ -1,8 +1,9 @@
 import { resolveColor } from "../catalog/colors.js";
 import { DEFAULT_EXPRESSION, resolveExpression, resolveGaze } from "../catalog/expressions.js";
-import { DEFAULT_SHAPE, resolveShape } from "../catalog/shapes.js";
+import { DEFAULT_SHAPE, resolveShape, shapeColor } from "../catalog/shapes.js";
 import type { AvatarColors } from "../drawing.js";
 import type { HeadGaze, ResolvedFace } from "../geometry/face.js";
+import type { FittedShape } from "../geometry/shape.js";
 import type { StateClip } from "../states/define.js";
 import { DEFAULT_STATE, resolveState } from "../states/index.js";
 import type { StateValue } from "../states/index.js";
@@ -15,15 +16,11 @@ import type { AvatarOptions } from "./types.js";
 const DEFAULT_SIZE = 320;
 
 /** Keep the inputs by reference, even when a framework reuses its props object. */
-interface Scene extends Pick<
-  AvatarOptions,
-  "expression" | "view" | "color" | "theme" | "material"
-> {
+interface Scene extends Pick<AvatarOptions, "view" | "color" | "theme" | "material"> {
   readonly targetState: StateValue;
-  readonly sourceShape: AvatarOptions["shape"];
   readonly size: number;
   readonly state: StateClip;
-  readonly shape: ReturnType<typeof resolveShape>;
+  readonly shape: FittedShape;
   readonly face: ResolvedFace;
   readonly gaze: HeadGaze;
   readonly colors: AvatarColors;
@@ -39,20 +36,22 @@ interface ResolvedOptions {
   readonly onMaterialError: AvatarOptions["onMaterialError"];
 }
 
-function resolveScene(options: AvatarOptions, previous?: Scene): Scene {
-  const {
+function resolveScene(
+  {
     state = DEFAULT_STATE,
     shape = DEFAULT_SHAPE,
     expression = DEFAULT_EXPRESSION,
     view = "auto",
     theme = "light",
+    color = shapeColor(shape),
     material,
     size = DEFAULT_SIZE,
-  } = options;
-  const body = previous?.sourceShape === shape ? previous.shape : resolveShape(shape);
-  const color = options.color ?? body.color;
-  const sameFace = previous?.expression === expression;
-  const sameView = sameFace && previous.view === view;
+  }: AvatarOptions,
+  previous?: Scene,
+): Scene {
+  const body = resolveShape(shape);
+  const face = resolveExpression(expression);
+  const sameView = previous?.face === face && previous.view === view;
   const samePalette = previous?.color === color && previous.theme === theme;
   if (
     sameView &&
@@ -65,11 +64,8 @@ function resolveScene(options: AvatarOptions, previous?: Scene): Scene {
     return previous;
   }
 
-  const face = sameFace ? previous.face : resolveExpression(expression);
   return {
     targetState: state,
-    sourceShape: shape,
-    expression,
     view,
     color,
     theme,

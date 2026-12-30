@@ -68,7 +68,7 @@ vec2 feltUV() {
 
 void main() {
   vec2 direction;
-  float edge = distanceToPath(direction);
+  float edge = distanceToPath(p, direction);
   vec2 outward = edge < 0. ? -direction : direction;
   vec2 gradient = vec2(dot(outward, dFdx(p)), dot(outward, dFdy(p)));
   float pixel = max(length(gradient), MIN_PIXEL_WIDTH);

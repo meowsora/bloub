@@ -1,11 +1,8 @@
 import { VIEW_EXTENT } from "../../constants.js";
-import type { AvatarColors, Frame, Rgb } from "../../drawing.js";
+import type { Rgb } from "../../drawing.js";
 import { ease, lerp } from "../../math.js";
-import type { Primitives } from "../../webgl/primitives.js";
-import { createProgram } from "../../webgl/program.js";
-import type { Program } from "../../webgl/program.js";
 import { quadVertex } from "../../webgl/shaders/quad.vert.js";
-import type { Surface, SurfaceInput } from "../../webgl/surface.js";
+import type { Surface, SurfaceContext } from "../../webgl/surface.js";
 import { placeOutline } from "../outline.js";
 import { createMaterial } from "../value.js";
 import { bodyFragment } from "./body.frag.js";
@@ -72,29 +69,23 @@ function gridPitch(size: number) {
   return Math.hypot(2 / COLUMNS, (MIN_PITCH * VIEW_EXTENT) / (size * BODY_SCALE));
 }
 
-function createMatrix(gl: WebGL2RenderingContext, primitives: Primitives): Surface {
-  const body = createProgram(gl, quadVertex, bodyFragment);
-  let eyes: Program;
-  try {
-    eyes = createProgram(gl, quadVertex, eyeFragment);
-  } catch (error) {
-    body.dispose();
-    throw error;
-  }
+function createMatrix({ gl, primitives, program }: SurfaceContext): Surface {
+  const body = program(quadVertex, bodyFragment);
+  const eyes = program(quadVertex, eyeFragment);
 
-  function drawBody(frame: Frame, colors: AvatarColors, pixel: number, input: SurfaceInput) {
-    const color = emission(colors.body);
-    const tint = lerp(PANEL_FLOOR, 1, Math.max(...colors.body));
-    const panel: Rgb = [color[0] * tint, color[1] * tint, color[2] * tint];
-    const { pose, localPixel } = placeOutline(primitives, body, frame, panel, pixel, BODY_SCALE);
-    const pitch = gridPitch(input.size);
-    const sampling = ease(pitch / localPixel, MIN_PIXELS, FULL_PIXELS);
-    const detail = ease(1 / pitch, ICON_GRID, FULL_GRID) * sampling;
-    body.set("uGrid", pitch, localPixel / pitch, sampling);
-    body.set("uRoll", pose.roll);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  return {
+    drawBody({ frame, colors, pixel, size }) {
+      const color = emission(colors.body);
+      const tint = lerp(PANEL_FLOOR, 1, Math.max(...colors.body));
+      const panel: Rgb = [color[0] * tint, color[1] * tint, color[2] * tint];
+      const { pose, localPixel } = placeOutline(primitives, body, frame, panel, pixel, BODY_SCALE);
+      const pitch = gridPitch(size);
+      const sampling = ease(pitch / localPixel, MIN_PIXELS, FULL_PIXELS);
+      const detail = ease(1 / pitch, ICON_GRID, FULL_GRID) * sampling;
+      body.set("uGrid", pitch, localPixel / pitch, sampling);
+      body.set("uRoll", pose.roll);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
-    if (frame.eyes.length) {
       primitives.place(eyes, pose, pixel);
       eyes.set("uGrid", pitch, localPixel / pitch, detail);
       eyes.set("tint", ...color);
@@ -102,15 +93,8 @@ function createMatrix(gl: WebGL2RenderingContext, primitives: Primitives): Surfa
         primitives.uploadPath(eyes, eye.points, EYE_PADDING + localPixel);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
-    }
-  }
-
-  function dispose() {
-    eyes.dispose();
-    body.dispose();
-  }
-
-  return { drawBody, dispose };
+    },
+  };
 }
 
 export { matrix };

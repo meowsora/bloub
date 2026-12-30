@@ -27,9 +27,6 @@ const WINK = eyePair(0.404, 0.1, 8, 0.071, 0.044);
 const NARROW_WINK = eyePair(0.29, 0.086, 5, 0.012, 0.052);
 /** Neutral stance in body radii, degrees and unitless weights. */
 const NEUTRAL: Stance = { x: 0, y: 0, turn: 0, squash: 0, scale: 1, ground: 0 };
-/** Sleeping eye spacing and lid dimensions in body radii. */
-const SLEEP_GAP = 0.582;
-const SLEEP_EYES = eyePair(0.433, 0.106, 0, -0.097, 0.018);
 /** Fixed lid shapes in body radii for action peaks. */
 const LIDS = {
   reach: eye(0.405, 0.105, 0, -0.028, 0.021),
@@ -245,10 +242,6 @@ function createPose(
         duration - blinkDuration * BLINK_OPEN,
       );
       shut(blink(peak, blinkDuration));
-    },
-    rest() {
-      frame.eyes = SLEEP_EYES;
-      frame.gap = SLEEP_GAP;
     },
   };
 

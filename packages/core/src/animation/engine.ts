@@ -62,14 +62,14 @@ function createEngine({
     },
     setShape: (value, time) => engine.setShape(resolveShape(value), checkNumber(time, "time")),
     setFace: (value, time) => engine.setFace(resolveExpression(value), checkNumber(time, "time")),
-    setLook(fields = {}) {
+    setLook(fields) {
       const look = { ...NATURAL_LOOK, ...fields };
-      checkNumber(look.yaw, "yaw");
-      checkNumber(look.pitch, "pitch");
-      checkNumber(look.spin, "spin");
-      checkNumber(look.mix, "mix", 0, 1);
-      checkNumber(look.wander, "wander", 0, 1);
-      checkNumber(look.blink, "blink", 0, 1);
+      for (const key of ["yaw", "pitch", "spin"] as const) {
+        checkNumber(look[key], key);
+      }
+      for (const key of ["mix", "wander", "blink"] as const) {
+        checkNumber(look[key], key, 0, 1);
+      }
       engine.setLook(look);
     },
     setLevel(value, time = sampledAt) {

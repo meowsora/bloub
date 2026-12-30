@@ -28,7 +28,7 @@ const MIN_GAP = 0.18;
 const INSET = 1 - 1e-10;
 
 /** Project the two eyes on slightly different tangent planes, keeping the inner edges apart. */
-function projectEyes(face: ResolvedFace, shape: FittedShape) {
+function projectEyes(face: ResolvedFace, shape: FittedShape): RenderedEye[] {
   const { yaw, pitch, roll } = face.gaze;
   const sy = Math.sin(radians(yaw));
   const cy = Math.cos(radians(yaw));
@@ -36,11 +36,13 @@ function projectEyes(face: ResolvedFace, shape: FittedShape) {
   const cp = Math.cos(radians(pitch));
   const sr = Math.sin(radians(roll));
   const cr = Math.cos(radians(roll));
+  const { gap } = face;
   const rightX = cy * cr + sy * sp * sr;
   const rightY = cp * sr;
   const downX = (sy * sp * cr - cy * sr) * PROJECTION_WEIGHT;
   const downY = PROJECTION_WEIGHT * cp * cr + FRONT_WEIGHT;
-  const { gap } = face;
+  const shiftX = sy * cp * shape.travel[0];
+  const shiftY = shape.faceY - sp * shape.travel[1];
 
   function project(eye: ResolvedEye, side: number) {
     const acrossX =
@@ -67,55 +69,50 @@ function projectEyes(face: ResolvedFace, shape: FittedShape) {
       matrix: [a, b, c, d] as const,
       points,
       inner,
-      y: eye.dy + (side * gap * rightY) / 2,
+      y: shiftY + eye.dy + (side * gap * rightY) / 2,
     };
   }
 
   const left = project(face.eyes[0], -1);
   const right = project(face.eyes[1], 1);
   const half = Math.max(rightX * gap, left.inner + right.inner + MIN_GAP) / 2;
-  const eyes: RenderedEye[] = [
-    { ...left, x: -half },
-    { ...right, x: half },
+  return [
+    { ...left, x: shiftX - half },
+    { ...right, x: shiftX + half },
   ];
-
-  return { eyes, dx: sy * cp * shape.travel[0], dy: -sp * shape.travel[1] };
 }
 
-/** Contract both eyes and their displacement along rays from the body origin.
+/**
+ * Contract both eyes and their displacement along rays from the body origin.
  * A radial clearance profile can have disconnected fits along a translated gaze path.
  * On a ray the angle stays fixed, so every outline point has a single continuous limit.
  */
 function fitEyes(face: ResolvedFace, shape: FittedShape): RenderedEye[] {
-  const { eyes, dx, dy } = projectEyes(face, shape);
-  const { faceY, safeRadii } = shape;
+  const eyes = projectEyes(face, shape);
   let size = 1;
   for (const eye of eyes) {
     for (const point of eye.points) {
-      const x = dx + eye.x + point.x;
-      const y = faceY + dy + eye.y + point.y;
-      if (!Number.isFinite(x) || !Number.isFinite(y)) {
-        throw new RangeError("Eye coordinates must be finite");
-      }
+      const x = eye.x + point.x;
+      const y = eye.y + point.y;
       const angle = Math.atan2(y, x);
-      const limit = Math.min(radiusAt(safeRadii, angle), radiusAt(shape.radii, angle));
+      const limit = Math.min(radiusAt(shape.safeRadii, angle), radiusAt(shape.radii, angle));
       size = Math.min(size, (limit * INSET) / Math.hypot(x, y));
-      if (!(size > 0)) {
-        return [];
-      }
     }
   }
-  return eyes.map((eye) => {
-    const x = (dx + eye.x) * size;
-    const y = (faceY + dy + eye.y) * size;
-    const [a, b, c, d] = eye.matrix;
+  if (!(size > 0)) {
+    return [];
+  }
+
+  return eyes.map(({ width, height, matrix: [a, b, c, d], points, ...center }) => {
+    const x = center.x * size;
+    const y = center.y * size;
     return {
       x,
       y,
-      width: eye.width,
-      height: eye.height,
+      width,
+      height,
       matrix: [a * size, b * size, c * size, d * size],
-      points: eye.points.map((point) => ({ x: x + size * point.x, y: y + size * point.y })),
+      points: points.map((point) => ({ x: x + point.x * size, y: y + point.y * size })),
     };
   });
 }

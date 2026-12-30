@@ -1,23 +1,21 @@
-import type { AvatarColors, Frame } from "../drawing.js";
 import { resizeBuffer } from "./buffer.js";
 import { createRenderer } from "./renderer.js";
-import type { SurfaceBinding, SurfaceInput } from "./surface.js";
+import type { SurfaceBinding } from "./renderer.js";
+import type { SurfaceErrorListener, SurfaceFactory, SurfaceInput } from "./surface.js";
 
 interface DeviceListener {
   onLost(): void;
   onRestored(): void;
 }
 
-/** The drawing side of one mounted canvas. */
-interface DeviceConnection {
-  /** Draw and present a frame. Returns false if the context is lost. */
-  draw(frame: Frame, colors: AvatarColors, input: Omit<SurfaceInput, "owner">): boolean;
-  /** Start a fresh instance on the next draw, retaining any shared programs. */
-  renew(): void;
-  disconnect(): void;
+interface DrawRequest extends Omit<SurfaceInput, "instance" | "pixel"> {
+  readonly create: SurfaceFactory;
+  readonly onError: SurfaceErrorListener;
 }
 
 type Device = ReturnType<typeof createDevice>;
+
+type DeviceConnection = ReturnType<Device["connect"]>;
 
 /** WebGL settings for transparent canvases with shader-based antialiasing. */
 const CONTEXT_ATTRIBUTES: WebGLContextAttributes = {
@@ -29,19 +27,14 @@ const CONTEXT_ATTRIBUTES: WebGLContextAttributes = {
 const sharedDevices = new WeakMap<Document, Device>();
 
 /** Manage a WebGL context and the canvases that present its output, until the last one disconnects. */
-function createDevice(gl: WebGL2RenderingContext, onRelease?: () => void) {
-  const surface = gl.canvas;
-  const outputs = new Map<DeviceListener, ImageBitmapRenderingContext | null>();
+function createDevice(surface: OffscreenCanvas, gl: WebGL2RenderingContext, onRelease: () => void) {
+  const outputs = new Map<DeviceListener, ImageBitmapRenderingContext>();
+  const events = new AbortController();
+  const { signal } = events;
   let renderer: ReturnType<typeof createRenderer> | undefined;
-  let isCheckQueued = false;
 
   function notify(event: keyof DeviceListener) {
-    const snapshot = Array.from(outputs.keys());
-
-    for (const listener of snapshot) {
-      if (!outputs.has(listener)) {
-        continue;
-      }
+    for (const listener of outputs.keys()) {
       try {
         listener[event]();
       } catch (error) {
@@ -50,210 +43,117 @@ function createDevice(gl: WebGL2RenderingContext, onRelease?: () => void) {
     }
   }
 
-  function clearOutputs() {
-    for (const output of outputs.values()) {
-      output?.transferFromImageBitmap(null);
-    }
-  }
-
-  // Chrome may composite a bitmap before dispatching webglcontextlost.
-  // Check once per batch of avatars, ahead of that paint.
-  function queueContextCheck() {
-    if (isCheckQueued) {
-      return;
-    }
-
-    isCheckQueued = true;
-    queueMicrotask(() => {
-      isCheckQueued = false;
-
-      if (gl.isContextLost()) {
-        clearOutputs();
-      }
-    });
-  }
-
   function onLost(event: Event) {
     // Without this, the browser never restores the context.
     event.preventDefault();
     const lost = renderer;
     renderer = undefined;
     lost?.dispose();
-    clearOutputs();
+    for (const output of outputs.values()) {
+      output.transferFromImageBitmap(null);
+    }
     notify("onLost");
   }
 
-  function onRestored() {
-    notify("onRestored");
-  }
-
   function present(output: ImageBitmapRenderingContext) {
-    const bitmap = (surface as OffscreenCanvas).transferToImageBitmap();
-
-    try {
-      output.transferFromImageBitmap(bitmap);
-      queueContextCheck();
-    } catch (error) {
-      bitmap.close();
-      throw error;
-    }
-  }
-
-  function draw(
-    { width, height }: HTMLCanvasElement,
-    output: ImageBitmapRenderingContext | null,
-    frame: Frame,
-    colors: AvatarColors,
-    input: SurfaceInput,
-  ): boolean {
-    if (gl.isContextLost()) {
-      return false;
-    }
-
-    try {
-      resizeBuffer(surface, width, height);
-      renderer ??= createRenderer(gl);
-      renderer.draw(frame, colors, input);
+    output.transferFromImageBitmap(surface.transferToImageBitmap());
+    // Chrome may composite a bitmap before dispatching webglcontextlost. Check ahead of that paint.
+    queueMicrotask(() => {
       if (gl.isContextLost()) {
-        return false;
+        output.transferFromImageBitmap(null);
       }
-      if (output) {
-        present(output);
-      }
-      return true;
-    } catch (cause) {
-      // GL calls can fail before the browser delivers webglcontextlost.
-      if (gl.isContextLost()) {
-        return false;
-      }
-      throw cause;
-    }
+    });
   }
 
-  function releaseIfIdle() {
-    if (outputs.size > 0) {
-      return;
-    }
-
-    surface.removeEventListener("webglcontextlost", onLost);
-    surface.removeEventListener("webglcontextrestored", onRestored);
-    renderer?.dispose();
-    onRelease?.();
-  }
-
-  /** Draw for a canvas. Without an output, the canvas must be the surface of this device. */
   function connect(
     canvas: HTMLCanvasElement,
-    output: ImageBitmapRenderingContext | null,
+    output: ImageBitmapRenderingContext,
     listener: DeviceListener,
-  ): DeviceConnection {
+  ) {
     let binding: SurfaceBinding | undefined;
     let fresh = false;
-    const connection = {
-      onLost() {
-        binding = undefined;
-        listener.onLost();
-      },
-      onRestored: listener.onRestored,
-    };
-    outputs.set(connection, output);
-
-    function release() {
-      const last = binding;
-      binding = undefined;
-      if (last) {
-        renderer?.release(last);
-      }
-    }
-
-    function disconnect() {
-      if (outputs.has(connection)) {
-        try {
-          release();
-          output?.transferFromImageBitmap(null);
-        } finally {
-          // A material can destroy another avatar while this one still needs the context.
-          outputs.delete(connection);
-          releaseIfIdle();
-        }
-      }
-    }
+    outputs.set(listener, output);
 
     return {
-      renew() {
-        fresh = true;
-      },
-      draw(frame, colors, input) {
-        const { create } = input;
+      /** Draw and present a frame. Returns false if the context is lost. */
+      draw({ create, onError, ...input }: DrawRequest) {
+        if (gl.isContextLost()) {
+          return false;
+        }
         const previous = binding;
-        const next = !fresh && previous?.create === create ? previous : { create, owner: {} };
+        const next = !fresh && previous?.create === create ? previous : { create, instance: {} };
         binding = next;
         fresh = false;
         try {
-          return draw(canvas, output, frame, colors, { ...input, owner: next.owner });
+          resizeBuffer(surface, canvas.width, canvas.height);
+          renderer ??= createRenderer(gl);
+          renderer.draw(next, input, onError);
         } catch (cause) {
-          release();
-          throw cause;
+          // GL calls can fail before the browser delivers webglcontextlost.
+          if (!gl.isContextLost()) {
+            binding = undefined;
+            renderer?.release(next);
+            throw cause;
+          }
         } finally {
-          // Acquire the new owner first so replay can reuse the shared programs.
+          // Acquire the new instance first so replay can reuse the shared programs.
           if (previous && previous !== next) {
             renderer?.release(previous);
           }
         }
+
+        if (gl.isContextLost()) {
+          return false;
+        }
+        present(output);
+        return true;
       },
-      disconnect,
+      /** Start a fresh instance on the next draw, retaining any shared programs. */
+      renew() {
+        fresh = true;
+      },
+      disconnect() {
+        // Releasing can destroy other avatars while this one still needs the context.
+        if (binding) {
+          renderer?.release(binding);
+        }
+        output.transferFromImageBitmap(null);
+        outputs.delete(listener);
+        if (outputs.size === 0) {
+          events.abort();
+          onRelease();
+          gl.getExtension("WEBGL_lose_context")?.loseContext();
+        }
+      },
     };
   }
 
-  surface.addEventListener("webglcontextlost", onLost);
-  surface.addEventListener("webglcontextrestored", onRestored);
+  surface.addEventListener("webglcontextlost", onLost, { signal });
+  surface.addEventListener("webglcontextrestored", () => notify("onRestored"), { signal });
 
-  return { connect, releaseIfIdle };
+  return { connect };
 }
 
-function openSharedDevice(doc: Document): Device | undefined {
-  const existing = sharedDevices.get(doc);
-
-  if (existing) {
-    return existing;
-  }
-
-  const gl = new OffscreenCanvas(1, 1).getContext("webgl2", CONTEXT_ATTRIBUTES);
-
+function openDevice(doc: Document) {
+  const surface = new OffscreenCanvas(1, 1);
+  const gl = surface.getContext("webgl2", CONTEXT_ATTRIBUTES);
   if (!gl) {
-    return undefined;
+    throw new Error("WebGL 2 is unavailable");
   }
-
-  const device = createDevice(gl, () => {
-    sharedDevices.delete(doc);
-    gl.getExtension("WEBGL_lose_context")?.loseContext();
-  });
-
+  const device = createDevice(surface, gl, () => sharedDevices.delete(doc));
   sharedDevices.set(doc, device);
-
   return device;
 }
 
-/** Share a device per document when the canvas can accept bitmaps. */
-function connectDevice(
-  canvas: HTMLCanvasElement,
-  listener: DeviceListener,
-): DeviceConnection | undefined {
-  const device = openSharedDevice(canvas.ownerDocument);
-  if (device) {
-    try {
-      const output = canvas.getContext("bitmaprenderer");
-      if (output) {
-        return device.connect(canvas, output, listener);
-      }
-    } finally {
-      // A canvas already bound to another context leaves no subscriber.
-      device.releaseIfIdle();
-    }
+/** Share a device with every avatar in the document. The canvas must not have any other context. */
+function connectDevice(canvas: HTMLCanvasElement, listener: DeviceListener): DeviceConnection {
+  const output = canvas.getContext("bitmaprenderer");
+  if (!output) {
+    throw new Error("The canvas already has another drawing context");
   }
-
-  const gl = canvas.getContext("webgl2", { ...CONTEXT_ATTRIBUTES, preserveDrawingBuffer: true });
-  return gl ? createDevice(gl).connect(canvas, null, listener) : undefined;
+  const doc = canvas.ownerDocument;
+  const device = sharedDevices.get(doc) ?? openDevice(doc);
+  return device.connect(canvas, output, listener);
 }
 
 export { connectDevice };
