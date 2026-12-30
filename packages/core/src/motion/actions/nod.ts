@@ -21,13 +21,13 @@ const nod = createActionClip({
     const anticipation = rig.bump(0, 0.105, 0.105, 0.21);
     const settle = rig.bump(0.611, 0.786, 0.786, 1);
 
-    rig.aim(
-      rig.gaze.yaw,
-      rig.gaze.pitch +
+    rig.aim({
+      pitch:
+        rig.gaze.pitch +
         PITCH.anticipation * anticipation +
         PITCH.dip * gazeDip +
         PITCH.settle * settle,
-    );
+    });
     const focusDip =
       rig.expression === "focus" ? SQUASH.focus * rig.bump(0.11, 0.33, 0.4, 0.58) : 0;
     const turn = rig.expression === "smile" ? SMILE_TURN * rig.bump(0.06, 0.32, 0.5, 0.91) : 0;

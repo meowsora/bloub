@@ -2,9 +2,12 @@ import { APPEARANCE_DURATION } from "../constants.js";
 import { ease, ramp } from "../math.js";
 
 /** Repeated retargets need a nonzero initial velocity to follow a moving input. */
-function appearanceWeight(now: number, start: number, redirected: boolean) {
-  const end = start + APPEARANCE_DURATION;
-  return redirected ? 1 - (1 - ramp(now, start, end)) ** 3 : ease(now, start, end);
+function appearanceWeight(
+  now: number,
+  { startedAt, redirected }: { startedAt: number; redirected: boolean },
+) {
+  const end = startedAt + APPEARANCE_DURATION;
+  return redirected ? 1 - (1 - ramp(now, startedAt, end)) ** 3 : ease(now, startedAt, end);
 }
 
 function createTween<T>(initial: T, blend: (from: T, to: T, t: number) => T) {
@@ -18,7 +21,7 @@ function createTween<T>(initial: T, blend: (from: T, to: T, t: number) => T) {
       return to;
     }
     // Share the source while time is held so consumers can reuse uploads by reference.
-    const t = appearanceWeight(now, startedAt, redirected);
+    const t = appearanceWeight(now, { startedAt, redirected });
     return t === 0 ? from : blend(from, to, t);
   }
 

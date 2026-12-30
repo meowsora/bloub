@@ -22,10 +22,12 @@ const think = createStateClip({
     const breath = rig.wave(0.05, 2);
 
     rig.aim(
-      GAZE.yaw + GAZE.sweep * gaze,
-      GAZE.pitch + GAZE.rise * breath - GAZE.dip * dip,
+      {
+        yaw: GAZE.yaw + GAZE.sweep * gaze,
+        pitch: GAZE.pitch + GAZE.rise * breath - GAZE.dip * dip,
+        roll: GAZE.roll + GAZE.twist * gaze,
+      },
       0.94,
-      GAZE.roll + GAZE.twist * gaze,
     );
     rig.move({
       x: HEAD.x + HEAD.travel * head,
@@ -33,7 +35,10 @@ const think = createStateClip({
       turn: HEAD.turn + HEAD.sweep * head,
       squash: HEAD.squash * breath,
     });
-    rig.shut(rig.blink(1.69, FIRST_BLINK) + rig.blink(4.34, SECOND_BLINK));
+    rig.shut(
+      rig.blinkWeight({ at: 1.69, duration: FIRST_BLINK }) +
+        rig.blinkWeight({ at: 4.34, duration: SECOND_BLINK }),
+    );
   },
 });
 

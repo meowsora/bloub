@@ -26,14 +26,16 @@ const peek = createActionClip({
     const gaze = rig.bump(0.169, 0.335, 0.692, 0.916);
 
     const curious = rig.expression === "curious";
-    const lead = curious ? 0 : rig.expression === "unsure" ? 1 : Number(direction > 0);
-    rig.shut(firstLid, lead, "peek");
-    rig.shut(secondLid, 1 - lead, "peek");
+    const rightFirst = !curious && (rig.expression === "unsure" || direction > 0);
+    rig.shut(firstLid, { eye: rightFirst ? 1 : 0, closure: "peek" });
+    rig.shut(secondLid, { eye: rightFirst ? 0 : 1, closure: "peek" });
     rig.aim(
-      (curious ? GAZE.curiousYaw : GAZE.yaw) * direction,
-      GAZE.pitch,
+      {
+        yaw: (curious ? GAZE.curiousYaw : GAZE.yaw) * direction,
+        pitch: GAZE.pitch,
+        roll: GAZE.roll * direction,
+      },
       gaze,
-      GAZE.roll * direction,
     );
     rig.move({
       x: (HIDE.x * hide + EMERGE.x * emerge) * direction,

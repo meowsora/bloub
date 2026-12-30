@@ -7,7 +7,7 @@ import { createStateClip } from "../clip.js";
 const INHALE = 0.415;
 /** Eye spacing and closed lids in body radii. */
 const GAP = 0.582;
-const EYES = createEyePair(0.433, 0.106, 0, -0.097, 0.018);
+const EYES = createEyePair({ width: 0.433, height: 0.106, bend: -0.097, dy: 0.018 });
 /** Resting gaze in degrees. */
 const GAZE = { yaw: -4, pitch: -13, roll: 1 };
 /** Resting offset in reference radii, rotation in degrees and squash ratio. */
@@ -28,7 +28,7 @@ const sleep = createStateClip({
 
     rig.eyes = EYES;
     rig.gap = GAP;
-    rig.aim(GAZE.yaw, GAZE.pitch + BREATH.pitch * breath, 1, GAZE.roll);
+    rig.aim({ yaw: GAZE.yaw, pitch: GAZE.pitch + BREATH.pitch * breath, roll: GAZE.roll });
     rig.move({
       x: REST.x,
       turn: REST.turn + BREATH.turn * sway,

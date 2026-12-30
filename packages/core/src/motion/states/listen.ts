@@ -27,7 +27,14 @@ const listen = createStateClip({
     const volume = lerp(preview, rig.level ?? 0, rig.input);
     const breath = rig.wave(0, 2);
 
-    rig.aim(GAZE.yaw + GAZE.lean * volume, GAZE.pitch + GAZE.breath * breath, 0.96, GAZE.roll);
+    rig.aim(
+      {
+        yaw: GAZE.yaw + GAZE.lean * volume,
+        pitch: GAZE.pitch + GAZE.breath * breath,
+        roll: GAZE.roll,
+      },
+      0.96,
+    );
     rig.liftEyes(LIFT.rest + LIFT.extra * volume);
     rig.move({
       x: REST.x + LEAN.x * volume,
@@ -36,7 +43,7 @@ const listen = createStateClip({
       squash: LEAN.squash * volume - BREATH_SQUASH * breath,
       scale: REST.scale + LEAN.scale * volume,
     });
-    rig.shut(rig.blink(1.94, BLINK_DURATION) * (1 - volume));
+    rig.shut(rig.blinkWeight({ at: 1.94, duration: BLINK_DURATION }) * (1 - volume));
   },
 });
 

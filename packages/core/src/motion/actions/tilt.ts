@@ -21,12 +21,11 @@ const tilt = createActionClip({
     const gaze = rig.bump(0, 0.187, 0.731, 1);
     const pitch = rig.expression === "curious" ? GAZE.curiousPitch : GAZE.pitch;
 
-    rig.aim(
-      rig.gaze.yaw + GAZE.yaw * gaze,
-      rig.gaze.pitch + pitch * gaze,
-      1,
-      rig.gaze.roll + GAZE.roll * turn,
-    );
+    rig.aim({
+      yaw: rig.gaze.yaw + GAZE.yaw * gaze,
+      pitch: rig.gaze.pitch + pitch * gaze,
+      roll: rig.gaze.roll + GAZE.roll * turn,
+    });
     rig.move({
       x: HEAD.x * turn,
       y: HEAD.y * turn,
@@ -36,7 +35,7 @@ const tilt = createActionClip({
     });
     if (rig.expression === "unsure") {
       const lift = GAZE.lift * rig.bump(0.08, 0.27, 0.56, 0.94);
-      rig.changeEyes((eye, index) => (index === 0 ? { ...eye, dy: eye.dy - lift } : eye));
+      rig.changeEyes((eye) => ({ ...eye, dy: eye.dy - lift }), 0);
     }
   },
 });

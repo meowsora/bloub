@@ -18,10 +18,12 @@ const glance = createActionClip({
     const turn = rig.bump(0.1, 0.318, 0.523, 0.963) - 0.073 * rig.bump(0.75, 0.889, 0.889, 1);
 
     rig.aim(
-      GAZE.yaw * direction,
-      rig.gaze.pitch * GAZE.retainPitch + GAZE.pitch,
+      {
+        yaw: GAZE.yaw * direction,
+        pitch: rig.gaze.pitch * GAZE.retainPitch + GAZE.pitch,
+        roll: GAZE.roll * direction,
+      },
       gaze,
-      GAZE.roll * direction,
     );
     rig.move({
       x: HEAD.x * turn * direction,

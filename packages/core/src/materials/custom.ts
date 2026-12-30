@@ -57,7 +57,7 @@ function createCustomFactory<P extends object>(create: CreateRenderer<P>): Surfa
     /** Draw with the shared state, then leave the material its own vertex array. */
     function withSharedState(draw: (color: Rgb) => void) {
       return (color: Rgb) => {
-        boundary.bindCanvas(true);
+        boundary.bindCanvas();
         draw(color);
         gl.bindVertexArray(null);
       };

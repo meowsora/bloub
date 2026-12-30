@@ -51,7 +51,7 @@ test("a late word timestamp starts the nod at rest instead of jumping to its pea
 });
 
 test("removing a live level fades from the current value even during a rise", () => {
-  const voice = createEnvelope(0, 26, 1);
+  const voice = createEnvelope({ startedAt: 0, rate: 26, level: 1 });
   const before = voice.at(0.05).level!;
   expect(before).toBeGreaterThan(0);
   voice.set(undefined, 0.05);
@@ -71,20 +71,20 @@ function speech(time: number, ended = false) {
 
 test("a stopped audio clock holds the nod until playback ends", () => {
   const sampler = createSampler();
-  const rest = sampler.sample(speech(0), 0, null, undefined);
-  const peak = sampler.sample(speech(1), 1000, null, undefined);
+  const rest = sampler.sample(speech(0), 0);
+  const peak = sampler.sample(speech(1), 1000);
 
   expect(peak.transform.scaleX).toBeGreaterThan(rest.transform.scaleX);
-  expect(sampler.sample(speech(1), 2000, null, undefined)).toEqual(peak);
-  expect(sampler.sample(speech(1, true), 2100, null, undefined)).toEqual(peak);
-  expect(sampler.sample(speech(1, true), 3100, null, undefined)).toEqual(rest);
+  expect(sampler.sample(speech(1), 2000)).toEqual(peak);
+  expect(sampler.sample(speech(1, true), 2100)).toEqual(peak);
+  expect(sampler.sample(speech(1, true), 3100)).toEqual(rest);
 });
 
 test("a manual gesture takes priority over a word accent on the same frame", () => {
   const sampler = createSampler();
-  const rest = sampler.sample(speech(0), 0, null, undefined);
-  sampler.sample(speech(1), 1000, null, { action: resolveAction("hop"), direction: undefined });
-  const jump = sampler.sample(speech(1), 1400, null, undefined);
+  const rest = sampler.sample(speech(0), 0);
+  sampler.sample(speech(1), 1000, { action: { clip: resolveAction("hop") } });
+  const jump = sampler.sample(speech(1), 1400);
   expect(jump.transform.y).toBeLessThan(rest.transform.y - 0.1);
 });
 
@@ -109,9 +109,7 @@ test("the headless engine and the player place accents identically", () => {
   engine.setLevel(0, 0);
   for (const time of [0, 0.4, 0.7, 0.9, 1, 1.2, 1.5]) {
     engine.setSpeech({ time, accents: [1] }, time);
-    expect(engine.sample(time, 320)).toEqual(
-      sampler.sample(speech(time), time * 1000, null, undefined),
-    );
+    expect(engine.sample(time, 320)).toEqual(sampler.sample(speech(time), time * 1000));
   }
 });
 

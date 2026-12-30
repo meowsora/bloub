@@ -24,7 +24,7 @@ const startle = createActionClip({
     const alert = rig.bump(0.012, 0.158, 0.507, 0.961);
     const settle = rig.bump(0.64, 0.81, 0.81, 1);
 
-    rig.aim(GAZE.yaw, GAZE.pitch, 0.63 * alert, GAZE.roll);
+    rig.aim({ yaw: GAZE.yaw, pitch: GAZE.pitch, roll: GAZE.roll }, 0.63 * alert);
     if (rig.expression === "smile") {
       rig.changeEyes((eye) => ({
         ...eye,

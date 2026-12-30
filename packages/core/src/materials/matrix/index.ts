@@ -77,7 +77,12 @@ function createMatrix({ gl, primitives, program }: SurfaceContext): Surface {
       const color = toEmission(colors.body);
       const tint = lerp(PANEL_FLOOR, 1, Math.max(...colors.body));
       const panel: Rgb = [color[0] * tint, color[1] * tint, color[2] * tint];
-      const { pose, localPixel } = placeOutline(primitives, body, frame, panel, pixel, BODY_SCALE);
+      const { pose, localPixel } = placeOutline(primitives, body, {
+        frame,
+        color: panel,
+        pixel,
+        scale: BODY_SCALE,
+      });
       const pitch = resolveGridPitch(size);
       const sampling = ease(pitch / localPixel, MIN_PIXELS, FULL_PIXELS);
       const detail = ease(1 / pitch, ICON_GRID, FULL_GRID) * sampling;

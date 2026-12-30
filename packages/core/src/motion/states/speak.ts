@@ -31,15 +31,18 @@ const speak = createStateClip({
     const opening = lerp(rig.bump(0, 0.138, 0.188, 0.417), level, rig.input);
     const ending = (1 - rig.input) * rig.bump(0.456, 0.612, 0.708, 0.963);
     rig.aim(
-      OPENING.yaw * opening + ENDING.yaw * ending,
-      REST_PITCH + OPENING.pitch * opening + ENDING.pitch * ending,
+      {
+        yaw: OPENING.yaw * opening + ENDING.yaw * ending,
+        pitch: REST_PITCH + OPENING.pitch * opening + ENDING.pitch * ending,
+        roll: 0,
+      },
       0.94,
-      0,
     );
     rig.liftEyes(OPENING.lift * opening + ENDING.lift * ending);
 
-    const previewBlink = rig.blink(2.28, PREVIEW_BLINK);
-    const liveBlink = (1 - level) * rig.blink(4.02, LIVE_BLINK, LIVE_PERIOD);
+    const previewBlink = rig.blinkWeight({ at: 2.28, duration: PREVIEW_BLINK });
+    const liveBlink =
+      (1 - level) * rig.blinkWeight({ at: 4.02, duration: LIVE_BLINK, period: LIVE_PERIOD });
     rig.shut(lerp(previewBlink, liveBlink, rig.input));
 
     // Keep the foot and the direction of lean stable across the pause.

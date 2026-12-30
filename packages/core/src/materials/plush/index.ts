@@ -1,9 +1,9 @@
 import { RADIAL_SAMPLES, VIEW_EXTENT } from "../../constants.js";
-import type { AvatarColors, Frame } from "../../frame.js";
+import type { Frame } from "../../frame.js";
 import { clamp, sizeWeight } from "../../math.js";
 import type { Program } from "../../webgl/program.js";
 import { quadVertex } from "../../webgl/shaders/quad.vert.js";
-import type { Surface, SurfaceContext } from "../../webgl/surface.js";
+import type { Surface, SurfaceContext, SurfaceInput } from "../../webgl/surface.js";
 import { createMaterial } from "../material.js";
 import { createBrushes } from "./brush.js";
 import { createCoat } from "./coat.js";
@@ -67,8 +67,16 @@ function createPlush(context: SurfaceContext): Surface {
   const felt = program(quadVertex, eyeFragment);
   const shade = program(fullscreenVertex, coatFragment);
   const live = program(liveVertex, createStrandFragment(LIVE_FADE));
-  const profileTexture = createTexture(context, RADIAL_SAMPLES, 1, gl.RGBA32F);
-  const fieldTexture = createTexture(context, FIELD_RESOLUTION, FIELD_RESOLUTION, gl.RGBA8);
+  const profileTexture = createTexture(context, {
+    width: RADIAL_SAMPLES,
+    height: 1,
+    format: gl.RGBA32F,
+  });
+  const fieldTexture = createTexture(context, {
+    width: FIELD_RESOLUTION,
+    height: FIELD_RESOLUTION,
+    format: gl.RGBA8,
+  });
   const coat = createCoat(context);
   const uploadProfile = createSurfaceProfile(gl);
   const sampleBrush = createBrushes();
@@ -84,12 +92,8 @@ function createPlush(context: SurfaceContext): Surface {
     gl.bindTexture(gl.TEXTURE_2D, texture);
   }
 
-  function drawEyes(
-    { transform, eyes }: Frame,
-    colors: AvatarColors,
-    pixel: number,
-    compact: number,
-  ) {
+  function drawEyes({ frame, colors, pixel }: SurfaceInput, compact: number) {
+    const { transform, eyes } = frame;
     const pad = Math.max(
       CONTACT_WIDTH[1],
       (2 * pixel) / Math.min(transform.scaleX, transform.scaleY),
@@ -113,7 +117,7 @@ function createPlush(context: SurfaceContext): Surface {
       const sx = transform.scaleX * BODY_SCALE;
       const sy = transform.scaleY * BODY_SCALE;
       const brush = sampleBrush(input, transform);
-      const compact = sizeWeight(input.size * scale, MID_SIZE, SLOPE);
+      const compact = sizeWeight(input.size * scale, { midpoint: MID_SIZE, slope: SLOPE });
 
       function setPose(surface: Program) {
         surface.use();
@@ -163,7 +167,7 @@ function createPlush(context: SurfaceContext): Surface {
       coat.drawGuards(live, pixels, compact);
       gl.activeTexture(gl.TEXTURE0);
       primitives.bind();
-      drawEyes(frame, colors, pixel, compact);
+      drawEyes(input, compact);
     },
   };
 }

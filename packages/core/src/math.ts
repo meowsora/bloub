@@ -7,7 +7,10 @@ function lerp(from: number, to: number, t: number): number {
 }
 
 /** Log-logistic weight for a detail at small sizes. Size and midpoint are projected CSS pixels. */
-function sizeWeight(size: number, midpoint: number, slope: number): number {
+function sizeWeight(
+  size: number,
+  { midpoint, slope }: { midpoint: number; slope: number },
+): number {
   return 1 / (1 + (size / midpoint) ** slope);
 }
 

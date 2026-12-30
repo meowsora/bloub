@@ -42,6 +42,12 @@ type StateClip<Id extends string = string> = Clip<Id, Appearance>;
 
 type ActionClip<Id extends string = string> = Clip<Id, ActionAppearance>;
 
+/** An action to play, with an optional side for directional ones. */
+interface ActionRequest {
+  readonly clip: ActionClip;
+  readonly direction?: ActionDirection | undefined;
+}
+
 interface ClipSource<Id extends string, Input extends Appearance> {
   id: Id;
   /** Duration and entry blend in seconds. Poster is a fraction of the clip. */
@@ -64,7 +70,7 @@ interface ClipSource<Id extends string, Input extends Appearance> {
 
 function createClip<Id extends string, Input extends Appearance>(
   source: ClipSource<Id, Input>,
-  loop: boolean,
+  { loop }: { loop: boolean },
 ): Clip<Id, Input> {
   const {
     id,
@@ -83,7 +89,7 @@ function createClip<Id extends string, Input extends Appearance>(
   } = source;
 
   function profileOf(face: Face) {
-    return resolveMotionProfile(face, softFor, loop, adapt);
+    return resolveMotionProfile(face, { softFor, loop, adapt });
   }
 
   function pose(seconds: number, appearance: Input): Pose {
@@ -120,14 +126,14 @@ function createClip<Id extends string, Input extends Appearance>(
 }
 
 function createStateClip<Id extends string>(source: ClipSource<Id, Appearance>): StateClip<Id> {
-  return createClip(source, true);
+  return createClip(source, { loop: true });
 }
 
 function createActionClip<Id extends string>(
   source: ClipSource<Id, ActionAppearance>,
 ): ActionClip<Id> {
-  return createClip(source, false);
+  return createClip(source, { loop: false });
 }
 
 export { VOICE_RATE, createActionClip, createStateClip };
-export type { ActionClip, ActionDirection, StateClip };
+export type { ActionClip, ActionDirection, ActionRequest, StateClip };

@@ -32,7 +32,7 @@ function createPainter({ gl, primitives, program }: SurfaceContext) {
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       },
       eyes(color) {
-        primitives.drawEyes(eyes, transform, pixel, color, margin);
+        primitives.drawEyes(eyes, { transform, pixel, color, margin });
       },
     };
   };

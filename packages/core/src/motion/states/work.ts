@@ -30,10 +30,12 @@ const work = createStateClip({
     const scan = rig.bump(0.109, 0.35, 0.36, 0.526) + rig.bump(0.53, 0.756, 0.8, 0.967);
 
     rig.aim(
-      GAZE.yaw + GAZE.sweep * (firstLine + secondLine),
-      GAZE.pitch - GAZE.drop * lineDrop,
+      {
+        yaw: GAZE.yaw + GAZE.sweep * (firstLine + secondLine),
+        pitch: GAZE.pitch - GAZE.drop * lineDrop,
+        roll: 0,
+      },
       0.96,
-      0,
     );
     rig.move({
       x: REST.x + SCAN.x * scan,
@@ -42,7 +44,7 @@ const work = createStateClip({
       squash: REST.squash + SCAN.squash * lineDrop,
       ground: 1,
     });
-    rig.shut(rig.blink(2.96, BLINK_DURATION));
+    rig.shut(rig.blinkWeight({ at: 2.96, duration: BLINK_DURATION }));
   },
 });
 

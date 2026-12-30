@@ -21,8 +21,7 @@ const DEFAULT_SHAPE = "circle" satisfies ShapeId;
 function presetShape(
   id: ShapeId,
   color: ColorId,
-  faceY = 0,
-  travel: readonly [number, number] = STANDARD_TRAVEL,
+  { faceY = 0, travel = STANDARD_TRAVEL }: Pick<ShapeGeometry, "faceY" | "travel"> = {},
 ): Shape {
   let profile: ReturnType<typeof sampleProfile> | undefined;
 
@@ -50,19 +49,19 @@ function presetShape(
 /** Built-in shapes. Each outline is sampled on first use. */
 const SHAPES: readonly Shape[] = [
   presetShape("circle", DEFAULT_COLOR),
-  presetShape("triangle", "orange", 0.09, [0.51, 0.51]),
-  presetShape("diamond", "green", 0, [0.64, 0.57]),
+  presetShape("triangle", "orange", { faceY: 0.09, travel: [0.51, 0.51] }),
+  presetShape("diamond", "green", { travel: [0.64, 0.57] }),
   presetShape("squircle", "purple"),
-  presetShape("capsule", "pink", 0, [0.74, 0.52]),
+  presetShape("capsule", "pink", { travel: [0.74, 0.52] }),
   presetShape("hexagon", "turquoise"),
   presetShape("pebble", "brown"),
-  presetShape("cloud", "blue", 0, [0.67, 0.61]),
-  presetShape("droplet", "turquoise", 0.06, [0.57, 0.53]),
-  presetShape("ghost", "purple", -0.05, [0.67, 0.64]),
-  presetShape("spark", "red", 0, [0.45, 0.41]),
-  presetShape("pentagon", "pink", 0.04, [0.69, 0.63]),
-  presetShape("octopus", "orange", -0.06, [0.61, 0.62]),
-  presetShape("flower", "amber", 0.01, [0.4, 0.35]),
+  presetShape("cloud", "blue", { travel: [0.67, 0.61] }),
+  presetShape("droplet", "turquoise", { faceY: 0.06, travel: [0.57, 0.53] }),
+  presetShape("ghost", "purple", { faceY: -0.05, travel: [0.67, 0.64] }),
+  presetShape("spark", "red", { travel: [0.45, 0.41] }),
+  presetShape("pentagon", "pink", { faceY: 0.04, travel: [0.69, 0.63] }),
+  presetShape("octopus", "orange", { faceY: -0.06, travel: [0.61, 0.62] }),
+  presetShape("flower", "amber", { faceY: 0.01, travel: [0.4, 0.35] }),
 ];
 
 /** Resolve built-in IDs without sampling unused contours. */

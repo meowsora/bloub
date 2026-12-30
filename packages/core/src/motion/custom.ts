@@ -3,7 +3,7 @@ import { blendEyes, checkGap, patchEye, patchGaze } from "../geometry/face.js";
 import type { EyeShape, HeadGaze, ResolvedFace } from "../geometry/face.js";
 import { checkNumber } from "../validation.js";
 import { VOICE_RATE, createActionClip, createStateClip } from "./clip.js";
-import type { ActionAppearance, Appearance, PoseRig } from "./pose-rig.js";
+import type { ActionAppearance, Appearance, BlinkTiming, PoseRig } from "./pose-rig.js";
 import { CLIP, resolveAction } from "./registry.js";
 import type { ActionId, CustomAction, CustomState } from "./registry.js";
 
@@ -11,8 +11,8 @@ import type { ActionId, CustomAction, CustomState } from "./registry.js";
 const DEFAULT_ENTER = 0.3;
 const DEFAULT_HANDOFF = 0.2;
 
-/** Eye index in screen order, or -1 for the pair. */
-const EYE_INDEX = { left: 0, right: 1, both: -1 } as const;
+/** Eye index in screen order. The pair has none. */
+const EYE_INDEX = { left: 0, right: 1, both: undefined } as const;
 
 type Side = keyof typeof EYE_INDEX;
 
@@ -34,8 +34,7 @@ interface MotionPose {
 }
 
 interface StatePose extends MotionPose {
-  /** Peak time and full length in seconds, within this cycle. */
-  blink(timing: { at: number; duration: number }): void;
+  blink(timing: BlinkTiming): void;
 }
 
 interface ActionPose extends MotionPose {
@@ -93,7 +92,7 @@ function wrapPose(
       input: rig.input,
       wave: rig.wave,
       bump: rig.bump,
-      blink: rig.scheduleBlink,
+      blink: rig.blink,
       direction,
       get gaze() {
         return rig.gaze;
@@ -112,18 +111,14 @@ function wrapPose(
         movement = { ...movement, ...fields };
       },
       aim(target, amount = 1) {
-        const { yaw, pitch, roll } = patchGaze(rig.gaze, target);
-        rig.aim(yaw, pitch, checkWeight(amount), roll);
+        rig.aim(patchGaze(rig.gaze, target), checkWeight(amount));
       },
       eye(side, patch, amount = 1) {
-        const which = EYE_INDEX[side];
         const t = checkWeight(amount);
-        rig.changeEyes((e, i) =>
-          which === -1 || which === i ? blendEyes(e, patchEye(e, patch), t) : e,
-        );
+        rig.changeEyes((shape) => blendEyes(shape, patchEye(shape, patch), t), EYE_INDEX[side]);
       },
       close(side, amount) {
-        rig.shut(checkWeight(amount), EYE_INDEX[side]);
+        rig.shut(checkWeight(amount), { eye: EYE_INDEX[side] });
       },
     });
     if (movement) {

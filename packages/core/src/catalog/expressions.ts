@@ -23,44 +23,73 @@ type LidStyle = "open" | "round" | "narrow" | "arc" | "drooping";
 
 /** Resting gaze in degrees, center spacing and eye dimensions in reference radii, then the motion style. */
 const DEFINITIONS = [
-  presetExpression("natural", [12, 8, -4], 0.535, createEyePair(0.216, 0.453)),
-  presetExpression("focus", [0, -5, 0], 0.45, createEyePair(0.245, 0.218, 0, 0, 0.005, 0.84), {
+  presetExpression("natural", {
+    gaze: { yaw: 12, pitch: 8, roll: -4 },
+    gap: 0.535,
+    eyes: createEyePair({ width: 0.216, height: 0.453 }),
+  }),
+  presetExpression("focus", {
+    gaze: { yaw: 0, pitch: -5, roll: 0 },
+    gap: 0.45,
+    eyes: createEyePair({ width: 0.245, height: 0.218, dy: 0.005, oval: 0.84 }),
     durationScale: 0.81,
     amplitude: 0.84,
   }),
-  presetExpression(
-    "curious",
-    [11, 11, -7],
-    0.605,
-    [createEye(0.366, 0.51, 0, 0, 0, 0.66), createEye(0.195, 0.245, 0, 0, -0.055, 0.78)],
-    { durationScale: 1.08, amplitude: 1.11 },
-  ),
-  presetExpression(
-    "unsure",
-    [-5, 0, 3],
-    0.584,
-    [createEye(0.397, 0.142, -18, 0, -0.109), createEye(0.244, 0.382, 0, 0, 0.058, 0.25)],
-    { durationScale: 1.09, amplitude: 0.88, lid: "narrow" },
-  ),
-  presetExpression("smile", [0, 3, 0], 0.674, createEyePair(0.478, 0.134, 0, 0.108, -0.072), {
+  presetExpression("curious", {
+    gaze: { yaw: 11, pitch: 11, roll: -7 },
+    gap: 0.605,
+    eyes: [
+      createEye({ width: 0.366, height: 0.51, oval: 0.66 }),
+      createEye({ width: 0.195, height: 0.245, dy: -0.055, oval: 0.78 }),
+    ],
+    durationScale: 1.08,
+    amplitude: 1.11,
+  }),
+  presetExpression("unsure", {
+    gaze: { yaw: -5, pitch: 0, roll: 3 },
+    gap: 0.584,
+    eyes: [
+      createEye({ width: 0.397, height: 0.142, tilt: -18, dy: -0.109 }),
+      createEye({ width: 0.244, height: 0.382, dy: 0.058, oval: 0.25 }),
+    ],
+    durationScale: 1.09,
+    amplitude: 0.88,
+    lid: "narrow",
+  }),
+  presetExpression("smile", {
+    gaze: { yaw: 0, pitch: 3, roll: 0 },
+    gap: 0.674,
+    eyes: createEyePair({ width: 0.478, height: 0.134, bend: 0.108, dy: -0.072 }),
     durationScale: 0.96,
     amplitude: 0.96,
     lid: "arc",
   }),
-  presetExpression("surprise", [0, 3, 0], 0.762, createEyePair(0.422, 0.422, 0, 0, 0.04, 1), {
+  presetExpression("surprise", {
+    gaze: { yaw: 0, pitch: 3, roll: 0 },
+    gap: 0.762,
+    eyes: createEyePair({ width: 0.422, height: 0.422, dy: 0.04, oval: 1 }),
     durationScale: 0.9,
     amplitude: 0.9,
     lid: "round",
   }),
-  presetExpression("concern", [0, -12, 0], 0.588, createEyePair(0.42, 0.15, -34, -0.022, 0.06), {
+  presetExpression("concern", {
+    gaze: { yaw: 0, pitch: -12, roll: 0 },
+    gap: 0.588,
+    eyes: createEyePair({ width: 0.42, height: 0.15, tilt: -34, bend: -0.022, dy: 0.06 }),
     durationScale: 1.18,
     amplitude: 0.78,
   }),
-  presetExpression("firm", [0, 1, 0], 0.732, createEyePair(0.422, 0.16, 33, 0, 0.03), {
+  presetExpression("firm", {
+    gaze: { yaw: 0, pitch: 1, roll: 0 },
+    gap: 0.732,
+    eyes: createEyePair({ width: 0.422, height: 0.16, tilt: 33, dy: 0.03 }),
     durationScale: 0.94,
     amplitude: 0.91,
   }),
-  presetExpression("drowsy", [-5, -10, 5], 0.644, createEyePair(0.42, 0.144, 0, -0.05, 0.115), {
+  presetExpression("drowsy", {
+    gaze: { yaw: -5, pitch: -10, roll: 5 },
+    gap: 0.644,
+    eyes: createEyePair({ width: 0.42, height: 0.144, bend: -0.05, dy: 0.115 }),
     durationScale: 1.24,
     amplitude: 0.76,
     lid: "drooping",
@@ -125,15 +154,16 @@ interface CustomExpression extends ResolvedFace {
   readonly [STYLE]: Style;
 }
 
+interface PresetExpression extends MotionStyle, ResolvedFace {
+  readonly lid?: LidStyle;
+}
+
 function presetExpression<Id extends string>(
   id: Id,
-  [yaw, pitch, roll]: readonly [number, number, number],
-  gap: number,
-  eyes: ResolvedFace["eyes"],
-  { durationScale = 1, amplitude = 1, lid = "open" }: MotionStyle & { lid?: LidStyle } = {},
+  { gaze, gap, eyes, durationScale = 1, amplitude = 1, lid = "open" }: PresetExpression,
 ) {
   return {
-    face: { id, gaze: { yaw, pitch, roll }, gap, eyes },
+    face: { id, gaze, gap, eyes },
     style: { preset: id, durationScale, amplitude, lid },
   };
 }

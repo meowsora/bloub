@@ -1,4 +1,5 @@
 import type { HeadGaze } from "../geometry/face.js";
+import type { Point } from "../geometry/silhouette.js";
 import { lerp } from "../math.js";
 
 /** Gaze applied on top of the resting face. */
@@ -34,8 +35,14 @@ const NATURAL_LOOK: Look = {
   blink: 1,
 };
 
-/** The damped offsets already include strength. Apply it only once in directGaze. */
-function lookToward(x: number, y: number, strength: number): Look {
+/** A damped pointer position. The offsets already include the strength. */
+interface PointerAttention extends Point {
+  /** From 0 (ignoring the pointer) to 1 (following it). */
+  readonly strength: number;
+}
+
+/** Undo the strength in the offsets, since directGaze applies it once more. */
+function lookToward({ x, y, strength }: PointerAttention): Look {
   if (strength === 0) {
     return NATURAL_LOOK;
   }
@@ -58,4 +65,4 @@ function directGaze({ yaw, pitch, roll }: HeadGaze, look: Look): HeadGaze {
 }
 
 export { NATURAL_LOOK, lookToward, directGaze };
-export type { Look };
+export type { Look, PointerAttention };

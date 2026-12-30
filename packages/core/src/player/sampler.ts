@@ -3,24 +3,21 @@ import type { PlaybackEngine } from "../animation/playback.js";
 import type { Frame } from "../frame.js";
 import type { Point } from "../geometry/silhouette.js";
 import { lerp } from "../math.js";
-import type { ActionClip, ActionDirection } from "../motion/clip.js";
+import type { ActionRequest } from "../motion/clip.js";
 import { lookToward } from "../motion/look.js";
+import type { PointerAttention } from "../motion/look.js";
 import type { ResolvedOptions, Scene } from "./options.js";
-
-interface ActionRequest {
-  readonly action: ActionClip;
-  readonly direction: ActionDirection | undefined;
-}
-
-interface PointerAttention extends Point {
-  /** From 0 (ignoring the pointer) to 1 (following it). */
-  readonly strength: number;
-}
 
 interface LivePlayback {
   readonly engine: PlaybackEngine;
   readonly scene: Scene;
   readonly attention: PointerAttention;
+}
+
+interface SampleInput {
+  /** Pointer in canvas fractions from the center, or null to ease back. */
+  readonly pointer?: Point | null;
+  readonly action?: ActionRequest | undefined;
 }
 
 /** No pointer influence at the start of playback. */
@@ -67,8 +64,7 @@ function createSampler(idleOffset = 0) {
   function sample(
     options: ResolvedOptions,
     timestampMs: number,
-    pointer: Point | null,
-    request: ActionRequest | undefined,
+    { pointer = null, action }: SampleInput = {},
   ): Frame {
     const { scene, paused } = options;
     const { state, shape, face, gaze, size } = scene;
@@ -85,7 +81,7 @@ function createSampler(idleOffset = 0) {
 
     if (paused && changedState) {
       const poster = createPlaybackEngine(scene);
-      return poster.sample(state.posterFor(), size);
+      return poster.sample(state.posterFor(), { size });
     }
 
     const engine = previous?.engine ?? createPlaybackEngine({ ...scene, now: clock, idleOffset });
@@ -100,18 +96,17 @@ function createSampler(idleOffset = 0) {
     }
 
     const attention = easeAttention(previous?.attention ?? INATTENTIVE, pointer, elapsed);
-    const { x, y, strength } = attention;
-    engine.setLook(lookToward(x, y, strength), pointer?.x ?? 0, {
-      x: MAX_LEAN_X * x,
-      y: MAX_LEAN_Y * y,
-      roll: MAX_LEAN_ROLL * x,
+    const { x, y } = attention;
+    engine.setLook(lookToward(attention), {
+      x: pointer?.x ?? 0,
+      lean: { x: MAX_LEAN_X * x, y: MAX_LEAN_Y * y, roll: MAX_LEAN_ROLL * x },
     });
 
     if (!paused) {
       engine.setLevel(level, clock);
-      engine.setSpeech(options.speech, clock, request !== undefined);
+      engine.setSpeech(options.speech, clock, { skipAccent: action !== undefined });
     }
-    const frame = engine.sample(clock, size, request?.action, request?.direction);
+    const frame = engine.sample(clock, { size, action });
     live = { engine, scene, attention };
     return frame;
   }
@@ -133,4 +128,3 @@ function createSampler(idleOffset = 0) {
 }
 
 export { createSampler };
-export type { ActionRequest };

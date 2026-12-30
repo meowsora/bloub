@@ -3,11 +3,19 @@ import { ease } from "../math.js";
 /** Maximum time in seconds to replace a running preview with live input. */
 const PREVIEW_HANDOFF = 0.75;
 
+interface EnvelopeOptions {
+  readonly startedAt: number;
+  /** Filter rate in inverse seconds. */
+  readonly rate: number;
+  /** Live level at the start, or undefined to begin with the preview. */
+  readonly level?: number | undefined;
+}
+
 /** A single handoff per loop. Once live, missing samples target silence. */
-function createEnvelope(origin: number, rate: number, initial?: number) {
-  let liveAt = initial === undefined ? undefined : origin;
+function createEnvelope({ startedAt, rate, level: initial }: EnvelopeOptions) {
+  let liveAt = initial === undefined ? undefined : startedAt;
   let level = initial;
-  let changedAt = origin;
+  let changedAt = startedAt;
   let first = 0;
   let second = 0;
   let third = 0;
@@ -53,7 +61,7 @@ function createEnvelope(origin: number, rate: number, initial?: number) {
     if (liveAt === undefined) {
       return {};
     }
-    const duration = Math.min(PREVIEW_HANDOFF, liveAt - origin);
+    const duration = Math.min(PREVIEW_HANDOFF, liveAt - startedAt);
     const input = duration <= 0 ? 1 : ease(now - liveAt, 0, duration);
     return input === 0 ? {} : { level: integrate(now)[2], input };
   }

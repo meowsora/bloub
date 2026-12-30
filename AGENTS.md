@@ -41,6 +41,12 @@ Follow these standards when working on Bloub.
 - Store time in seconds. Add an `Ms` suffix to milliseconds.
 - Suffix shader sources with `Vertex` or `Fragment` and shared snippets with `Glsl`. Prefix uniforms with `u`.
 
+## Parameters
+
+- Pass up to three arguments by position when their order is natural and each one is clear at the call site, as in `lerp(from, to, t)`. Points along a timeline and the bounds of `checkNumber` may exceed three.
+- Use a named object for four or more arguments, boolean flags, adjacent values of the same type without a natural order, and options that callers often skip. Keep the subject of the call as the leading positional argument.
+- Never pass `undefined`, `null` or a sentinel such as `-1` only to reach a later argument.
+
 ## Git Branch
 
 Use the following branch naming format:

@@ -24,10 +24,10 @@ const stretch = createActionClip({
     const sigh = rig.bump(0.677, 0.814, 0.82, 1);
     const closed = rig.bump(0.037, 0.213, 0.627, 0.825);
 
-    rig.shut(closed, -1, "reach");
-    rig.aim(0, PITCH.lift, closed, 0);
+    rig.shut(closed, { closure: "reach" });
+    rig.aim({ yaw: 0, pitch: PITCH.lift, roll: 0 }, closed);
     if (rig.expression === "drowsy") {
-      rig.aim(rig.gaze.yaw, rig.gaze.pitch + PITCH.dip * rig.bump(0.71, 0.806, 0.832, 1));
+      rig.aim({ pitch: rig.gaze.pitch + PITCH.dip * rig.bump(0.71, 0.806, 0.832, 1) });
     }
     rig.move({
       x: LEAN * bend,

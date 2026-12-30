@@ -38,7 +38,7 @@ const hop = createActionClip({
     const rise = rig.bump(0.05, 0.25, 0.355, 0.716);
     const stretch = rig.bump(0.514, 0.621, 0.63, 0.767);
 
-    rig.aim(rig.gaze.yaw, rig.gaze.pitch + PITCH.rise * rise + PITCH.land * land);
+    rig.aim({ pitch: rig.gaze.pitch + PITCH.rise * rise + PITCH.land * land });
     rig.move({
       x: TRAVEL.x * height,
       y: TRAVEL.y * height,

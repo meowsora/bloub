@@ -44,11 +44,11 @@ test("changing view alone moves the gaze without blending the expression again",
   const props = { material: flat, state, expression: defineExpression({}) };
   const sampler = createSampler();
   const initial = resolveOptions(props);
-  sampler.sample(initial, 0, null, undefined);
+  sampler.sample(initial, 0);
 
   const turned = resolveOptions({ ...props, view: { yaw: 20 } }, initial);
   pose.mockClear();
-  sampler.sample(turned, 10, null, undefined);
+  sampler.sample(turned, 10);
   expect(pose).toHaveBeenCalledTimes(1);
 
   const changed = resolveOptions(
@@ -56,14 +56,14 @@ test("changing view alone moves the gaze without blending the expression again",
     turned,
   );
   pose.mockClear();
-  sampler.sample(changed, 20, null, undefined);
+  sampler.sample(changed, 20);
   expect(pose).toHaveBeenCalledTimes(2);
 });
 
 test("a backward frame neither rewinds playback nor adds time on recovery", () => {
   const options = resolveOptions({ material: flat });
   const sampler = createSampler();
-  const sample = (ms: number) => sampler.sample(options, ms, null, undefined);
+  const sample = (ms: number) => sampler.sample(options, ms);
 
   sample(80);
   const held = sample(100);
@@ -76,10 +76,10 @@ test("a backward frame neither rewinds playback nor adds time on recovery", () =
 test("suspension starts a fresh timestamp baseline without resetting playback", () => {
   const options = resolveOptions({ material: flat });
   const sampler = createSampler();
-  sampler.sample(options, 100, null, undefined);
-  sampler.sample(options, 120, null, undefined);
+  sampler.sample(options, 100);
+  sampler.sample(options, 120);
   sampler.suspend();
-  sampler.sample(options, 10, null, undefined);
-  sampler.sample(options, 25, null, undefined);
+  sampler.sample(options, 10);
+  sampler.sample(options, 25);
   expect(sampler.clock).toBeCloseTo(0.035, 6);
 });

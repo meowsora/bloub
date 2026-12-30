@@ -93,7 +93,7 @@ function trackPointer(canvas: HTMLCanvasElement) {
     gaze = null;
   }
 
-  function read(follow: boolean) {
+  function read({ follow }: { follow: boolean }) {
     const target = follow ? gaze : null;
     const point = position?.pressed ? position : (tap ?? position);
     tap = null;

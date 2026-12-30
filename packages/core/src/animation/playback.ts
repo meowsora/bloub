@@ -6,7 +6,7 @@ import type { HeadGaze, ResolvedFace } from "../geometry/face.js";
 import { blendShapes } from "../geometry/shape.js";
 import type { FittedShape } from "../geometry/shape.js";
 import { ease, ramp } from "../math.js";
-import type { ActionClip, ActionDirection, StateClip } from "../motion/clip.js";
+import type { ActionClip, ActionRequest, StateClip } from "../motion/clip.js";
 import { NATURAL_LOOK } from "../motion/look.js";
 import type { Look } from "../motion/look.js";
 import { createLoop } from "./loop.js";
@@ -26,9 +26,15 @@ interface PlaybackOptions {
   readonly idleOffset?: number;
 }
 
+/** Which layers of the live loop to combine. */
+interface LoopLayers {
+  readonly departure: Departure | undefined;
+  readonly voice?: ReturnType<ReturnType<typeof createLoop>["voiceAt"]>;
+}
+
 /** Animate the old expression until a second change interrupts the blend. */
 interface ExpressionFade {
-  readonly start: number;
+  readonly startedAt: number;
   readonly from: ResolvedFace | CapturedPose;
 }
 
@@ -53,7 +59,7 @@ function createPlaybackEngine(options: PlaybackOptions) {
   let look = NATURAL_LOOK;
   let targetX = 0;
   let lean: Lean | undefined;
-  let activeLoop = createLoop(options.state, options.now ?? 0, idleOffset);
+  let activeLoop = createLoop(options.state, { startedAt: options.now ?? 0, idleOffset });
   let departure: Departure | undefined;
   let activeAction: ActiveAction | undefined;
   let speech: SpeechCursor | undefined;
@@ -70,7 +76,7 @@ function createPlaybackEngine(options: PlaybackOptions) {
   }
 
   function fadeAt(now: number) {
-    return expressionFade && now < expressionFade.start + APPEARANCE_DURATION
+    return expressionFade && now < expressionFade.startedAt + APPEARANCE_DURATION
       ? expressionFade
       : undefined;
   }
@@ -82,8 +88,7 @@ function createPlaybackEngine(options: PlaybackOptions) {
   function stateAt(
     now: number,
     face: ResolvedFace,
-    previous: typeof departure,
-    voice = activeLoop.voiceAt(now),
+    { departure: previous, voice = activeLoop.voiceAt(now) }: LoopLayers,
   ) {
     const input = appearanceAt(now, face);
     const arriving = activeLoop.pose(now, input, voice);
@@ -94,21 +99,22 @@ function createPlaybackEngine(options: PlaybackOptions) {
     return blendPoses(leaving, arriving, ease(now, activeLoop.startedAt, activeLoop.transitionEnd));
   }
 
-  function loopAt(now: number, previous: typeof departure, voice = activeLoop.voiceAt(now)) {
-    const arriving = stateAt(now, restingFace, previous, voice);
+  function loopAt(now: number, layers: LoopLayers) {
+    const arriving = stateAt(now, restingFace, layers);
     const fade = fadeAt(now);
     if (!fade) {
       return arriving;
     }
     const { from } = fade;
     const interrupted = typeof from === "function";
-    const leaving = interrupted ? from(arriving.gaze) : stateAt(now, from, previous, voice);
-    return blendPoses(leaving, arriving, appearanceWeight(now, fade.start, interrupted));
+    const leaving = interrupted ? from(arriving.gaze) : stateAt(now, from, layers);
+    const weight = appearanceWeight(now, { startedAt: fade.startedAt, redirected: interrupted });
+    return blendPoses(leaving, arriving, weight);
   }
 
   function baseAt(now: number) {
     const voice = activeLoop.voiceAt(now);
-    const base = loopAt(now, departureAt(now), voice);
+    const base = loopAt(now, { departure: departureAt(now), voice });
     return { base, voice, silhouette: shapes.at(now) };
   }
 
@@ -138,24 +144,21 @@ function createPlaybackEngine(options: PlaybackOptions) {
     return accent;
   }
 
-  function fixedDirection(clip: ActionClip, side?: ActionDirection): -1 | 1 | undefined {
+  function fixedDirection({ clip, direction }: ActionRequest): -1 | 1 | undefined {
     if (!clip.direction) {
       return 1;
     }
-    if (side) {
-      return side === "left" ? -1 : 1;
+    if (direction) {
+      return direction === "left" ? -1 : 1;
     }
     if (activeLoop.state.follow && targetX !== 0) {
       return targetX < 0 ? -1 : 1;
     }
   }
 
-  function play(
-    clip: ActionClip,
-    now: number,
-    side?: ActionDirection,
-    audio?: { start: number; time: number },
-  ) {
+  /** Start an action on the display clock, or on the audio clock when one is given. */
+  function play(request: ActionRequest, now: number, audio?: { start: number; time: number }) {
+    const { clip } = request;
     if (!activeLoop.state.allowActions) {
       return;
     }
@@ -169,7 +172,7 @@ function createPlaybackEngine(options: PlaybackOptions) {
     const previous = departureAt(now);
     const releasing = !!previous?.hasAction;
     const handoff = clip.transition > 0 && (releasing || !!playing);
-    let direction = fixedDirection(clip, side);
+    let direction = fixedDirection(request);
     let frame: ReturnType<typeof baseAt> | undefined;
     let interrupted: ActiveAction["interrupted"];
     if (!direction || handoff) {
@@ -179,7 +182,7 @@ function createPlaybackEngine(options: PlaybackOptions) {
       const turnLeft = clip.direction === "opposite" ? !facingLeft : facingLeft;
       direction ??= turnLeft ? -1 : 1;
       if (releasing) {
-        frame.base = loopAt(now, undefined, frame.voice);
+        frame.base = loopAt(now, { departure: undefined, voice: frame.voice });
       }
       if (handoff) {
         const remaining = releasing ? activeLoop.transitionEnd - now : 0;
@@ -211,8 +214,12 @@ function createPlaybackEngine(options: PlaybackOptions) {
     return frame;
   }
 
-  /** Follow the audio clock. A action requested on the same frame takes priority over an accent. */
-  function setSpeech(timing: SpeechTiming | undefined, now: number, busy = false) {
+  /** Follow the audio clock. An action requested on the same frame takes priority over an accent. */
+  function setSpeech(
+    timing: SpeechTiming | undefined,
+    now: number,
+    { skipAccent = false }: { skipAccent?: boolean } = {},
+  ) {
     const { accent } = activeLoop.state.voice;
     speech =
       accent && timing && !timing.ended
@@ -229,13 +236,13 @@ function createPlaybackEngine(options: PlaybackOptions) {
         activeAction.audioTime = speech.time;
       }
     }
-    if (accent && speech?.start !== undefined && !busy && !actionAt(now)) {
-      play(accent, now, undefined, { start: speech.start, time: speech.time });
+    if (accent && speech?.start !== undefined && !skipAccent && !actionAt(now)) {
+      play({ clip: accent }, now, { start: speech.start, time: speech.time });
     }
   }
 
   function setState(next: StateClip, now: number, level: number | undefined) {
-    const incoming = createLoop(next, now, idleOffset, level);
+    const incoming = createLoop(next, { startedAt: now, idleOffset, level });
     const previous = departureAt(now);
     const playing = actionAt(now);
     // Only live expressions can follow a new loop. A snapshot owns the whole stance.
@@ -252,37 +259,41 @@ function createPlaybackEngine(options: PlaybackOptions) {
     activeLoop = incoming;
   }
 
-  function setLook(next: Look, horizontal = next.mix > 0 ? next.yaw : 0, tilt?: Lean) {
+  function setLook(next: Look, pointer?: { x: number; lean: Lean }) {
     look = next;
-    targetX = horizontal;
-    lean = tilt;
+    targetX = pointer?.x ?? (next.mix > 0 ? next.yaw : 0);
+    lean = pointer?.lean;
   }
 
-  function setFace(next: ResolvedFace, now?: number, direction = next.gaze) {
+  /** Omit time to apply a paused edit immediately. */
+  function setFace(next: ResolvedFace, now?: number, nextGaze = next.gaze) {
     if (next !== restingFace) {
       expressionFade =
-        now === undefined ? undefined : { start: now, from: previousExpression(next, now) };
+        now === undefined ? undefined : { startedAt: now, from: previousExpression(next, now) };
       restingFace = next;
     }
-    gaze.redirect(direction, now);
+    gaze.redirect(nextGaze, now);
   }
 
   function previousExpression(next: ResolvedFace, now: number) {
     if (!fadeAt(now)) {
       return restingFace;
     }
-    const previous = departureAt(now);
-    return capturePose(loopAt(now, previous), stateAt(now, next, previous).gaze);
+    const layers = { departure: departureAt(now) };
+    return capturePose(loopAt(now, layers), stateAt(now, next, layers).gaze);
   }
 
   function setLevel(next: number | undefined, now: number) {
     activeLoop.setLevel(next, now);
   }
 
-  function sample(now: number, size?: number, action?: ActionClip, side?: ActionDirection) {
+  function sample(
+    now: number,
+    { size, action }: { size?: number | undefined; action?: ActionRequest | undefined } = {},
+  ) {
     // A player trigger and its first frame share one sample of the live loop.
-    const frame = (action && play(action, now, side)) ?? baseAt(now);
-    return renderFrame(visibleAt(now, frame), frame.silhouette, size, lean);
+    const frame = (action && play(action, now)) ?? baseAt(now);
+    return renderFrame(visibleAt(now, frame), frame.silhouette, { size, lean });
   }
 
   return {

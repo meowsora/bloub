@@ -17,7 +17,7 @@ const wink = createActionClip({
     const rebound = rig.bump(0.7, 0.837, 0.837, 1);
     const side = rig.expression === "unsure" ? -1 : 1;
 
-    rig.shut(closure, Number(side > 0), "wink");
+    rig.shut(closure, { eye: side > 0 ? 1 : 0, closure: "wink" });
     rig.move({
       x: side * HEAD.x * tip,
       y: HEAD.y * tip,

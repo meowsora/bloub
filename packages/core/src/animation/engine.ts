@@ -63,7 +63,7 @@ function createEngine({
     setState: (value, time) =>
       engine.setState(resolveState(value), checkNumber(time, "time"), level),
     play(id, time, direction) {
-      engine.play(resolveAction(id), checkNumber(time, "time"), direction);
+      engine.play({ clip: resolveAction(id), direction }, checkNumber(time, "time"));
     },
     setShape: (value, time) => engine.setShape(resolveShape(value), checkNumber(time, "time")),
     setFace: (value, time) => engine.setFace(resolveExpression(value), checkNumber(time, "time")),
@@ -93,7 +93,7 @@ function createEngine({
         checkNumber(size, "size", Number.MIN_VALUE);
       }
       sampledAt = checkNumber(time, "time");
-      return engine.sample(time, size);
+      return engine.sample(time, { size });
     },
   };
 }

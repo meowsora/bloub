@@ -38,10 +38,23 @@ const GUARD_WIDTH = 0.00185;
 /** Size range where individual tips become resolvable, in device pixels. */
 const MIN_DETAIL = 18;
 
+interface StrandBatch {
+  /** Visible strands. A fraction fades in the last one. */
+  readonly count: number;
+  readonly segments: number;
+  /** Width relative to the groom's base strand width. */
+  readonly width: number;
+}
+
 /** One groom per device. Smaller avatars sample the same fibers through the mip chain. */
 function createCoat(context: SurfaceContext) {
   const { gl, primitives, onDispose } = context;
-  const texture = createTexture(context, COAT_SIZE, COAT_SIZE, gl.RGBA8, true);
+  const texture = createTexture(context, {
+    width: COAT_SIZE,
+    height: COAT_SIZE,
+    format: gl.RGBA8,
+    mipmapped: true,
+  });
   const ribbons = gl.createVertexArray();
   const buffer = gl.createBuffer();
   onDispose(() => {
@@ -61,7 +74,7 @@ function createCoat(context: SurfaceContext) {
     offset += width * bytes;
   }
 
-  function draw(program: Program, count: number, segments: number, width: number) {
+  function drawStrands(program: Program, { count, segments, width }: StrandBatch) {
     gl.bindVertexArray(ribbons);
     program.set("uGroom", width, 1 / segments, count);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * (segments + 1), Math.ceil(count));
@@ -86,7 +99,7 @@ function createCoat(context: SurfaceContext) {
       ["pile", PILE],
     ] as const) {
       gl.bufferData(gl.ARRAY_BUFFER, growFibers(count, layer), gl.STATIC_DRAW);
-      draw(fibers, count, BAKED_SEGMENTS, BAKED_WIDTH);
+      drawStrands(fibers, { count, segments: BAKED_SEGMENTS, width: BAKED_WIDTH });
     }
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -112,7 +125,7 @@ function createCoat(context: SurfaceContext) {
     // A smooth maximum prevents the strand width from dipping as the nap gives way to long fur.
     const minimum = (NAP_WIDTH * VIEW_EXTENT) / (GUARD_WIDTH * pixels);
     const width = (LIVE_WIDTH ** WIDTH_POWER + minimum ** WIDTH_POWER) ** (1 / WIDTH_POWER);
-    draw(program, count, LIVE_SEGMENTS, width);
+    drawStrands(program, { count, segments: LIVE_SEGMENTS, width });
   }
 
   return { texture, drawGuards };

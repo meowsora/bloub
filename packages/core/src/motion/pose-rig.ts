@@ -1,7 +1,7 @@
 import { TAU } from "../constants.js";
 import type { Stance } from "../geometry/body.js";
-import { blendEyes, createEye, createEyePair, patchEye } from "../geometry/face.js";
-import type { ResolvedEye, ResolvedFace } from "../geometry/face.js";
+import { blendEyes, blendGaze, createEye, createEyePair, patchEye } from "../geometry/face.js";
+import type { HeadGaze, ResolvedEye, ResolvedFace } from "../geometry/face.js";
 import { lerp, pulse } from "../math.js";
 import { checkNumber } from "../validation.js";
 import type { Look } from "./look.js";
@@ -21,16 +21,16 @@ const BLINK = { minWidth: 0.283, height: 0.092, widthScale: 0.98, tiltScale: 0.2
 /** Fractions of a smiling eye's dimensions and curvature when closed. */
 const SMILE_BLINK = { scale: 0.94, bend: 0.89 };
 /** Closed lids in body radii with tilt in degrees. */
-const DROWSY = createEye(0.417, 0.108, 0, -0.08, 0.019);
-const WINK = createEyePair(0.404, 0.1, 8, 0.071, 0.044);
-const NARROW_WINK = createEyePair(0.29, 0.086, 5, 0.012, 0.052);
+const DROWSY = createEye({ width: 0.417, height: 0.108, bend: -0.08, dy: 0.019 });
+const WINK = createEyePair({ width: 0.404, height: 0.1, tilt: 8, bend: 0.071, dy: 0.044 });
+const NARROW_WINK = createEyePair({ width: 0.29, height: 0.086, tilt: 5, bend: 0.012, dy: 0.052 });
 /** Neutral stance in body radii, degrees and unitless weights. */
 const NEUTRAL: Stance = { x: 0, y: 0, turn: 0, squash: 0, scale: 1, ground: 0 };
 /** Fixed lid shapes in body radii for action peaks. */
 const LIDS = {
-  reach: createEye(0.405, 0.105, 0, -0.028, 0.021),
-  grin: createEye(0.411, 0.11, 0, 0.083, 0.007),
-  peek: createEye(0.336, 0.096, 0, -0.026, 0.04),
+  reach: createEye({ width: 0.405, height: 0.105, bend: -0.028, dy: 0.021 }),
+  grin: createEye({ width: 0.411, height: 0.11, bend: 0.083, dy: 0.007 }),
+  peek: createEye({ width: 0.336, height: 0.096, bend: -0.026, dy: 0.04 }),
 };
 
 /** Live facial geometry and movement before fitting to a silhouette. */
@@ -63,6 +63,15 @@ interface ActionAppearance extends Appearance {
 }
 
 type Movement = Partial<Omit<Stance, "ground">> & { ground?: number | (() => number) };
+
+/** Position of an eye in screen order. */
+type EyeIndex = 0 | 1;
+
+/** Peak time and full length in seconds, within one cycle. */
+interface BlinkTiming {
+  readonly at: number;
+  readonly duration: number;
+}
 
 type LidClosure = "blink" | "wink" | keyof typeof LIDS;
 
@@ -113,18 +122,20 @@ function createPoseRig(
     };
   }
 
-  function aim(yaw: number, pitch: number, weight = 1, roll: number = rig.gaze.roll) {
+  /** Omitted angles keep their current direction. */
+  function aim(target: Partial<HeadGaze>, weight = 1) {
     const { gaze } = rig;
-    rig.gaze = {
-      yaw: lerp(gaze.yaw, yaw, weight),
-      pitch: lerp(gaze.pitch, pitch, weight),
-      roll: lerp(gaze.roll, roll, weight),
-    };
+    const { yaw = gaze.yaw, pitch = gaze.pitch, roll = gaze.roll } = target;
+    rig.gaze = blendGaze(gaze, { yaw, pitch, roll }, weight);
   }
 
-  function changeEyes(change: (shape: ResolvedEye, index: 0 | 1) => ResolvedEye) {
-    const { eyes } = rig;
-    rig.eyes = [change(eyes[0], 0), change(eyes[1], 1)];
+  /** Change both eyes, or only the one at the given index in screen order. */
+  function changeEyes(
+    change: (shape: ResolvedEye, index: EyeIndex) => ResolvedEye,
+    only?: EyeIndex,
+  ) {
+    const [left, right] = rig.eyes;
+    rig.eyes = [only === 1 ? left : change(left, 0), only === 0 ? right : change(right, 1)];
   }
 
   function liftEyes(amount: number, widen = 0) {
@@ -146,16 +157,16 @@ function createPoseRig(
     rig.gap += LIFT.gap * amount;
   }
 
-  function closedEye(shape: ResolvedEye, index: 0 | 1, mode: LidClosure): ResolvedEye {
-    if (mode === "wink") {
+  function closedEye(shape: ResolvedEye, index: EyeIndex, closure: LidClosure): ResolvedEye {
+    if (closure === "wink") {
       if (lid === "open" || lid === "round") {
         return WINK[index];
       }
       const narrow = NARROW_WINK[index];
       return { ...narrow, dy: shape.dy + narrow.dy };
     }
-    if (mode !== "blink") {
-      return LIDS[mode];
+    if (closure !== "blink") {
+      return LIDS[closure];
     }
     if (profile.blink) {
       return patchEye(profile.blink(shape, index === 0 ? "left" : "right"));
@@ -171,41 +182,36 @@ function createPoseRig(
     if (lid === "drooping") {
       return { ...DROWSY, dy: shape.dy + DROWSY.dy };
     }
-    return createEye(
-      Math.max(BLINK.minWidth, shape.width * BLINK.widthScale),
-      BLINK.height,
-      shape.tilt * BLINK.tiltScale,
-      0,
-      shape.dy,
-    );
+    return createEye({
+      width: Math.max(BLINK.minWidth, shape.width * BLINK.widthScale),
+      height: BLINK.height,
+      tilt: shape.tilt * BLINK.tiltScale,
+      dy: shape.dy,
+    });
   }
 
-  function shut(amount: number, which = -1, mode: LidClosure = "blink") {
+  function shut(
+    amount: number,
+    { eye, closure = "blink" }: { eye?: EyeIndex | undefined; closure?: LidClosure } = {},
+  ) {
     if (amount > 0) {
-      changeEyes((shape, index) =>
-        which === -1 || index === which
-          ? blendEyes(shape, closedEye(shape, index, mode), amount)
-          : shape,
-      );
+      changeEyes((shape, index) => blendEyes(shape, closedEye(shape, index, closure), amount), eye);
     }
   }
 
-  function blink(peak: number, blinkDuration: number, period = duration) {
+  /** How far a scheduled blink has closed the lids at this time. */
+  function blinkWeight({
+    at,
+    duration: length,
+    period = duration,
+  }: BlinkTiming & { period?: number }) {
     const clock = elapsed % period;
-    const start = peak - BLINK_CLOSE * blinkDuration;
+    const start = at - BLINK_CLOSE * length;
     // Skip a whole competing blink. A blink already in flight can finish opening.
     if (appearance.suppressBlink?.(start - clock)) {
       return 0;
     }
-    return (
-      pulse(
-        clock,
-        start,
-        peak,
-        peak + BLINK_HOLD * blinkDuration,
-        peak + BLINK_OPEN * blinkDuration,
-      ) * look.blink
-    );
+    return pulse(clock, start, at, at + BLINK_HOLD * length, at + BLINK_OPEN * length) * look.blink;
   }
 
   const rig = {
@@ -226,21 +232,12 @@ function createPoseRig(
     changeEyes,
     liftEyes,
     shut,
-    blink,
-    scheduleBlink(timing: { at: number; duration: number }) {
-      const blinkDuration = checkNumber(
-        timing.duration,
-        "blink duration",
-        Number.MIN_VALUE,
-        duration,
-      );
-      const peak = checkNumber(
-        timing.at,
-        "blink peak",
-        blinkDuration * BLINK_CLOSE,
-        duration - blinkDuration * BLINK_OPEN,
-      );
-      shut(blink(peak, blinkDuration));
+    blinkWeight,
+    /** Schedule a complete blink within the cycle. */
+    blink({ at, duration: length }: BlinkTiming) {
+      checkNumber(length, "blink duration", Number.MIN_VALUE, duration);
+      checkNumber(at, "blink peak", length * BLINK_CLOSE, duration - length * BLINK_OPEN);
+      shut(blinkWeight({ at, duration: length }));
     },
   };
 
@@ -250,4 +247,4 @@ function createPoseRig(
 type PoseRig = ReturnType<typeof createPoseRig>;
 
 export { createPoseRig };
-export type { ActionAppearance, Appearance, PoseRig, Pose };
+export type { ActionAppearance, Appearance, BlinkTiming, PoseRig, Pose };

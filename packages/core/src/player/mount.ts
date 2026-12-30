@@ -1,5 +1,6 @@
 import { SURFACE } from "../materials/material.js";
 import type { MaterialError } from "../materials/material.js";
+import type { ActionRequest } from "../motion/clip.js";
 import { resolveAction } from "../motion/registry.js";
 import { warnOnce } from "../warn.js";
 import { connectDevice } from "../webgl/device.js";
@@ -8,7 +9,6 @@ import { resolveOptions } from "./options.js";
 import type { ResolvedOptions } from "./options.js";
 import { trackPointer } from "./pointer.js";
 import { createSampler } from "./sampler.js";
-import type { ActionRequest } from "./sampler.js";
 import { subscribeFrames } from "./scheduler.js";
 import type { AvatarOptions, MountedAvatar, RenderStatus } from "./types.js";
 import { fitBuffer, watchViewport } from "./viewport.js";
@@ -148,12 +148,12 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions): Mounted
   function render(timestampMs: number): FrameOutcome {
     const { scene, paused, follow } = options;
     const { material } = scene;
-    const { gaze, contact } = pointer.read(follow && scene.state.follow);
-    // A action triggered by this frame's callbacks belongs to the next sample.
+    const { gaze, contact } = pointer.read({ follow: follow && scene.state.follow });
+    // An action triggered by this frame's callbacks belongs to the next sample.
     const action = queuedAction;
     queuedAction = undefined;
     try {
-      const frame = sampler.sample(options, timestampMs, gaze, action);
+      const frame = sampler.sample(options, timestampMs, { pointer: gaze, action });
       // A pose callback can destroy the player.
       const presented =
         phase === "destroyed" ||
@@ -219,7 +219,7 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions): Mounted
   }
 
   /** Apply the latest eligible trigger to the scene that will actually be sampled. */
-  function request(next: ResolvedOptions, restart = false) {
+  function request(next: ResolvedOptions, { restart = false }: { restart?: boolean } = {}) {
     requested = next;
     if (restart || !acceptsActions()) {
       queuedAction = undefined;
@@ -257,10 +257,10 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions): Mounted
   return {
     canvas,
     update: (props) => request(resolveOptions(props, requested)),
-    replay: () => request(requested, true),
+    replay: () => request(requested, { restart: true }),
     play(action, direction) {
       if (!inactive() && acceptsActions()) {
-        queuedAction = { action: resolveAction(action), direction };
+        queuedAction = { clip: resolveAction(action), direction };
       }
     },
     destroy() {

@@ -11,13 +11,20 @@ interface Departure {
   readonly hasAction: boolean;
 }
 
+interface LoopOptions {
+  readonly startedAt: number;
+  /** Shift of the automatic blinks in seconds. */
+  readonly idleOffset: number;
+  readonly level?: number | undefined;
+}
+
 /** Tolerance for comparing a cyclic blink onset to an absolute boundary, in seconds. */
 const TIME_EPSILON = 1e-9;
 
 /** Each loop keeps its voice and skipped blinks while fading out. */
-function createLoop(state: StateClip, startedAt: number, idleOffset: number, level?: number) {
+function createLoop(state: StateClip, { startedAt, idleOffset, level }: LoopOptions) {
   const transitionEnd = startedAt + state.transition;
-  const envelope = createEnvelope(startedAt, state.voice.rate, level);
+  const envelope = createEnvelope({ startedAt, rate: state.voice.rate, level });
   let guards: { from: number; until: number }[] = [];
 
   function protect(now: number, until = now) {

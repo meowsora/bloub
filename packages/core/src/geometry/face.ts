@@ -59,24 +59,17 @@ interface ResolvedFace extends Face {
   readonly eyes: readonly [ResolvedEye, ResolvedEye];
 }
 
-function createEye(
-  width: number,
-  height: number,
-  tilt = 0,
-  bend = 0,
-  dy = 0,
-  oval = 0,
-): ResolvedEye {
-  return { width, height, tilt, bend, dy, oval, open: 1 };
+type EyeFields = Partial<ResolvedEye> & Pick<ResolvedEye, "width" | "height">;
+
+/** Start from an open, level capsule. */
+function createEye(fields: EyeFields): ResolvedEye {
+  return { tilt: 0, open: 1, bend: 0, dy: 0, oval: 0, ...fields };
 }
 
-function createEyePair(
-  width: number,
-  height: number,
-  tilt = 0,
-  ...rest: [bend?: number, dy?: number, oval?: number]
-): ResolvedFace["eyes"] {
-  return [createEye(width, height, tilt, ...rest), createEye(width, height, -tilt, ...rest)];
+/** Mirror the tilt so both eyes lean symmetrically. */
+function createEyePair(fields: EyeFields): ResolvedFace["eyes"] {
+  const left = createEye(fields);
+  return [left, { ...left, tilt: -left.tilt }];
 }
 
 function checkGaze(gaze: HeadGaze): HeadGaze {
@@ -130,7 +123,7 @@ function blendGaze(from: HeadGaze, to: HeadGaze, t: number): HeadGaze {
 
 /** Enlarge the full eye and favor thickness over span on wide lids. */
 function applyOpticalSizing(base: ResolvedFace, size: number): ResolvedFace {
-  const weight = sizeWeight(size, EYE_MID_SIZE, EYE_SLOPE);
+  const weight = sizeWeight(size, { midpoint: EYE_MID_SIZE, slope: EYE_SLOPE });
   const gain = weight * EYE_GAIN;
 
   function adjust(shape: ResolvedEye): ResolvedEye {

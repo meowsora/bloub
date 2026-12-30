@@ -42,7 +42,11 @@ function blendPoses(from: Pose, to: Pose, t: number): Pose {
 }
 
 /** Fit once, after composing the loop, expression and action at this time. */
-function renderFrame(pose: Pose, shape: FittedShape, size?: number, lean?: Lean): Frame {
+function renderFrame(
+  pose: Pose,
+  shape: FittedShape,
+  { size, lean }: { size?: number | undefined; lean?: Lean | undefined },
+): Frame {
   const { transform } = fitBody(shape, pose.stance, lean);
   // Size the blended pose before projection so resizing preserves active actions.
   const face =

@@ -71,21 +71,24 @@ function createSticker({ gl, primitives, program }: SurfaceContext): Surface {
 
   return {
     drawBody({ frame, colors, pixel, clock }) {
-      const { pose, localPixel } = placeOutline(
-        primitives,
-        body,
+      const { pose, localPixel } = placeOutline(primitives, body, {
         frame,
-        colors.body,
+        color: colors.body,
         pixel,
-        BODY_SCALE,
-      );
+        scale: BODY_SCALE,
+      });
       body.set("uInk", ...INK);
       body.set("uFold", ...foldPlane(frame, clock));
       body.set("uLight", clock, pose.roll);
       placeStars(frame.body.radii);
       placeEyes(frame.eyes);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      primitives.drawEyes(frame.eyes, pose, pixel, INK, EDGE_MARGIN_PIXELS * localPixel);
+      primitives.drawEyes(frame.eyes, {
+        transform: pose,
+        pixel,
+        color: INK,
+        margin: EDGE_MARGIN_PIXELS * localPixel,
+      });
     },
   };
 }

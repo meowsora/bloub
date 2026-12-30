@@ -16,6 +16,18 @@ interface BrushFrame {
   drift: readonly [number, number];
 }
 
+interface Stroke {
+  /** Time step in seconds. */
+  readonly dt: number;
+  /** End of the stroke and its travel, in reference radii. */
+  readonly x: number;
+  readonly y: number;
+  readonly dx: number;
+  readonly dy: number;
+  /** Pressure from 0 to 1. */
+  readonly force: number;
+}
+
 interface Lattice {
   state: Float32Array;
   field: Uint8Array;
@@ -87,15 +99,7 @@ function pack(value: number) {
   return clamp(Math.round(value * FIELD_SPAN) + FIELD_ZERO, 0, BYTE_MAX);
 }
 
-function advance(
-  { state, field }: Lattice,
-  dt: number,
-  x: number,
-  y: number,
-  dx: number,
-  dy: number,
-  force: number,
-) {
+function advanceLattice({ state, field }: Lattice, { dt, x, y, dx, dy, force }: Stroke) {
   const comb = spring(COMB, dt);
   const dent = spring(PRESS, dt);
   const distance = dx * dx + dy * dy;
@@ -232,15 +236,14 @@ function createBrush() {
     }
 
     if (lattice) {
-      advance(
-        lattice,
-        sweep ? Math.min(dt, STROKE_STEP) : dt,
+      advanceLattice(lattice, {
+        dt: sweep ? Math.min(dt, STROKE_STEP) : dt,
         x,
         y,
-        sweep ? dx : 0,
-        sweep ? dy : 0,
+        dx: sweep ? dx : 0,
+        dy: sweep ? dy : 0,
         force,
-      );
+      });
     }
 
     frame = { field: lattice?.field ?? null, drift };

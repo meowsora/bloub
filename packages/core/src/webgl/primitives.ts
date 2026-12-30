@@ -6,6 +6,15 @@ import type { Program } from "./program.js";
 import { pathFragment } from "./shaders/path.frag.js";
 import { quadVertex } from "./shaders/quad.vert.js";
 
+interface EyeStyle {
+  readonly transform: Transform;
+  /** Reference radii per buffer pixel. */
+  readonly pixel: number;
+  readonly color: Rgb;
+  /** Extra reach around each outline in body radii. */
+  readonly margin: number;
+}
+
 type Primitives = ReturnType<typeof createPrimitives>;
 
 function createPrimitives(gl: WebGL2RenderingContext) {
@@ -13,8 +22,8 @@ function createPrimitives(gl: WebGL2RenderingContext) {
   const vertexArray = gl.createVertexArray();
   const coordinates = new Float32Array(PATH_POINTS * 2);
 
-  function bind(shared = true) {
-    gl.bindVertexArray(shared ? vertexArray : null);
+  function bind() {
+    gl.bindVertexArray(vertexArray);
     gl.enable(gl.BLEND);
     gl.blendEquation(gl.FUNC_ADD);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -59,13 +68,7 @@ function createPrimitives(gl: WebGL2RenderingContext) {
     program.setArray("uPoints", coordinates, 2);
   }
 
-  function drawEyes(
-    eyes: Frame["eyes"],
-    transform: Transform,
-    pixel: number,
-    color: Rgb,
-    margin: number,
-  ) {
+  function drawEyes(eyes: Frame["eyes"], { transform, pixel, color, margin }: EyeStyle) {
     place(path, transform, pixel);
     path.set("uTint", ...color);
     for (const eye of eyes) {

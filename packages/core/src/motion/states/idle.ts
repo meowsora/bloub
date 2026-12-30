@@ -25,13 +25,13 @@ const idle = createStateClip({
       squash: -BREATH.squash * breath,
       ground: 1,
     });
-    rig.aim(
-      rig.gaze.yaw + DRIFT.yaw * drift * rig.look.wander,
-      rig.gaze.pitch + BREATH.pitch * breath * rig.look.wander,
-    );
+    rig.aim({
+      yaw: rig.gaze.yaw + DRIFT.yaw * drift * rig.look.wander,
+      pitch: rig.gaze.pitch + BREATH.pitch * breath * rig.look.wander,
+    });
     rig.shut(
-      rig.blink(1.86 + rig.idleOffset, FIRST_BLINK) +
-        rig.blink(5.93 - rig.idleOffset, SECOND_BLINK),
+      rig.blinkWeight({ at: 1.86 + rig.idleOffset, duration: FIRST_BLINK }) +
+        rig.blinkWeight({ at: 5.93 - rig.idleOffset, duration: SECOND_BLINK }),
     );
   },
 });

@@ -33,12 +33,14 @@ const shake = createActionClip({
     const gaze = direction * swing(progress + lead);
     const hold = rig.bump(0, 0.14, 0.77, 1);
 
-    rig.aim(
-      rig.gaze.yaw * (1 - GAZE.centering * hold) + GAZE.yaw * gaze * rig.gain,
-      rig.gaze.pitch + GAZE.pitch * hold + (rig.expression === "concern" ? GAZE.concern * hold : 0),
-      1,
-      rig.gaze.roll * (rig.expression === "firm" ? 1 - hold : 1),
-    );
+    rig.aim({
+      yaw: rig.gaze.yaw * (1 - GAZE.centering * hold) + GAZE.yaw * gaze * rig.gain,
+      pitch:
+        rig.gaze.pitch +
+        GAZE.pitch * hold +
+        (rig.expression === "concern" ? GAZE.concern * hold : 0),
+      roll: rig.gaze.roll * (rig.expression === "firm" ? 1 - hold : 1),
+    });
     rig.move({
       x: HEAD.x * head,
       turn: HEAD.turn * head,

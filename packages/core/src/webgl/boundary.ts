@@ -2,7 +2,8 @@ import type { Primitives } from "./primitives.js";
 
 /** Isolate the GL state of custom materials without synchronous queries. */
 function createBoundary(gl: WebGL2RenderingContext, primitives: Primitives) {
-  function bindCanvas(shared: boolean) {
+  /** Restore the default framebuffer, drawing state and shared vertex array. */
+  function bindCanvas() {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     gl.enable(gl.DITHER);
@@ -21,11 +22,11 @@ function createBoundary(gl: WebGL2RenderingContext, primitives: Primitives) {
     gl.clearColor(0, 0, 0, 0);
     gl.drawBuffers([gl.BACK]);
     gl.readBuffer(gl.BACK);
-    primitives.bind(shared);
+    primitives.bind();
   }
 
   function restore() {
-    bindCanvas(true);
+    bindCanvas();
     gl.useProgram(null);
     for (const buffer of [gl.ARRAY_BUFFER, gl.PIXEL_PACK_BUFFER, gl.PIXEL_UNPACK_BUFFER]) {
       gl.bindBuffer(buffer, null);
@@ -55,8 +56,10 @@ function createBoundary(gl: WebGL2RenderingContext, primitives: Primitives) {
     }
   }
 
+  /** Materials start with their own vertex array. */
   function run<T>(callback: () => T): T {
-    bindCanvas(false);
+    bindCanvas();
+    gl.bindVertexArray(null);
     try {
       return callback();
     } finally {

@@ -26,7 +26,7 @@ const laugh = createActionClip({
     const intensity = rig.expression === "concern" ? 0.36 : rig.expression === "firm" ? 0.67 : 0.92;
     const smile = intensity * grin;
 
-    rig.shut(smile, -1, "grin");
+    rig.shut(smile, { closure: "grin" });
     rig.changeEyes((eye) => ({
       ...eye,
       width: eye.width + GRIN.width * smile,
@@ -34,7 +34,7 @@ const laugh = createActionClip({
       bend: eye.bend + GRIN.bend * smile + GRIN.bounce * beat,
     }));
     rig.gap = lerp(rig.gap, GRIN.gap, smile);
-    rig.aim(0, PITCH.rest + PITCH.lift * beat, smile, 0);
+    rig.aim({ yaw: 0, pitch: PITCH.rest + PITCH.lift * beat, roll: 0 }, smile);
     rig.move({
       turn: TURN.first * first + TURN.second * second,
       squash: SQUASH.beat * beat + SQUASH.grin * grin,

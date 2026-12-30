@@ -9,9 +9,7 @@ const SOFT_TIME = 1.08;
 /** Adapt a clip to the style of a face. Loops keep their period and only soften their travel. */
 function resolveMotionProfile(
   face: Face,
-  softFor: readonly ExpressionId[],
-  loop: boolean,
-  adapt: boolean,
+  { softFor, loop, adapt }: { softFor: readonly ExpressionId[]; loop: boolean; adapt: boolean },
 ) {
   const { preset, lid, blink, amplitude, durationScale } = styleOf(face);
   const soft = softFor.includes(preset);
