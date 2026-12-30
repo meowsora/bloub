@@ -5,15 +5,18 @@ const STRIDE = ATTRIBUTES.reduce<number>((sum, width) => sum + width, 0);
 /** Side length of the RGBA8 interaction field in texels. */
 const RESOLUTION = 52;
 
-/** Half extent of the coat in disk radii. Matches BORDER in shaders/common.glsl.ts. */
+/** Half extent of the coat in disk radii. Supplies BORDER in shaders/common.glsl.ts. */
 const COAT_EXTENT = 1.34;
 
-/** Half width in reference radii, synchronized with FIELD_EXTENT in shaders/common.glsl.ts. */
+/** Half width in reference radii, supplying FIELD_EXTENT in shaders/common.glsl.ts. */
 const EXTENT = 1.6;
-/** Lateral displacement in radii. Matches COMB_RANGE in shaders/common.glsl.ts. */
+/** Lateral displacement in radii. Supplies COMB_RANGE in shaders/common.glsl.ts. */
 const COMB_RANGE = 0.23;
-/** Normal displacement in radii. Matches DENT_RANGE in shaders/common.glsl.ts. */
+/** Normal displacement in radii. Supplies DENT_RANGE in shaders/common.glsl.ts. */
 const DENT_RANGE = 1.36;
+
+/** Contact shadow widths around the eyes in body radii, facing the light and away from it. Supply CONTACT_WIDTH in shaders/eyes.frag.ts. */
+const CONTACT_WIDTH = [0.025, 0.072] as const;
 
 /** RGBA8 maximum, neutral displacement and signed span in bytes. Supply BYTE_MAX, FIELD_ZERO and FIELD_SPAN in shaders/common.glsl.ts. */
 const BYTE_MAX = 255;
@@ -21,6 +24,7 @@ const FIELD_ZERO = 128;
 const FIELD_SPAN = BYTE_MAX - FIELD_ZERO;
 
 export {
+  CONTACT_WIDTH,
   BYTE_MAX,
   FIELD_ZERO,
   FIELD_SPAN,

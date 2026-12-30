@@ -16,6 +16,7 @@ const stretch = createActionClip({
   poster: 0.53,
   takeover: 0.86,
   protectBlink: { until: 0.83 },
+  softFor: ["unsure", "smile"],
   pose(_progress, frame, { footOffset }) {
     const coil = frame.bump(0, 0.135, 0.135, 0.311);
     const reach = frame.bump(0.148, 0.442, 0.572, 0.827);

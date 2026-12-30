@@ -6,8 +6,6 @@ import { lerp } from "../math.js";
 import type { ActionClip, ActionDirection } from "../states/define.js";
 import { lookToward } from "../states/gaze.js";
 import type { ResolvedOptions, Scene } from "./options.js";
-import { advanceSpeech } from "./speech.js";
-import type { SpeechCursor } from "./speech.js";
 
 interface GestureRequest {
   readonly action: ActionClip;
@@ -23,7 +21,6 @@ interface LivePlayback {
   readonly engine: PlaybackEngine;
   readonly scene: Scene;
   readonly attention: Attention;
-  readonly speech: SpeechCursor | undefined;
 }
 
 /** No pointer influence at the start of playback. */
@@ -88,8 +85,7 @@ function createSampler(idleOffset = 0) {
     }
 
     const engine = previous?.engine ?? createPlaybackEngine({ ...scene, now: clock, idleOffset });
-    const timing = state.id === "speak" ? options.speech : undefined;
-    const level = timing?.ended ? 0 : options.level;
+    const level = state.voice.accent && options.speech?.ended ? 0 : options.level;
     if (previous && changedState) {
       engine.setState(state, clock, level);
     }
@@ -107,14 +103,12 @@ function createSampler(idleOffset = 0) {
       roll: MAX_LEAN_ROLL * x,
     });
 
-    let speech = previous?.speech;
     if (!paused) {
       engine.setLevel(level, clock);
-      speech = advanceSpeech(timing, face, speech);
-      engine.syncAccent(clock, speech?.time, gesture ? undefined : speech?.start);
+      engine.setSpeech(options.speech, clock, gesture !== undefined);
     }
     const frame = engine.sample(clock, size, gesture?.action, gesture?.direction);
-    live = { engine, scene, attention, speech };
+    live = { engine, scene, attention };
     return frame;
   }
 

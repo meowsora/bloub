@@ -12,6 +12,7 @@ const tilt = createActionClip({
   morph: 0.27,
   poster: 0.47,
   takeover: 0.2,
+  softFor: ["drowsy"],
   pose(_progress, frame) {
     const turn =
       frame.bump(0.1, 0.338, 0.638, 0.965) -

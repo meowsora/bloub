@@ -1,6 +1,4 @@
 import { createLookup } from "../catalog/lookup.js";
-import { CLIP } from "./author.js";
-import type { CustomAction, CustomState } from "./author.js";
 import type { ActionClip, StateClip } from "./define.js";
 import { glance } from "./glance.js";
 import { hop } from "./hop.js";
@@ -18,6 +16,21 @@ import { think } from "./think.js";
 import { tilt } from "./tilt.js";
 import { wink } from "./wink.js";
 import { work } from "./work.js";
+
+/** Opaque clip identity, independent of labels or preset names. */
+const CLIP = Symbol("clip");
+
+interface CustomState {
+  readonly kind: "state";
+  readonly name: string;
+  readonly [CLIP]: StateClip;
+}
+
+interface CustomAction {
+  readonly kind: "action";
+  readonly name: string;
+  readonly [CLIP]: ActionClip;
+}
 
 /** Continuous behaviors are selected by state. One-shots run only on an explicit trigger. */
 const behaviors = [idle, listen, think, work, speak, sleep] as const;
@@ -66,5 +79,5 @@ function resolveAction(value: ActionValue): ActionClip {
   return typeof value === "string" ? findAction(value) : value[CLIP];
 }
 
-export { STATES, ACTIONS, DEFAULT_STATE, resolveState, resolveAction };
-export type { StateId, ActionId, StateValue, ActionValue };
+export { CLIP, STATES, ACTIONS, DEFAULT_STATE, resolveState, resolveAction };
+export type { StateId, ActionId, StateValue, ActionValue, CustomState, CustomAction };

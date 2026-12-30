@@ -17,6 +17,7 @@ const startle = createActionClip({
   poster: 0.29,
   takeover: 0.76,
   protectBlink: { until: 0.62 },
+  softFor: ["focus", "unsure", "smile", "concern"],
   pose(_progress, frame) {
     const charge = frame.bump(0, 0.077, 0.077, 0.163);
     const recoil = frame.bump(0.048, 0.232, 0.406, 0.877);

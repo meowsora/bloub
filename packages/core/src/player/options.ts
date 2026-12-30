@@ -1,3 +1,5 @@
+import { checkSpeech } from "../animation/speech.js";
+import type { SpeechTiming } from "../animation/speech.js";
 import { resolveColor } from "../catalog/colors.js";
 import { DEFAULT_EXPRESSION, resolveExpression, resolveGaze } from "../catalog/expressions.js";
 import { DEFAULT_SHAPE, resolveShape, shapeColor } from "../catalog/shapes.js";
@@ -8,8 +10,6 @@ import type { StateClip } from "../states/define.js";
 import { DEFAULT_STATE, resolveState } from "../states/index.js";
 import type { StateValue } from "../states/index.js";
 import { checkNumber } from "../validation.js";
-import { resolveSpeech } from "./speech.js";
-import type { SpeechTiming } from "./speech.js";
 import type { AvatarOptions } from "./types.js";
 
 /** Default canvas side in CSS pixels. */
@@ -96,7 +96,7 @@ function resolveOptions(options: AvatarOptions, previous?: ResolvedOptions): Res
     paused,
     follow,
     level,
-    speech: speech && resolveSpeech(speech, previous?.speech),
+    speech: speech && checkSpeech(speech, previous?.speech),
     onRenderStatus,
     onMaterialError,
   };

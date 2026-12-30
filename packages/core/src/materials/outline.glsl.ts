@@ -1,3 +1,4 @@
+import { ANTIALIAS_HALF_WIDTH } from "../constants.js";
 import { radial } from "../webgl/shaders/radial.glsl.js";
 
 /**
@@ -12,12 +13,12 @@ const vec2 TURN = vec2(cos(STEP), sin(STEP));
 const float MIN_EDGE_SQUARED = 1e-12;
 const float BAND = .51;
 const int SPAN = 13;
-const float AA_WIDTH = .69;
+const float ANTIALIAS_HALF_WIDTH = ${ANTIALIAS_HALF_WIDTH};
 uniform vec3 uColor;
 uniform float uPixel;
 
 float coverage(float distance) {
-  float w = AA_WIDTH * uPixel;
+  float w = ANTIALIAS_HALF_WIDTH * uPixel;
   return 1. - smoothstep(-w, w, distance);
 }
 

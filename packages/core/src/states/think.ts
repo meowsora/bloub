@@ -14,6 +14,7 @@ const think = createStateClip({
   duration: 5.6,
   morph: 0.32,
   poster: 0.57,
+  softFor: ["smile", "surprise"],
   pose(_progress, frame) {
     const gaze = frame.bump(0.31, 0.394, 0.675, 0.797);
     const head = frame.bump(0.325, 0.459, 0.691, 0.867);

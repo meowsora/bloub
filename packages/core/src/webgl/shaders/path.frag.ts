@@ -1,10 +1,10 @@
-import { PATH_POINTS } from "../../constants.js";
+import { ANTIALIAS_HALF_WIDTH, PATH_POINTS } from "../../constants.js";
 
 const pathDistance: string = /* glsl */ `#version 300 es
 precision highp float;
 
 const int PATH_POINTS = ${PATH_POINTS};
-const float ANTIALIAS_HALF_WIDTH = 0.69;
+const float ANTIALIAS_HALF_WIDTH = ${ANTIALIAS_HALF_WIDTH};
 const float MIN_PIXEL_WIDTH = 1e-6;
 const float MIN_NORMAL_LENGTH = 1e-6;
 const float MIN_EDGE_SQUARED = 1e-12;

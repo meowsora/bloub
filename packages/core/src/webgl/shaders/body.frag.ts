@@ -1,9 +1,10 @@
+import { ANTIALIAS_HALF_WIDTH } from "../../constants.js";
 import { radial } from "./radial.glsl.js";
 
 const bodyFragment =
   radial +
   /* glsl */ `
-const float ANTIALIAS_HALF_WIDTH = 0.69;
+const float ANTIALIAS_HALF_WIDTH = ${ANTIALIAS_HALF_WIDTH};
 const float MIN_PIXEL_WIDTH = 1e-6;
 uniform vec3 ink;
 

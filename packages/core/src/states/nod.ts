@@ -14,6 +14,7 @@ const nod = createActionClip({
   handoffLimit: 0.48,
   poster: 0.38,
   takeover: 0.12,
+  softFor: ["surprise", "drowsy"],
   pose(_progress, frame, { footOffset }) {
     const dip = frame.bump(0.083, 0.351, 0.412, 0.79);
     const gazeDip = frame.bump(0.016, 0.32, 0.37, 0.74);

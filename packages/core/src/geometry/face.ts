@@ -1,5 +1,6 @@
 import { MAX_EYE_GAP } from "../constants.js";
 import { ease, lerp, sizeWeight } from "../math.js";
+import { checkNumber } from "../validation.js";
 
 /** Half-strength size in projected CSS pixels and dimensionless slope for small-eye compensation. */
 const EYE_MID_SIZE = 80;
@@ -71,6 +72,35 @@ function eyePair(
   return [eye(width, height, tilt, ...rest), eye(width, height, -tilt, ...rest)];
 }
 
+function checkGaze(gaze: HeadGaze): HeadGaze {
+  checkNumber(gaze.yaw, "yaw");
+  checkNumber(gaze.pitch, "pitch");
+  checkNumber(gaze.roll, "roll");
+  return gaze;
+}
+
+function checkGap(gap: number) {
+  return checkNumber(gap, "gap", Number.MIN_VALUE, MAX_EYE_GAP);
+}
+
+/** Read the declared fields once so the result can be used as plain pose data. */
+function patchEye(base: EyeShape, patch: Partial<EyeShape> = {}): ResolvedEye {
+  return {
+    width: checkNumber(patch.width ?? base.width, "eye width", Number.MIN_VALUE),
+    height: checkNumber(patch.height ?? base.height, "eye height", Number.MIN_VALUE),
+    open: checkNumber(patch.open ?? base.open, "eye openness", 0, 1),
+    tilt: checkNumber(patch.tilt ?? base.tilt, "eye tilt"),
+    bend: checkNumber(patch.bend ?? base.bend ?? 0, "eye bend"),
+    dy: checkNumber(patch.dy ?? base.dy ?? 0, "eye offset"),
+    oval: checkNumber(patch.oval ?? base.oval ?? 0, "eye oval", 0, 1),
+  };
+}
+
+function patchGaze(base: HeadGaze, patch: Partial<HeadGaze>): HeadGaze {
+  const { yaw = base.yaw, pitch = base.pitch, roll = base.roll } = patch;
+  return checkGaze({ yaw, pitch, roll });
+}
+
 function blendEyes(from: ResolvedEye, to: ResolvedEye, t: number): ResolvedEye {
   return {
     width: lerp(from.width, to.width, t),
@@ -126,5 +156,15 @@ function opticalFace(base: ResolvedFace, size: number): ResolvedFace {
   };
 }
 
-export { eye, eyePair, blendEyes, blendGaze, opticalFace };
+export {
+  eye,
+  eyePair,
+  checkGap,
+  checkGaze,
+  patchEye,
+  patchGaze,
+  blendEyes,
+  blendGaze,
+  opticalFace,
+};
 export type { EyeShape, HeadGaze, Face, ResolvedFace, ResolvedEye };

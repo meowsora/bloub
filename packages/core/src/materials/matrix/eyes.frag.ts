@@ -1,4 +1,5 @@
 import { pathDistance } from "../../webgl/shaders/path.frag.js";
+import { BLOOM_RADIUS } from "./constants.js";
 import { grid } from "./grid.glsl.js";
 
 /** Sample the projected eye at the diode center. Reconstruct a smooth light spill between sites. */
@@ -8,7 +9,7 @@ const eyeFragment =
   /* glsl */ `
 const float CELL_FILTER = .76;
 const float LIT_RADIUS = .389;
-const float BLOOM_RADIUS = .12;
+const float BLOOM_RADIUS = ${BLOOM_RADIUS};
 const float BLOOM_GAIN = .21;
 const float NEAR_GAIN = .092;
 const float NEAR_RADIUS = .044;

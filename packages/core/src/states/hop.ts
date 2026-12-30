@@ -23,6 +23,7 @@ const hop = createActionClip({
   morph: 0.21,
   poster: 0.47,
   takeover: 0.82,
+  softFor: ["focus", "curious"],
   pose(progress, frame) {
     const coil = frame.bump(0, 0.141, 0.146, 0.305);
     const push = frame.bump(0.158, 0.322, 0.322, 0.452);

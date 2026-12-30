@@ -1,14 +1,10 @@
 import { ease } from "../math.js";
 
-/** Filter rates in inverse seconds. Speaking follows syllables, listening follows phrases. */
-const SPEAK_RATE = 26;
-const DEFAULT_RATE = 11;
 /** Maximum time in seconds to replace a running preview with live input. */
 const HANDOFF = 0.75;
 
 /** A single handoff per loop. Once live, missing samples target silence. */
-function createEnvelope(origin: number, speaking: boolean, initial?: number) {
-  const rate = speaking ? SPEAK_RATE : DEFAULT_RATE;
+function createEnvelope(origin: number, rate: number, initial?: number) {
   let liveAt = initial === undefined ? undefined : origin;
   let level = initial;
   let changedAt = origin;

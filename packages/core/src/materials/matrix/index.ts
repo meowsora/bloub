@@ -6,6 +6,7 @@ import type { Surface, SurfaceContext } from "../../webgl/surface.js";
 import { placeOutline } from "../outline.js";
 import { createMaterial } from "../value.js";
 import { bodyFragment } from "./body.frag.js";
+import { BLOOM_RADIUS } from "./constants.js";
 import { eyeFragment } from "./eyes.frag.js";
 
 /** Illuminated dots on a dark panel. */
@@ -22,8 +23,6 @@ const FULL_GRID = 16;
 /** Minimum and full resolution in device pixels per cell. */
 const MIN_PIXELS = 1.4;
 const FULL_PIXELS = 3.1;
-/** Eye bloom extent in body radii. Covers BLOOM_RADIUS in eyes.frag.ts. */
-const EYE_PADDING = 0.12;
 /** Cool white and ice blue diodes for black and white ink, in display RGB. */
 const COOL_WHITE: Rgb = [0.69, 0.84, 1];
 const ICE: Rgb = [0.32, 0.73, 1];
@@ -90,7 +89,7 @@ function createMatrix({ gl, primitives, program }: SurfaceContext): Surface {
       eyes.set("uGrid", pitch, localPixel / pitch, detail);
       eyes.set("tint", ...color);
       for (const eye of frame.eyes) {
-        primitives.uploadPath(eyes, eye.points, EYE_PADDING + localPixel);
+        primitives.uploadPath(eyes, eye.points, BLOOM_RADIUS + localPixel);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
     },

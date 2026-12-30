@@ -17,6 +17,7 @@ const laugh = createActionClip({
   poster: 0.23,
   takeover: 0.51,
   protectBlink: { until: 0.8 },
+  softFor: ["surprise", "concern"],
   pose(_progress, frame, { footOffset }) {
     const grin = frame.bump(0, 0.169, 0.636, 0.991);
     const first = frame.bump(0.054, 0.222, 0.236, 0.379);

@@ -7,7 +7,7 @@ import type { Surface, SurfaceContext } from "../../webgl/surface.js";
 import { createMaterial } from "../value.js";
 import { createBrushes } from "./brush.js";
 import { createCoat } from "./cache.js";
-import { RESOLUTION } from "./constants.js";
+import { CONTACT_WIDTH, RESOLUTION } from "./constants.js";
 import { createProfile } from "./profile.js";
 import { coatFragment } from "./shaders/coat.frag.js";
 import { eyeFragment } from "./shaders/eyes.frag.js";
@@ -19,8 +19,6 @@ import { createTexture } from "./texture.js";
 /** Fur that responds to pointer movement and touch drags. */
 const plush = createMaterial("plush", createPlush, "drag");
 
-/** Contact shadow padding in body radii. Covers CONTACT_WIDTH.y in shaders/eyes.frag.ts. */
-const EYE_PADDING = 0.08;
 /** Keep room for the fringe inside the original avatar framing, in radii. */
 const BODY_SCALE = 0.905;
 /** Floor clearance in scaled body radii and peak shadow opacity. */
@@ -92,7 +90,10 @@ function createPlush(context: SurfaceContext): Surface {
     pixel: number,
     compact: number,
   ) {
-    const pad = Math.max(EYE_PADDING, (2 * pixel) / Math.min(transform.scaleX, transform.scaleY));
+    const pad = Math.max(
+      CONTACT_WIDTH[1],
+      (2 * pixel) / Math.min(transform.scaleX, transform.scaleY),
+    );
     primitives.place(felt, transform, pixel);
     felt.set("uCompact", compact);
     felt.set("tint", ...colors.eyes);

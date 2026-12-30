@@ -1,53 +1,52 @@
 import { expect, test } from "vitest";
 
 import { createEnvelope } from "../../packages/core/src/animation/envelope.js";
+import { advanceSpeech } from "../../packages/core/src/animation/speech.js";
 import { ACTIONS, defineExpression } from "../../packages/core/src/index.js";
 import { flat } from "../../packages/core/src/player/index.js";
 import { resolveOptions } from "../../packages/core/src/player/options.js";
 import { createSampler } from "../../packages/core/src/player/sampler.js";
-import { advanceSpeech } from "../../packages/core/src/player/speech.js";
 import { resolveAction } from "../../packages/core/src/states/index.js";
 
 const face = defineExpression({ from: "drowsy" });
 const nod = ACTIONS.find((action) => action.id === "nod")!;
+const lead = nod.posterFor(face);
 
 test("a word accent aligns with the expression-specific peak of the nod", () => {
   const accents = [1];
-  const previous = advanceSpeech({ time: 0, accents }, face);
-  const cue = advanceSpeech({ time: 0.99, accents }, face, previous);
+  const previous = advanceSpeech({ time: 0, accents }, lead);
+  const cue = advanceSpeech({ time: 0.99, accents }, lead, previous);
 
-  expect(cue?.start).toBeCloseTo(1 - nod.posterFor(face));
-  expect(advanceSpeech({ time: 1, accents }, face, cue)?.start).toBeUndefined();
+  expect(cue.start).toBeCloseTo(1 - lead);
+  expect(advanceSpeech({ time: 1, accents }, lead, cue).start).toBeUndefined();
 });
 
 test("a clock correction holds the last time, but rewinding allows the word to trigger again", () => {
   const accents = [1];
-  const first = advanceSpeech({ time: 1, accents }, face);
-  const jitter = advanceSpeech({ time: 0.98, accents }, face, first);
-  expect(jitter?.time).toBe(1);
-  expect(jitter?.start).toBeUndefined();
+  const first = advanceSpeech({ time: 1, accents }, lead);
+  const jitter = advanceSpeech({ time: 0.98, accents }, lead, first);
+  expect(jitter.time).toBe(1);
+  expect(jitter.start).toBeUndefined();
 
-  const rewind = advanceSpeech({ time: 0, accents }, face, jitter);
-  expect(advanceSpeech({ time: 1, accents }, face, rewind)?.start).toBeDefined();
+  const rewind = advanceSpeech({ time: 0, accents }, lead, jitter);
+  expect(advanceSpeech({ time: 1, accents }, lead, rewind).start).toBeDefined();
 });
 
 test("seeking past two words skips their nods and preserves the next one", () => {
   const accents = [1, 2, 3];
-  const initial = advanceSpeech({ time: 0, accents }, face);
-  const skipped = advanceSpeech({ time: 2.1, accents }, face, initial);
-  expect(skipped?.start).toBeUndefined();
-  expect(advanceSpeech({ time: 3, accents }, face, skipped)?.start).toBeCloseTo(
-    3 - nod.posterFor(face),
-  );
+  const initial = advanceSpeech({ time: 0, accents }, lead);
+  const skipped = advanceSpeech({ time: 2.1, accents }, lead, initial);
+  expect(skipped.start).toBeUndefined();
+  expect(advanceSpeech({ time: 3, accents }, lead, skipped).start).toBeCloseTo(3 - lead);
 });
 
 test("a late word timestamp starts the nod at rest instead of jumping to its peak", () => {
-  const previous = advanceSpeech({ time: 0.95, accents: [] }, face);
-  expect(advanceSpeech({ time: 1, accents: [1] }, face, previous)?.start).toBe(1);
+  const previous = advanceSpeech({ time: 0.95, accents: [] }, lead);
+  expect(advanceSpeech({ time: 1, accents: [1] }, lead, previous).start).toBe(1);
 });
 
 test("removing a live level fades from the current value even during a rise", () => {
-  const voice = createEnvelope(0, true, 1);
+  const voice = createEnvelope(0, 26, 1);
   const before = voice.at(0.05).level!;
   expect(before).toBeGreaterThan(0);
   voice.set(undefined, 0.05);

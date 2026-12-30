@@ -1,6 +1,6 @@
+export type { SpeechTiming } from "../animation/speech.js";
 export { DEFAULT_SIZE } from "./options.js";
 export { mountAvatar } from "./mount.js";
-export type { SpeechTiming } from "./speech.js";
 export type { AvatarHandle, AvatarOptions, MountedAvatar, RenderStatus } from "./types.js";
 
 export { flat } from "../materials/flat/index.js";

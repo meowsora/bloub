@@ -8,6 +8,7 @@ import type { Surface, SurfaceContext } from "../../webgl/surface.js";
 import { placeOutline } from "../outline.js";
 import { createMaterial } from "../value.js";
 import { bodyFragment } from "./body.frag.js";
+import { STARS } from "./constants.js";
 
 /** Die-cut sticker with a reflective fold. */
 const sticker = createMaterial("sticker", createSticker);
@@ -27,13 +28,6 @@ const NY = Math.sin(ANGLE);
 /** Flex in body radii and oscillation speed in radians per second. */
 const FLEX = 0.012;
 const FREQUENCY = 1.6;
-/** Clockwise degrees, radial fractions, radii and pulse phases in radians. Count matches STAR_COUNT in body.frag.ts. */
-const STARS = [
-  [219, 0.713, 0.093, 0],
-  [235, 0.759, 0.041, 1],
-  [111, 0.7, 0.072, 2],
-] as const;
-
 /** Reflect only the available corner. Keep the entire returned flap clear of both eye paths. */
 function foldPlane(frame: Frame, clock: number) {
   const { radii } = frame.body;

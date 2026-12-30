@@ -38,11 +38,16 @@ export type { Point, Silhouette } from "./geometry/silhouette.js";
 export type { ActionDirection } from "./states/define.js";
 export type { Look } from "./states/gaze.js";
 export { DEFAULT_STATE, STATES, ACTIONS } from "./states/index.js";
-export type { StateId, ActionId, ActionValue, StateValue } from "./states/index.js";
-export { defineAction, defineState } from "./states/author.js";
 export type {
+  StateId,
+  ActionId,
+  ActionValue,
+  StateValue,
   CustomAction,
   CustomState,
+} from "./states/index.js";
+export { defineAction, defineState } from "./states/author.js";
+export type {
   ActionOptions,
   StateOptions,
   ActionPose,

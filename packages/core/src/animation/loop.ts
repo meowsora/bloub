@@ -17,7 +17,7 @@ const TIME_EPSILON = 1e-9;
 /** Each loop keeps its voice and skipped blinks while fading out. */
 function createLoop(state: StateClip, startedAt: number, idleOffset: number, level?: number) {
   const morphEnd = startedAt + state.morph;
-  const envelope = createEnvelope(startedAt, state.id === "speak", level);
+  const envelope = createEnvelope(startedAt, state.voice.rate, level);
   let guards: { from: number; until: number }[] = [];
 
   function protect(now: number, until = now) {

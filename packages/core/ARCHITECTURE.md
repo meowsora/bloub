@@ -12,6 +12,7 @@ See the [package guide](README.md) for usage.
 ## Dependency rules
 
 Each module in `src/` may import directly from the dependencies listed below.
+`tests/unit/architecture.test.ts` reads this table and rejects any other import.
 
 | Module                                    | May depend on                                                                                                                       |
 | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -22,7 +23,7 @@ Each module in `src/` may import directly from the dependencies listed below.
 | `states/`                                 | `catalog`, `constants`, `geometry`, `math`, `validation`                                                                            |
 | `animation/`                              | `states`, `catalog`, `constants`, `geometry`, `drawing`, `math`, `validation`                                                       |
 | `webgl/`                                  | `drawing`, `constants`, types from `geometry` and `states`                                                                          |
-| `materials/`                              | `drawing`, `constants`, `geometry`, `math`, `webgl`, types from `states`                                                            |
+| `materials/`                              | `drawing`, `constants`, `geometry`, `math`, `webgl`                                                                                 |
 | `player/`                                 | `animation`, `catalog`, `constants`, `drawing`, `materials`, `math`, `states`, `validation`, `warn`, `webgl`, types from `geometry` |
 | `index.ts`                                | `animation`, `states`, `catalog`, `geometry`, `drawing`                                                                             |
 
@@ -32,7 +33,10 @@ Each module in `src/` may import directly from the dependencies listed below.
 - Within `player/`, only `sampler.ts` may import `animation/playback.ts`. The engine and renderer share
   the types in `drawing.ts`. WebGL must have no runtime dependency on `animation`, `catalog` or `states`.
 - Only consumers outside `states/` may import the state registry. Each concrete clip describes
-  its own timing and can use shared pose helpers. Clips must never import each other.
+  its own timing and can use shared pose helpers. A clip may import another one only to
+  declare it as its voice accent.
+- Lower layers read what a clip or expression declares. They must never branch on the ID of a
+  state or action.
 - The player and framework entry points re-export `flat`, `plush`, `sticker` and `matrix` from
   separate modules. Each material carries its factory and pointer policy. Keep concrete materials
   out of the player implementation so bundlers can remove unused renderers and shaders.
@@ -43,6 +47,9 @@ Each module in `src/` may import directly from the dependencies listed below.
 1. `catalog/` resolves colors, shapes and expressions. TypeScript checks IDs, callbacks,
    mutually exclusive inputs and read-only data. Runtime checks cover numeric ranges,
    color syntax and timing. Custom definitions carry their own data and style.
+   Each preset expression declares its gesture duration, travel and eyelid shape in
+   `catalog/expressions.ts`. Custom expressions inherit them. Clips list the expressions that
+   perform them with restraint, and keep one-off flourishes next to the motion they change.
 2. `states/define.ts` wraps continuous loops and clamps one-shot gestures. State posters are
    offsets in seconds. For gestures, `posterFor(face)` uses the same timing as `durationFor(face)`.
 3. `animation/engine.ts` and `player/sampler.ts` feed resolved
@@ -64,9 +71,9 @@ The captured gaze follows changes in the underlying direction, including view ed
 paused. The current silhouette always determines the final fit.
 
 Validate weights and ground targets at the authoring boundary. Easing weights stay in the
-unit interval. Body fitting checks that the composed stance has finite values and positive dimensions.
-Fit the outline after zoom and vertical shift. Scale it down uniformly only if translation
-cannot bring the full outline inside the canvas.
+unit interval. Body fitting checks that the composed stance has finite values and positive
+dimensions. Fit the outline after zoom and vertical shift. Scale it down uniformly only if
+translation cannot bring the full outline inside the canvas.
 
 The first action layers directly over a moving loop, including during a state or face
 transition. A replacement blends from the visible pose once, even when a state change
@@ -74,6 +81,15 @@ has already captured the outgoing gesture. Grounded gestures anchor to the fitte
 bottom of the live loop. Both fits include the same pointer translation and tilt. Gestures
 inherit the loop's grounding. Numeric targets ease in and out with the gesture.
 Custom actions reach their ground target independently of body takeover.
+
+A state's `voice` declares the rate of its level filter and an optional accent gesture. Only
+`speak` declares an accent.
+`animation/speech.ts` compares the audio clock with sorted accent times. Timed accents use
+the same clock through recovery. Ordinary gestures and the loop keep their display clock.
+Ignore backward clock corrections up to 1/30 s. Larger rewinds start a new pass. A forward
+seek skips expired accents. Manual gestures take priority over new accents. A paused clock
+holds the accent. When `speech.ended` is true, the display clock finishes it and the player
+fades the level to zero.
 
 Entering a state interrupts an action. Sleep ignores new triggers. A protected interval
 skips blinks that start inside it and lets an earlier blink finish. Each loop in
@@ -113,19 +129,21 @@ reference and reuses the scene across audio, pointer, pause and listener updates
 only `view` redirects the gaze without restarting the expression transition.
 
 `player/mount.ts` owns the pointer, observers and device connection. `scheduler.ts` shares
-one display callback across mounts. Each tick uses one scene, including its listeners.
-The mount keeps the latest eligible gesture across same-frame updates to states that
-accept actions. Replay, pause, hiding the canvas, context loss or entering a state that
-rejects gestures clears that slot. A later `play()` uses the latest requested
-options, even during a pose, draw or status callback. The current frame finishes before
-the mount applies scene changes or resets playback.
+one display callback across mounts. A single phase describes each player:
 
-`player/speech.ts` compares the host's audio clock with sorted accent times during
-`speak`. Timed nods use the same clock through recovery. Ordinary gestures and the
-loop keep their display clock. Ignore backward clock corrections up to 1/30 s.
-Larger rewinds start a new pass. A forward seek skips expired accents. Manual
-gestures take priority over new accents. A paused clock holds the nod. When
-`speech.ended` is true, the display clock finishes the nod and the level fades to zero.
+| Phase       | Meaning                                                              |
+| ----------- | -------------------------------------------------------------------- |
+| `idle`      | Waiting for the next frame, including while paused or hidden         |
+| `drawing`   | Sampling and drawing. Requests wait until the frame finishes         |
+| `lost`      | Waiting for the WebGL context to return                              |
+| `error`     | Stopped after a failure. Any update or `replay()` starts another try |
+| `destroyed` | Released for good                                                    |
+
+Each tick uses one scene, including its listeners. The frame settles before the host hears
+about its status, so calls inside a status callback apply immediately. The mount keeps the
+latest eligible gesture across same-frame updates to states that accept actions. Replay,
+pause, hiding the canvas, context loss or entering a state that rejects gestures clears that
+slot. A later `play()` uses the latest requested options, even during a pose or draw callback.
 
 `sampler.ts` advances the playback clock and keeps only successful samples for transitions.
 A trigger and its first frame share the same base pose. Pointer tracking retains the last

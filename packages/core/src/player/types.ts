@@ -1,10 +1,10 @@
+import type { SpeechTiming } from "../animation/speech.js";
 import type { ColorValue, Theme } from "../catalog/colors.js";
 import type { ExpressionValue, ViewValue } from "../catalog/expressions.js";
 import type { ShapeValue } from "../catalog/shapes.js";
 import type { MaterialValue, MaterialError } from "../materials/value.js";
 import type { ActionDirection } from "../states/define.js";
 import type { ActionValue, StateValue } from "../states/index.js";
-import type { SpeechTiming } from "./speech.js";
 
 /** State of the canvas renderer. After a context loss, recovery reports ready again. */
 type RenderStatus = "ready" | "lost" | "unavailable" | "error";

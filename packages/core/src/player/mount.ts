@@ -1,8 +1,6 @@
 import { SURFACE } from "../materials/value.js";
 import type { MaterialError } from "../materials/value.js";
-import type { ActionDirection } from "../states/define.js";
 import { resolveAction } from "../states/index.js";
-import type { ActionValue } from "../states/index.js";
 import { warnOnce } from "../warn.js";
 import { connectDevice } from "../webgl/device.js";
 import type { DeviceConnection } from "../webgl/device.js";
@@ -21,6 +19,18 @@ const BLINK_RANGE_MS = 1400;
 const BLINK_STEP_MS = 537;
 
 let idleOffsetMs = 0;
+
+/**
+ * An idle player waits for its next frame. Requests made while drawing apply once the frame
+ * finishes. A lost player waits for its context, and an error waits for any new request.
+ */
+type Phase = "idle" | "drawing" | "lost" | "error" | "destroyed";
+
+/** How a frame ended. */
+interface Outcome {
+  readonly status: Exclude<RenderStatus, "unavailable">;
+  readonly cause?: unknown;
+}
 
 function unavailable(
   canvas: HTMLCanvasElement,
@@ -45,16 +55,17 @@ function unavailable(
 
 /** Mount an avatar on a canvas. Call destroy before discarding the canvas. */
 function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions): MountedAvatar {
+  let phase: Phase = "idle";
+  let status: RenderStatus | undefined;
   let options = resolveOptions(initial);
   let requested = options;
-  let rendering = false;
   let restartPending = false;
   let queuedGesture: GestureRequest | undefined;
-  let destroyed = false;
+  let unsubscribe: (() => void) | undefined;
   let device: DeviceConnection;
   resize();
   try {
-    device = connectDevice(canvas, { onLost: lost, onRestored: restored });
+    device = connectDevice(canvas, { onLost: () => settle({ status: "lost" }), onRestored });
   } catch (cause) {
     return unavailable(canvas, initial, cause);
   }
@@ -71,12 +82,9 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions): Mounted
     },
     onVisibilityChange: schedule,
   });
-  let unsubscribe: (() => void) | undefined;
-  let status: RenderStatus | undefined;
-  let contextLost = false;
 
   function inactive() {
-    return destroyed || contextLost || viewport.visible === false;
+    return phase === "destroyed" || phase === "lost" || viewport.visible === false;
   }
 
   function acceptsGestures() {
@@ -95,40 +103,8 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions): Mounted
     stop();
   }
 
-  function report(next: RenderStatus, cause?: unknown) {
-    if (destroyed || next === status) {
-      return;
-    }
-    status = next;
-    if (cause !== undefined) {
-      warnOnce(String(cause));
-    }
-    options.onRenderStatus?.(next, cause);
-  }
-
-  function materialError(error: MaterialError) {
-    const listener = options.onMaterialError;
-    if (listener) {
-      // Finish device bookkeeping before calling host code.
-      queueMicrotask(() => {
-        if (!destroyed) {
-          listener(error);
-        }
-      });
-    } else {
-      warnOnce(String(error.cause));
-    }
-  }
-
-  function lost() {
-    contextLost = true;
-    renew();
-    deactivate();
-    report("lost");
-  }
-
-  function restored() {
-    contextLost = false;
+  function onRestored() {
+    phase = "idle";
     schedule();
   }
 
@@ -153,60 +129,86 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions): Mounted
     if (!canvas.isConnected || !viewport.visible) {
       return deactivate();
     }
+    if (options.paused) {
+      stop();
+    }
 
-    // A single scene owns every callback until its frame finishes.
-    rendering = true;
+    phase = "drawing";
+    const outcome = render(ms);
     try {
-      render(ms);
+      settle(outcome);
     } finally {
-      rendering = false;
-      if (destroyed) {
-        disconnect();
-      } else if (restartPending || requested !== options) {
+      if (restartPending || requested !== options) {
         commit();
       }
     }
   }
 
-  function render(ms: number) {
-    const { scene } = options;
+  /** A single scene owns every callback until its frame finishes. */
+  function render(ms: number): Outcome {
+    const { scene, paused, follow } = options;
     const { material } = scene;
-    if (options.paused) {
-      stop();
-    }
-
-    const { gaze, contact } = pointer.read(options.follow && scene.state.follow);
+    const { gaze, contact } = pointer.read(follow && scene.state.follow);
     // A gesture triggered by this frame's callbacks belongs to the next sample.
     const gesture = queuedGesture;
     queuedGesture = undefined;
-    let presented: boolean;
     try {
       const frame = sampler.sample(options, ms, gaze, gesture);
-      if (destroyed) {
-        return;
-      }
-      presented = draw({
-        create: material[SURFACE],
-        frame,
-        colors: scene.colors,
-        options: material.options,
-        clock: sampler.clock,
-        state: scene.targetState,
-        size: scene.size,
-        still: options.paused,
-        contact,
-        onError: (phase, cause) => materialError({ material, phase, cause }),
-      });
+      // A pose callback can destroy the player.
+      const presented =
+        phase === "destroyed" ||
+        draw({
+          create: material[SURFACE],
+          frame,
+          colors: scene.colors,
+          options: material.options,
+          clock: sampler.clock,
+          state: scene.targetState,
+          size: scene.size,
+          still: paused,
+          contact,
+          onError: (step, cause) => reportMaterial({ material, phase: step, cause }),
+        });
+      return { status: presented ? "ready" : "lost" };
     } catch (cause) {
+      return { status: "error", cause };
+    }
+  }
+
+  /** Leave the drawing phase or react to a context loss, then tell the host about any change. */
+  function settle({ status: next, cause }: Outcome) {
+    if (phase === "destroyed") {
+      return disconnect();
+    }
+    phase = next === "ready" ? "idle" : next;
+    if (next === "lost") {
+      renew();
+      deactivate();
+    } else if (next === "error") {
       stop();
-      report("error", cause);
+    }
+    if (next === status) {
       return;
     }
-
-    if (!presented) {
-      return lost();
+    status = next;
+    if (cause !== undefined) {
+      warnOnce(String(cause));
     }
-    report("ready");
+    options.onRenderStatus?.(next, cause);
+  }
+
+  function reportMaterial(error: MaterialError) {
+    const listener = options.onMaterialError;
+    if (listener) {
+      // Finish device bookkeeping before calling host code.
+      queueMicrotask(() => {
+        if (phase !== "destroyed") {
+          listener(error);
+        }
+      });
+    } else {
+      warnOnce(String(error.cause));
+    }
   }
 
   function resize() {
@@ -223,7 +225,7 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions): Mounted
       queuedGesture = undefined;
     }
     restartPending ||= restart;
-    if (!rendering) {
+    if (phase !== "drawing") {
       commit();
     }
   }
@@ -233,15 +235,13 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions): Mounted
     const restart = restartPending;
     options = requested;
     restartPending = false;
+    if (phase === "destroyed") {
+      return;
+    }
 
-    const { scene } = options;
-    if (
-      !restart &&
-      status !== "error" &&
-      previous.paused &&
-      options.paused &&
-      previous.scene === scene
-    ) {
+    const { scene, paused } = options;
+    const held = previous.paused && paused && previous.scene === scene;
+    if (held && !restart && phase !== "error") {
       return;
     }
     if (restart) {
@@ -254,33 +254,28 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions): Mounted
     schedule();
   }
 
-  function update(props: AvatarOptions) {
-    request(resolveOptions(props, requested));
-  }
-
-  function replay() {
-    request(requested, true);
-  }
-
-  function play(action: ActionValue, direction?: ActionDirection) {
-    if (!inactive() && acceptsGestures()) {
-      queuedGesture = { action: resolveAction(action), direction };
-    }
-  }
-
-  function destroy() {
-    if (destroyed) {
-      return;
-    }
-    destroyed = true;
-    deactivate();
-    viewport.disconnect();
-    if (!rendering) {
-      disconnect();
-    }
-  }
-
-  return { canvas, update, replay, play, destroy };
+  return {
+    canvas,
+    update: (props) => request(resolveOptions(props, requested)),
+    replay: () => request(requested, true),
+    play(action, direction) {
+      if (!inactive() && acceptsGestures()) {
+        queuedGesture = { action: resolveAction(action), direction };
+      }
+    },
+    destroy() {
+      if (phase === "destroyed") {
+        return;
+      }
+      const drawing = phase === "drawing";
+      phase = "destroyed";
+      deactivate();
+      viewport.disconnect();
+      if (!drawing) {
+        disconnect();
+      }
+    },
+  };
 }
 
 export { mountAvatar };

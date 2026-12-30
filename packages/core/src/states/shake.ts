@@ -26,6 +26,7 @@ const shake = createActionClip({
   poster: 0.155,
   direction: "same",
   takeover: 0.46,
+  softFor: ["smile", "surprise"],
   pose(progress, frame, { direction, footOffset }) {
     const head = direction * swing(progress);
     const lead = GAZE_LEAD * Math.sin(Math.PI * progress);

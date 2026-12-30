@@ -20,6 +20,25 @@ test("destroy releases the material and its resources exactly once", async () =>
   expect(dispose).toHaveBeenCalledTimes(1);
 });
 
+test("destroying the player in a status callback releases it before the callback returns", async () => {
+  const canvas = document.createElement("canvas");
+  document.body.append(canvas);
+  const release = vi.fn();
+  const material = defineMaterial({ create: () => ({ drawBody: vi.fn(), release }) });
+  let released = 0;
+  const onRenderStatus = vi.fn(() => {
+    avatar.destroy();
+    released = release.mock.calls.length;
+  });
+  const avatar = mountAvatar(canvas, { material, size: 64, onRenderStatus });
+  await expect.poll(() => onRenderStatus).toHaveBeenCalledTimes(1);
+  expect(released).toBe(1);
+
+  avatar.update({ material, size: 128 });
+  expect(canvas.style.width).toBe("64px");
+  canvas.remove();
+});
+
 test("invalid updates leave the current player and size intact", async () => {
   const drawBody = vi.fn<(input: BodyInput) => void>();
   const material = defineMaterial({ create: () => ({ drawBody }) });

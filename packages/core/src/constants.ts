@@ -26,13 +26,16 @@ const RADIAL_SAMPLES = 512;
 /** Eye vertices per path. Supplies PATH_POINTS in webgl/shaders/path.frag.ts and materials/sticker/body.frag.ts. */
 const PATH_POINTS = 80;
 
-/** Antialiasing padding in device pixels. Covers ANTIALIAS_HALF_WIDTH in the fragment shaders. */
+/** Half width of an antialiased edge in device pixels. Supplies ANTIALIAS_HALF_WIDTH in webgl/shaders/body.frag.ts, webgl/shaders/path.frag.ts and materials/outline.glsl.ts. */
+const ANTIALIAS_HALF_WIDTH = 0.69;
+/** Padding in device pixels around antialiased shapes. */
 const EDGE_MARGIN_PIXELS = 1.5;
 
 export {
   APPEARANCE_DURATION,
   STANDARD_TRAVEL,
   TAU,
+  ANTIALIAS_HALF_WIDTH,
   EDGE_MARGIN_PIXELS,
   DESIGN_RADIUS,
   VIEW_EXTENT,

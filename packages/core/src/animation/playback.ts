@@ -9,11 +9,12 @@ import { ease, ramp } from "../math.js";
 import type { ActionClip, ActionDirection, StateClip } from "../states/define.js";
 import { NATURAL_LOOK } from "../states/gaze.js";
 import type { Look } from "../states/gaze.js";
-import { resolveAction } from "../states/index.js";
 import { createLoop } from "./loop.js";
 import type { Departure } from "./loop.js";
 import { blendPoses, capturePose, renderFrame } from "./snapshot.js";
 import type { CapturedPose } from "./snapshot.js";
+import { advanceSpeech } from "./speech.js";
+import type { SpeechCursor, SpeechTiming } from "./speech.js";
 import { appearanceWeight, createTween } from "./tween.js";
 
 interface PlaybackOptions {
@@ -55,6 +56,7 @@ function createPlaybackEngine(options: PlaybackOptions) {
   let active = createLoop(options.state, options.now ?? 0, idleOffset);
   let departure: Departure | undefined;
   let gesture: Gesture | undefined;
+  let speech: SpeechCursor | undefined;
 
   function outgoingAt(now: number) {
     return now < active.morphEnd ? departure : undefined;
@@ -157,8 +159,8 @@ function createPlaybackEngine(options: PlaybackOptions) {
       return;
     }
     const playing = gestureAt(now);
-    // Repeated speech beats must let the head rise before the next dip.
-    if (active.state.id === "speak" && clip.id === "nod" && playing?.clip === clip) {
+    // Repeated accents must let the head rise before the next dip.
+    if (playing?.clip === clip && clip === active.state.voice.accent) {
       return;
     }
 
@@ -208,19 +210,26 @@ function createPlaybackEngine(options: PlaybackOptions) {
     return frame;
   }
 
-  function syncAccent(now: number, time: number | undefined, onset: number | undefined) {
+  /** Follow the audio clock. A gesture requested on the same frame takes priority over an accent. */
+  function setSpeech(timing: SpeechTiming | undefined, now: number, busy = false) {
+    const { accent } = active.state.voice;
+    speech =
+      accent && timing && !timing.ended
+        ? advanceSpeech(timing, accent.posterFor(character), speech)
+        : undefined;
+
     if (gesture?.audioTime !== undefined) {
-      if (time === undefined) {
+      if (!speech) {
         const elapsed = gesture.audioTime - gesture.startedAt;
         gesture = { ...gesture, startedAt: now - elapsed, audioTime: undefined };
-      } else if (time < gesture.audioTime) {
+      } else if (speech.time < gesture.audioTime) {
         gesture = undefined;
       } else {
-        gesture.audioTime = time;
+        gesture.audioTime = speech.time;
       }
     }
-    if (time !== undefined && onset !== undefined && !gestureAt(now)) {
-      play(resolveAction("nod"), now, undefined, { start: onset, time });
+    if (accent && speech?.start !== undefined && !busy && !gestureAt(now)) {
+      play(accent, now, undefined, { start: speech.start, time: speech.time });
     }
   }
 
@@ -276,13 +285,13 @@ function createPlaybackEngine(options: PlaybackOptions) {
   }
 
   return {
-    syncAccent,
     setState,
     play,
     setShape: shapes.redirect,
     setFace,
     setLook,
     setLevel,
+    setSpeech,
     sample,
   };
 }

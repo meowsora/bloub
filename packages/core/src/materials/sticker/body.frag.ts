@@ -1,5 +1,6 @@
 import { PATH_POINTS } from "../../constants.js";
 import { outline } from "../outline.glsl.js";
+import { STARS } from "./constants.js";
 
 /** A laminated print and the mirrored reverse of its lifted corner. */
 const bodyFragment =
@@ -58,7 +59,7 @@ const float DOT_INK = .19;
 const vec2 DOT_SLOPE = vec2(.31, .95);
 const vec2 PRINT_RANGE = vec2(.09, .79);
 const vec2 DOT_FADE = vec2(.19, .5);
-const int STAR_COUNT = 3;
+const int STAR_COUNT = ${STARS.length};
 const int PATH_POINTS = ${PATH_POINTS};
 const float STAR_GAP = .015;
 const float MIN_GAP_PX = .75;
@@ -132,7 +133,7 @@ float halftone() {
   vec2 uv = p / DOT_PITCH;
   uv.x += .5 * mod(floor(uv.y), 2.);
   float d = length(fract(uv) - .5);
-  float width = footprint * AA_WIDTH;
+  float width = footprint * ANTIALIAS_HALF_WIDTH;
   float dots = 1. - smoothstep(-width, width, d - DOT_SIZE * amount);
   return dots * amount * (1. - smoothstep(DOT_FADE.x, DOT_FADE.y, footprint));
 }
@@ -160,7 +161,7 @@ vec2 eyePoint(int side, int index) {
 
 float printMask() {
   float gap = max(STAR_GAP, MIN_GAP_PX * uPixel);
-  float reach = gap + AA_WIDTH * uPixel;
+  float reach = gap + ANTIALIAS_HALF_WIDTH * uPixel;
   float nearest = reach * reach;
   for (int side = 0; side < uEyeCount; ++side) {
     vec3 eye = uEyes[side];

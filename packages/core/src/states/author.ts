@@ -1,14 +1,12 @@
-import { checkGap, patchEye, patchGaze } from "../catalog/expressions.js";
 import type { Stance } from "../geometry/body.js";
-import { blendEyes } from "../geometry/face.js";
+import { blendEyes, checkGap, patchEye, patchGaze } from "../geometry/face.js";
 import type { EyeShape, HeadGaze, ResolvedFace } from "../geometry/face.js";
 import { checkNumber } from "../validation.js";
 import { createActionClip, createStateClip } from "./define.js";
-import type { ActionClip, StateClip } from "./define.js";
+import { CLIP } from "./index.js";
+import type { CustomAction, CustomState } from "./index.js";
 import type { ActionAppearance, Appearance, Performance } from "./poses.js";
 
-/** Opaque clip identity, independent of labels or preset names. */
-const CLIP = Symbol("clip");
 /** Default transition times in seconds. */
 const ENTER = 0.3;
 const HANDOFF = 0.2;
@@ -69,18 +67,6 @@ interface ActionOptions {
   adapt?: boolean;
   /** Apply the gesture to p. The same progress may be sampled with different underlying poses. */
   pose(progress: number, p: ActionPose): void;
-}
-
-interface CustomState {
-  readonly kind: "state";
-  readonly name: string;
-  readonly [CLIP]: StateClip;
-}
-
-interface CustomAction {
-  readonly kind: "action";
-  readonly name: string;
-  readonly [CLIP]: ActionClip;
 }
 
 function weight(n: number) {
@@ -194,13 +180,5 @@ function defineAction({
   return { kind: "action", name, [CLIP]: clip };
 }
 
-export { CLIP, defineState, defineAction };
-export type {
-  CustomAction,
-  CustomState,
-  ActionOptions,
-  StateOptions,
-  ActionPose,
-  StatePose,
-  MotionPose,
-};
+export { defineState, defineAction };
+export type { ActionOptions, StateOptions, ActionPose, StatePose, MotionPose };

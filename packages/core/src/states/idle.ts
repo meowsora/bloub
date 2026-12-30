@@ -14,6 +14,7 @@ const idle = createStateClip({
   duration: 7.6,
   morph: 0.3,
   follow: true,
+  softFor: ["surprise"],
   pose(_progress, frame) {
     const breath = 0.62 * frame.wave(0, 2) + 0.38 * frame.wave(0, 3);
     const drift = frame.bump(0.12, 0.19, 0.337, 0.43) - frame.bump(0.635, 0.68, 0.81, 0.93);

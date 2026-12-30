@@ -10,6 +10,7 @@ const wink = createActionClip({
   morph: 0.18,
   poster: 0.35,
   protectBlink: { until: 1, tail: 0.12 },
+  softFor: ["smile"],
   pose(_progress, frame) {
     const closure = frame.bump(0.063, 0.263, 0.45, 0.76);
     const tip = frame.bump(0.008, 0.339, 0.466, 0.973);

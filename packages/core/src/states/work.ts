@@ -16,6 +16,7 @@ const work = createStateClip({
   duration: 3.2,
   morph: 0.36,
   poster: 0.315,
+  softFor: ["unsure", "concern"],
   pose(progress, frame) {
     const firstLine =
       0.54 * ease(progress, 0.085, 0.165) +

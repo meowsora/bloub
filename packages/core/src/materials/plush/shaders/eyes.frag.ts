@@ -1,4 +1,5 @@
 import { pathDistance } from "../../../webgl/shaders/path.frag.js";
+import { CONTACT_WIDTH } from "../constants.js";
 import { lightDirection } from "./common.glsl.js";
 
 /** Evaluate the projected path in the output pixels, above both layers of fur. */
@@ -13,7 +14,7 @@ const vec2 GRAIN_STRETCH = vec2(1., .62);
 const vec2 CROSS_STRETCH = vec2(.94, .59);
 const vec2 TUFT_SHIFT = vec2(1.7, 1.3);
 const float CROSS_GAIN = .63;
-const vec2 CONTACT_WIDTH = vec2(.025, .072);
+const vec2 CONTACT_WIDTH = vec2(${CONTACT_WIDTH.join()});
 const vec2 CONTACT_DEPTH = vec2(.10, .225);
 const float MIN_CONTACT_PX = 1.5;
 const float NAP_CONTACT = .12;

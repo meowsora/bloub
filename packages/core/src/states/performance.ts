@@ -2,32 +2,25 @@ import { styleOf } from "../catalog/expressions.js";
 import type { ExpressionId } from "../catalog/expressions.js";
 import type { Face } from "../geometry/face.js";
 
-/** Action duration and travel multipliers, followed by combinations with softer accents. */
-const profiles: Record<ExpressionId, { time: number; energy: number; soft: string[] }> = {
-  natural: { time: 1, energy: 1, soft: [] },
-  focus: { time: 0.81, energy: 0.84, soft: ["startle", "hop"] },
-  curious: { time: 1.08, energy: 1.11, soft: ["hop"] },
-  unsure: { time: 1.09, energy: 0.88, soft: ["work", "startle", "stretch"] },
-  smile: { time: 0.96, energy: 0.96, soft: ["think", "shake", "startle", "wink", "stretch"] },
-  surprise: { time: 0.9, energy: 0.9, soft: ["idle", "think", "speak", "nod", "shake", "laugh"] },
-  concern: { time: 1.18, energy: 0.78, soft: ["work", "startle", "laugh"] },
-  firm: { time: 0.94, energy: 0.91, soft: [] },
-  drowsy: { time: 1.24, energy: 0.76, soft: ["nod", "tilt"] },
-};
 /** Travel and time multipliers for a restrained performance. */
 const SOFT_GAIN = 0.68;
 const SOFT_TIME = 1.08;
 
-function performanceFor(face: Face, id: string, loop: boolean, adapt: boolean) {
-  const style = styleOf(face);
-  const expression = style.preset;
-  const profile = profiles[expression];
-  const soft = profile.soft.includes(id);
+/** Adapt a clip to the style of a face. Loops keep their period and only soften their travel. */
+function performanceFor(
+  face: Face,
+  softFor: readonly ExpressionId[],
+  loop: boolean,
+  adapt: boolean,
+) {
+  const { preset, lid, blink, amplitude, durationScale } = styleOf(face);
+  const soft = softFor.includes(preset);
   return {
-    expression,
-    blink: style.blink,
-    gain: !adapt ? 1 : (loop ? 1 : (style.amplitude ?? profile.energy)) * (soft ? SOFT_GAIN : 1),
-    time: loop || !adapt ? 1 : (style.durationScale ?? profile.time) * (soft ? SOFT_TIME : 1),
+    expression: preset,
+    lid,
+    blink,
+    gain: !adapt ? 1 : (loop ? 1 : amplitude) * (soft ? SOFT_GAIN : 1),
+    time: loop || !adapt ? 1 : durationScale * (soft ? SOFT_TIME : 1),
   };
 }
 

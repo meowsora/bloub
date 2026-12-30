@@ -1,7 +1,6 @@
-import { patchEye } from "../catalog/expressions.js";
 import { TAU } from "../constants.js";
 import type { Stance } from "../geometry/body.js";
-import { blendEyes, eye, eyePair } from "../geometry/face.js";
+import { blendEyes, eye, eyePair, patchEye } from "../geometry/face.js";
 import type { ResolvedEye, ResolvedFace } from "../geometry/face.js";
 import { lerp, pulse } from "../math.js";
 import { checkNumber } from "../validation.js";
@@ -83,7 +82,7 @@ function createPose(
   time: Timing,
 ) {
   const { look } = appearance;
-  const { expression, gain } = profile;
+  const { expression, lid, gain } = profile;
   const { progress, duration, elapsed, takeover } = time;
   const bump = (start: number, peak: number, release: number, end: number) =>
     pulse(progress, start, peak, release, end);
@@ -130,14 +129,14 @@ function createPose(
 
   function liftEyes(amount: number, widen = 0) {
     changeEyes((shape) => {
-      if (expression === "smile") {
+      if (lid === "arc") {
         return {
           ...shape,
           bend: shape.bend * (1 + LIFT.smileBend * amount),
           width: shape.width * (1 + LIFT.smileWidth * amount),
         };
       }
-      const round = expression === "surprise";
+      const round = lid === "round";
       return {
         ...shape,
         width: shape.width * (1 + (round ? LIFT.round : widen) * amount),
@@ -149,11 +148,11 @@ function createPose(
 
   function closedEye(shape: ResolvedEye, index: 0 | 1, mode: Closure): ResolvedEye {
     if (mode === "wink") {
-      if (expression === "smile" || expression === "drowsy" || expression === "unsure") {
-        const lid = NARROW_WINK[index];
-        return { ...lid, dy: shape.dy + lid.dy };
+      if (lid === "open" || lid === "round") {
+        return WINK[index];
       }
-      return WINK[index];
+      const narrow = NARROW_WINK[index];
+      return { ...narrow, dy: shape.dy + narrow.dy };
     }
     if (mode !== "blink") {
       return LIDS[mode];
@@ -161,7 +160,7 @@ function createPose(
     if (profile.blink) {
       return patchEye(profile.blink(shape, index === 0 ? "left" : "right"));
     }
-    if (expression === "smile") {
+    if (lid === "arc") {
       return {
         ...shape,
         width: shape.width * SMILE_BLINK.scale,
@@ -169,7 +168,7 @@ function createPose(
         bend: shape.bend * SMILE_BLINK.bend,
       };
     }
-    if (expression === "drowsy") {
+    if (lid === "drooping") {
       return { ...DROWSY, dy: shape.dy + DROWSY.dy };
     }
     return eye(

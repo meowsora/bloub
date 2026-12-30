@@ -1,10 +1,13 @@
 import { lerp } from "../math.js";
 import { createStateClip } from "./define.js";
+import { nod } from "./nod.js";
 
 /** Preview and live blink durations, and the independent live cycle, in seconds. */
 const PREVIEW_BLINK = 0.196;
 const LIVE_BLINK = 0.18;
 const LIVE_PERIOD = 6.4;
+/** Follow syllables. The rate is in inverse seconds. */
+const VOICE = { rate: 26, accent: nod };
 /** Resting pitch and gaze offsets in degrees, with fractional eye lift. */
 const REST_PITCH = 2;
 const OPENING = { yaw: 2.2, pitch: 4, lift: 0.21 };
@@ -20,6 +23,8 @@ const speak = createStateClip({
   duration: 5.2,
   morph: 0.32,
   poster: 0.18,
+  voice: VOICE,
+  softFor: ["surprise"],
   pose(_progress, frame) {
     const level = frame.level ?? 0;
     // Audio owns the rhythm once connected. A late word has the same weight as the first.
