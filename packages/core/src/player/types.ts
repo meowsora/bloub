@@ -33,6 +33,8 @@ interface AvatarOptions {
   color?: ColorValue | undefined;
   /** In supported behaviors, follow a mouse or pen over this canvas and ease back on exit. */
   follow?: boolean | undefined;
+  /** Average limit on redraws per second during playback. Omit to draw every display frame. */
+  maxFps?: number | undefined;
   /** Suspend playback and input. Mounting paused shows the state's poster. */
   paused?: boolean | undefined;
   /** Rendering or cleanup failure for a material. */

@@ -42,7 +42,12 @@ const anchors: Partial<Record<Chapter, Record<string, string[]>>> = {
   },
   gaze: { follow: ["follow", ...translations.flatMap((t) => [t.follow, t.pointerTracking])] },
   materials: { brushing: ["brush", ...translations.map((t) => t.brush)] },
-  options: { appearance: ["size"], playback: ["paused"], callbacks: ["callbacks"] },
+  options: {
+    appearance: ["size"],
+    playback: ["paused"],
+    "frame-limit": ["maxFps", "fps"],
+    callbacks: ["callbacks"],
+  },
   props: {
     bindings: ["class", "className", "style", "ref", "useRef", "useTemplateRef", "bind:this"],
     canvas: ["canvas", "handle.canvas"],

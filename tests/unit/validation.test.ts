@@ -71,6 +71,13 @@ test("engine and player reject invalid voice levels without clamping them", () =
   }
 });
 
+test("the frame limit must be a positive, finite rate", () => {
+  for (const maxFps of [0, -1, NaN, Infinity]) {
+    expect(() => resolveOptions({ material: flat, maxFps })).toThrow(RangeError);
+  }
+  expect(resolveOptions({ material: flat }).maxFps).toBeUndefined();
+});
+
 test("speech timing rejects negative time and out-of-order accents", () => {
   expect(() => resolveOptions({ material: flat, speech: { time: -1, accents: [] } })).toThrow(
     RangeError,

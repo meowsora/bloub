@@ -30,6 +30,7 @@ interface ResolvedOptions {
   readonly scene: Scene;
   readonly paused: boolean;
   readonly follow: boolean;
+  readonly maxFps: number | undefined;
   readonly level: number | undefined;
   readonly speech: SpeechTiming | undefined;
   readonly onRenderStatus: AvatarOptions["onRenderStatus"];
@@ -83,6 +84,7 @@ function resolveOptions(options: AvatarOptions, previous?: ResolvedOptions): Res
   const {
     paused = false,
     follow = false,
+    maxFps,
     level,
     speech,
     onRenderStatus,
@@ -91,10 +93,14 @@ function resolveOptions(options: AvatarOptions, previous?: ResolvedOptions): Res
   if (level !== undefined) {
     checkNumber(level, "level", 0, 1);
   }
+  if (maxFps !== undefined) {
+    checkNumber(maxFps, "maxFps", Number.MIN_VALUE);
+  }
   return {
     scene: resolveScene(options, previous?.scene),
     paused,
     follow,
+    maxFps,
     level,
     speech: speech && checkSpeech(speech, previous?.speech),
     onRenderStatus,

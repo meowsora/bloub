@@ -32,7 +32,14 @@
 | [level](/zh/docs/level/)         | number       | undefined | 语音强度为 0 到 1，初始省略时播放模拟节奏 |
 | [speech](/zh/docs/level/#speech) | SpeechTiming | undefined | 说话类状态使用的音频播放位置和重音时间    |
 | [follow](/zh/docs/gaze/#follow)  | boolean      | false     | 在支持的状态下跟随指针                    |
+| [maxFps](#frame-limit)           | number       | undefined | 每秒最多重绘次数，省略时不限制            |
 | [paused](/zh/docs/controls/)     | boolean      | false     | 暂停时钟和输入                            |
+
+### 帧率上限 [#frame-limit]
+
+默认情况下，屏幕每次刷新头像都会重绘。设置 `maxFps` 可以减少 CPU 和 GPU 占用，在头像较小、数量较多或屏幕刷新率较高时效果明显。小头像建议设为 24 到 30，数值过低时动画会显得卡顿。
+
+该值是平均帧率的上限，必须是有限正数。动画速度保持不变。参数变化和单次动作会在下一次重绘时生效。改变尺寸、重播、暂停和恢复播放时会立即重绘。
 
 ## 回调 [#callbacks]
 

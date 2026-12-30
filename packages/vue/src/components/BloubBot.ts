@@ -22,6 +22,7 @@ const options = {
   theme: String as PropType<AvatarOptions["theme"]>,
   color: preset as PropType<AvatarOptions["color"]>,
   follow: Boolean as PropType<AvatarOptions["follow"]>,
+  maxFps: Number as PropType<AvatarOptions["maxFps"]>,
   paused: Boolean as PropType<AvatarOptions["paused"]>,
   onMaterialError: Function as PropType<AvatarOptions["onMaterialError"]>,
   onRenderStatus: Function as PropType<AvatarOptions["onRenderStatus"]>,

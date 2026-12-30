@@ -7,6 +7,7 @@ import { connectDevice } from "../webgl/device.js";
 import type { DeviceConnection } from "../webgl/device.js";
 import { resolveOptions } from "./options.js";
 import type { ResolvedOptions } from "./options.js";
+import { createPacer } from "./pacer.js";
 import { trackPointer } from "./pointer.js";
 import { createSampler } from "./sampler.js";
 import { subscribeFrames } from "./scheduler.js";
@@ -62,6 +63,7 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions): Mounted
   let restartPending = false;
   let queuedAction: ActionRequest | undefined;
   let unsubscribe: (() => void) | undefined;
+  const pacer = createPacer();
   let device: DeviceConnection;
   resize();
   try {
@@ -76,7 +78,7 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions): Mounted
   const pointer = trackPointer(canvas);
   const viewport = watchViewport(canvas, {
     onResize() {
-      if (fitBuffer(canvas, options.scene.size)) {
+      if (fit()) {
         schedule();
       }
     },
@@ -95,6 +97,7 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions): Mounted
     unsubscribe?.();
     unsubscribe = undefined;
     sampler.suspend();
+    pacer.reset();
     pointer.stop();
   }
 
@@ -131,6 +134,8 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions): Mounted
     }
     if (options.paused) {
       stop();
+    } else if (!pacer.admit(timestampMs, options.maxFps)) {
+      return;
     }
 
     phase = "drawing";
@@ -215,7 +220,16 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions): Mounted
     const { size } = options.scene;
     canvas.style.width = `${size}px`;
     canvas.style.height = `${size}px`;
-    fitBuffer(canvas, size);
+    fit();
+  }
+
+  /** Resizing the buffer clears it, so the frame limit must not delay the next draw. */
+  function fit() {
+    const resized = fitBuffer(canvas, options.scene.size);
+    if (resized) {
+      pacer.reset();
+    }
+    return resized;
   }
 
   /** Apply the latest eligible trigger to the scene that will actually be sampled. */
@@ -246,6 +260,7 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions): Mounted
     }
     if (restart) {
       sampler.rewind();
+      pacer.reset();
       renew();
     }
     if (scene.size !== previous.scene.size) {

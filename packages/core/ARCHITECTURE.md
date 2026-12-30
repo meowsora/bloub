@@ -145,6 +145,10 @@ latest eligible action across same-frame updates to states that accept actions. 
 pause, hiding the canvas, context loss or entering a state that rejects actions clears that
 slot. A later `play()` uses the latest requested options, even during a pose or draw callback.
 
+`pacer.ts` thins out display frames for `maxFps`. A skipped frame does nothing, so the clock,
+queued action and pointer input carry over to the next draw. Stopping resets the pacer, so the
+first frame after any interruption draws at once. Replay and a resized buffer reset it too.
+
 `sampler.ts` advances the playback clock and keeps only successful samples for transitions.
 A trigger and its first frame share the same base pose. Pointer tracking retains the last
 position and reads layout only when the state follows the pointer or the material needs contact.
