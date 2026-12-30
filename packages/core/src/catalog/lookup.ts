@@ -1,14 +1,7 @@
-/** Known preset IDs always resolve. JavaScript callers can supply unknown strings. */
+/** Index a catalog by its own union of preset IDs. */
 function createLookup<T extends { readonly id: string }>(entries: readonly T[]) {
-  const index = new Map<string, T>(entries.map((entry) => [entry.id, entry]));
-
-  function find(id: T["id"]): T;
-  function find(id: string): T | undefined;
-  function find(id: string) {
-    return index.get(id);
-  }
-
-  return find;
+  const index = new Map(entries.map((entry) => [entry.id, entry]));
+  return (id: T["id"]) => index.get(id)!;
 }
 
 export { createLookup };

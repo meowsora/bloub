@@ -12,6 +12,8 @@
 
 可从 `@meowsora/bloub-core/player` 导入 `DEFAULT_SIZE` 获取默认边长。
 
+播放器按引用比较对象。多次渲染时请复用同一份 `shape`、`expression`、`view`、`color` 和 `material` 对象，需要更改时再传入新对象。
+
 | 参数                                | 类型            | 默认值   | 说明                                  |
 | ----------------------------------- | --------------- | -------- | ------------------------------------- |
 | [shape](/zh/docs/shapes/)           | ShapeValue      | circle   | 内置形状或自定义轮廓                  |

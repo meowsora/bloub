@@ -1,5 +1,5 @@
 import { lerp } from "../math.js";
-import { createClip } from "./define.js";
+import { createActionClip } from "./define.js";
 
 /** Grin width, height, curvature and eye spacing in reference radii. */
 const GRIN = { width: 0.092, height: 0.017, bend: 0.048, bounce: 0.018, gap: 0.702 };
@@ -10,15 +10,14 @@ const TURN = { first: -3.8, second: 3 };
 const SQUASH = { beat: 0.075, grin: -0.032 };
 
 /** Two grounded pulses with a softer second beat. */
-const laugh = createClip({
+const laugh = createActionClip({
   id: "laugh",
   duration: 1.05,
   morph: 0.24,
   poster: 0.23,
-  loop: false,
   takeover: 0.51,
   protectBlink: { until: 0.8 },
-  pose(_progress, frame) {
+  pose(_progress, frame, { footOffset }) {
     const grin = frame.bump(0, 0.169, 0.636, 0.991);
     const first = frame.bump(0.054, 0.222, 0.236, 0.379);
     const second = 0.67 * frame.bump(0.339, 0.501, 0.523, 0.713);
@@ -32,14 +31,14 @@ const laugh = createClip({
       ...eye,
       width: eye.width + GRIN.width * smile,
       height: eye.height + GRIN.height * smile,
-      bend: (eye.bend ?? 0) + GRIN.bend * smile + GRIN.bounce * beat,
+      bend: eye.bend + GRIN.bend * smile + GRIN.bounce * beat,
     }));
     frame.gap = lerp(frame.gap, GRIN.gap, smile);
     frame.aim(0, PITCH.rest + PITCH.lift * beat, smile, 0);
     frame.move({
       turn: TURN.first * first + TURN.second * second,
       squash: SQUASH.beat * beat + SQUASH.grin * grin,
-      ground: "plant",
+      ground: footOffset,
     });
   },
 });

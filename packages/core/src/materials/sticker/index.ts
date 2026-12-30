@@ -1,4 +1,4 @@
-import { EDGE_MARGIN_PIXELS, MAX_PATH_POINTS, RADIAL_SAMPLES, TAU } from "../../constants.js";
+import { EDGE_MARGIN_PIXELS, PATH_POINTS, RADIAL_SAMPLES, TAU } from "../../constants.js";
 import type { AvatarColors, Frame, Rgb } from "../../drawing.js";
 import { radians } from "../../math.js";
 import type { Primitives } from "../../webgl/primitives.js";
@@ -61,10 +61,10 @@ function createSticker(gl: WebGL2RenderingContext, primitives: Primitives): Surf
   const body = createProgram(gl, quadVertex, bodyFragment);
   const stars = new Float32Array(STARS.length * 4);
   // Pair the left and right points in each vec4 to fit beside the radial profile.
-  const paths = new Float32Array(MAX_PATH_POINTS * 4);
+  const paths = new Float32Array(PATH_POINTS * 4);
 
   function placeEyes(eyes: Frame["eyes"]) {
-    body.set("uCounts", eyes[0]?.points.length ?? 0, eyes[1]?.points.length ?? 0);
+    body.setInt("uEyeCount", eyes.length);
     if (!eyes.length) {
       return;
     }
@@ -107,10 +107,7 @@ function createSticker(gl: WebGL2RenderingContext, primitives: Primitives): Surf
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
     if (frame.eyes.length) {
-      primitives.place(primitives.path, pose, pixel);
-      for (const eye of frame.eyes) {
-        primitives.drawPath(eye.points, INK, EDGE_MARGIN_PIXELS * localPixel);
-      }
+      primitives.drawEyes(frame.eyes, pose, pixel, INK, EDGE_MARGIN_PIXELS * localPixel);
     }
   }
 

@@ -1,13 +1,12 @@
-import { sameExpression, sameGaze } from "../catalog/expressions.js";
 import { APPEARANCE_DURATION } from "../constants.js";
 import { footOffset } from "../geometry/body.js";
 import type { Lean } from "../geometry/body.js";
 import { blendGaze } from "../geometry/face.js";
-import type { Face } from "../geometry/face.js";
+import type { HeadGaze, ResolvedFace } from "../geometry/face.js";
 import { blendShapes } from "../geometry/shape.js";
 import type { FittedShape } from "../geometry/shape.js";
 import { ease, ramp } from "../math.js";
-import type { ActionDirection, Clip } from "../states/define.js";
+import type { ActionClip, ActionDirection, StateClip } from "../states/define.js";
 import { NATURAL_LOOK } from "../states/gaze.js";
 import type { Look } from "../states/gaze.js";
 import { resolveAction } from "../states/index.js";
@@ -17,9 +16,10 @@ import type { CapturedPose } from "./snapshot.js";
 import { appearanceWeight, createTween } from "./tween.js";
 
 interface PlaybackOptions {
-  readonly state: Clip;
+  readonly state: StateClip;
   readonly shape: FittedShape;
-  readonly face: Face;
+  readonly face: ResolvedFace;
+  readonly gaze?: HeadGaze;
   readonly now?: number;
   readonly idleOffset?: number;
 }
@@ -31,15 +31,15 @@ type Departure = ReturnType<Loop["leave"]> | { snapshot: CapturedPose; hasGestur
 /** Animate the old expression until a second change interrupts the blend. */
 interface ExpressionFade {
   readonly start: number;
-  readonly from: Face | CapturedPose;
+  readonly from: ResolvedFace | CapturedPose;
 }
 
 interface Gesture {
-  readonly clip: Clip;
+  readonly clip: ActionClip;
   readonly startedAt: number;
   readonly duration: number;
   readonly direction: -1 | 1;
-  readonly character: Face;
+  readonly character: ResolvedFace;
   readonly interrupted: { pose: CapturedPose; duration: number } | undefined;
   /** When present, both time and startedAt use the audio clock in seconds. */
   audioTime: number | undefined;
@@ -49,7 +49,7 @@ interface Gesture {
 function createPlaybackEngine(options: PlaybackOptions) {
   const { shape, face, idleOffset = 0 } = options;
   const shapes = createTween(shape, blendShapes);
-  const gaze = createTween(face.gaze, blendGaze);
+  const gaze = createTween(options.gaze ?? face.gaze, blendGaze);
   let character = face;
   let expressionFade: ExpressionFade | undefined;
   let look = NATURAL_LOOK;
@@ -85,7 +85,7 @@ function createPlaybackEngine(options: PlaybackOptions) {
 
   function stateAt(
     now: number,
-    rest: Face,
+    rest: ResolvedFace,
     previous: typeof departure,
     voice = active.voiceAt(now),
   ) {
@@ -143,7 +143,7 @@ function createPlaybackEngine(options: PlaybackOptions) {
     return accent;
   }
 
-  function fixedDirection(clip: Clip, side?: ActionDirection): -1 | 1 | undefined {
+  function fixedDirection(clip: ActionClip, side?: ActionDirection): -1 | 1 | undefined {
     if (!clip.direction) {
       return 1;
     }
@@ -156,7 +156,7 @@ function createPlaybackEngine(options: PlaybackOptions) {
   }
 
   function play(
-    clip: Clip,
+    clip: ActionClip,
     now: number,
     side?: ActionDirection,
     audio?: { start: number; time: number },
@@ -237,7 +237,7 @@ function createPlaybackEngine(options: PlaybackOptions) {
     }
   }
 
-  function setState(next: Clip, now: number, level: number | undefined) {
+  function setState(next: StateClip, now: number, level: number | undefined) {
     const incoming = createLoop(next, now, idleOffset, level);
     const previous = outgoingAt(now);
     const playing = gestureAt(now);
@@ -262,21 +262,16 @@ function createPlaybackEngine(options: PlaybackOptions) {
     lean = tilt;
   }
 
-  function setFace(next: Face, now?: number) {
-    if (next === character) {
-      return;
-    }
-    if (!sameExpression(character, next)) {
+  function setFace(next: ResolvedFace, now?: number, direction = next.gaze) {
+    if (next !== character) {
       expressionFade =
         now === undefined ? undefined : { start: now, from: previousExpression(next, now) };
+      character = next;
     }
-    if (!sameGaze(character.gaze, next.gaze)) {
-      gaze.redirect(next.gaze, now);
-    }
-    character = next;
+    gaze.redirect(direction, now);
   }
 
-  function previousExpression(next: Face, now: number) {
+  function previousExpression(next: ResolvedFace, now: number) {
     if (!fadeAt(now)) {
       return character;
     }
@@ -288,7 +283,7 @@ function createPlaybackEngine(options: PlaybackOptions) {
     active.setLevel(next, now);
   }
 
-  function sample(now: number, size?: number, action?: Clip, side?: ActionDirection) {
+  function sample(now: number, size?: number, action?: ActionClip, side?: ActionDirection) {
     // A player trigger and its first frame share one sample of the live loop.
     const frame = (action && play(action, now, side)) ?? baseAt(now);
     return renderFrame(visibleAt(now, frame), frame.silhouette, size, lean);

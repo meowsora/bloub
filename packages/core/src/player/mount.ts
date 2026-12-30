@@ -6,7 +6,7 @@ import type { ActionValue } from "../states/index.js";
 import { warnOnce } from "../warn.js";
 import { connectDevice } from "../webgl/device.js";
 import type { DeviceConnection } from "../webgl/device.js";
-import { resolveOptions, sameHeldFrame } from "./options.js";
+import { resolveOptions } from "./options.js";
 import type { ResolvedOptions } from "./options.js";
 import { trackPointer } from "./pointer.js";
 import { createSampler } from "./sampler.js";
@@ -24,17 +24,17 @@ let idleOffsetMs = 0;
 
 function unavailable(
   canvas: HTMLCanvasElement,
-  options: ResolvedOptions,
+  options: AvatarOptions,
   cause?: unknown,
 ): MountedAvatar {
-  let current: ResolvedOptions | undefined = options;
+  let current: AvatarOptions | undefined = options;
   // A framework may discard a transient mount before the first status callback.
   queueMicrotask(() => current?.onRenderStatus?.("unavailable", cause));
   return {
     canvas,
     update(props) {
       if (current) {
-        current = resolveOptions(props, current);
+        current = props;
       }
     },
     play() {},
@@ -58,28 +58,27 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions): Mounted
   try {
     device = connectDevice(canvas, { onLost: lost, onRestored: restored });
   } catch (cause) {
-    return unavailable(canvas, options, cause);
+    return unavailable(canvas, initial, cause);
   }
   if (!device) {
-    return unavailable(canvas, options);
+    return unavailable(canvas, initial);
   }
 
   const { draw, renew, disconnect } = device;
   const sampler = createSampler(idleOffsetMs / 1000);
   idleOffsetMs = (idleOffsetMs + BLINK_STEP_MS) % BLINK_RANGE_MS;
   const pointer = trackPointer(canvas);
-  let viewport: ReturnType<typeof watchViewport> | undefined;
+  let viewport: ReturnType<typeof watchViewport>;
   let unsubscribe: (() => void) | undefined;
   let status: RenderStatus | undefined;
   let contextLost = false;
 
   function inactive() {
-    return destroyed || contextLost || viewport?.visible === false;
+    return destroyed || contextLost || viewport.visible === false;
   }
 
   function acceptsGestures() {
-    const { paused, state } = requested.scene;
-    return !paused && state.allowActions;
+    return !requested.paused && requested.scene.state.allowActions;
   }
 
   function stop() {
@@ -135,15 +134,15 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions): Mounted
     if (inactive()) {
       return deactivate();
     }
-    if (!viewport?.visible) {
-      return stop();
+    if (!viewport.visible) {
+      return;
     }
-    const { paused, follow, material } = options.scene;
+    const { paused, follow, scene } = options;
     if (paused) {
       sampler.suspend();
     }
-    if (!paused && (follow || material.contact)) {
-      pointer.start(material.contact);
+    if (!paused && (follow || scene.material.contact)) {
+      pointer.start(scene.material.contact);
     } else {
       pointer.stop();
     }
@@ -151,7 +150,7 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions): Mounted
   }
 
   function tick(ms: number) {
-    if (!canvas.isConnected || !viewport?.visible) {
+    if (!canvas.isConnected || !viewport.visible) {
       return deactivate();
     }
 
@@ -172,11 +171,11 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions): Mounted
   function render(ms: number) {
     const { scene } = options;
     const { material } = scene;
-    if (scene.paused) {
+    if (options.paused) {
       stop();
     }
 
-    const point = pointer.read(scene.follow && scene.state.follow);
+    const point = pointer.read(options.follow && scene.state.follow);
     // A gesture triggered by this frame's callbacks belongs to the next sample.
     const gesture = queuedGesture;
     queuedGesture = undefined;
@@ -192,7 +191,7 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions): Mounted
         clock: sampler.clock,
         state: scene.targetState,
         size: scene.size,
-        still: scene.paused,
+        still: options.paused,
         contact: point?.contact ?? null,
         onError: (phase, cause) => materialError({ material, phase, cause }),
       });
@@ -228,20 +227,26 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions): Mounted
   }
 
   function commit() {
-    const previous = options.scene;
+    const previous = options;
     const restart = restartPending;
     options = requested;
     restartPending = false;
 
     const { scene } = options;
-    if (!restart && status !== "error" && sameHeldFrame(previous, scene)) {
+    if (
+      !restart &&
+      status !== "error" &&
+      previous.paused &&
+      options.paused &&
+      previous.scene === scene
+    ) {
       return;
     }
     if (restart) {
       sampler.rewind();
       renew();
     }
-    if (scene.size !== previous.size) {
+    if (scene.size !== previous.scene.size) {
       resize();
     }
     schedule();
@@ -261,7 +266,7 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions): Mounted
 
   function play(action: ActionValue, direction?: ActionDirection) {
     if (!inactive() && acceptsGestures()) {
-      queuedGesture = { action: resolveAction(action, direction), direction };
+      queuedGesture = { action: resolveAction(action), direction };
     }
   }
 
@@ -271,7 +276,7 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions): Mounted
     }
     destroyed = true;
     deactivate();
-    viewport?.disconnect();
+    viewport.disconnect();
     if (!rendering) {
       disconnect();
     }
@@ -286,9 +291,8 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions): Mounted
       },
       onVisibilityChange: schedule,
     });
-    schedule();
   } catch (cause) {
-    destroy();
+    disconnect();
     throw cause;
   }
 

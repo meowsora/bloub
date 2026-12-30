@@ -100,10 +100,10 @@ function setup(
     const pad = Math.max(EYE_PADDING, (2 * pixel) / Math.min(transform.scaleX, transform.scaleY));
     primitives.place(felt, transform, pixel);
     felt.set("uCompact", compact);
+    felt.set("tint", ...colors.eyes);
     for (const [index, eye] of eyes.entries()) {
       primitives.uploadPath(felt, eye.points, pad);
       placeFelt(felt, eye, index);
-      felt.set("tint", ...colors.eyes);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
   }

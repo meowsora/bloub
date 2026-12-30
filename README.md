@@ -8,7 +8,7 @@ Try it in the [Playground](https://bloub.meowsora.com/playground/). Choose **Clo
 
 ## Getting started
 
-Choose one package for your app and follow the [quick start](https://bloub.meowsora.com/docs/start/). The avatar player requires WebGL 2.
+Choose one package for your app and follow the [quick start](https://bloub.meowsora.com/docs/start/). The avatar player requires WebGL 2 and `OffscreenCanvas`.
 
 | Integration | Package                                               |
 | ----------- | ----------------------------------------------------- |

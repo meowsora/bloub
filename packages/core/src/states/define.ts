@@ -2,50 +2,36 @@ import type { Face } from "../geometry/face.js";
 import { directGaze } from "./gaze.js";
 import { performanceFor } from "./performance.js";
 import { createPose } from "./poses.js";
-import type { Appearance, Performance, Pose } from "./poses.js";
+import type { ActionAppearance, Appearance, Performance, Pose } from "./poses.js";
 
 /** Maximum fraction of a gesture spent blending out its predecessor. */
 const HANDOFF_LIMIT = 0.41;
 
 type ActionDirection = "left" | "right";
 
-interface ClipSource<Id extends string> {
+interface ClipSource<Id extends string, Input extends Appearance> {
   id: Id;
   /** Duration and entry blend in seconds. Poster is a fraction of the clip. */
   duration: number;
   morph: number;
   handoffLimit?: number;
   poster: number;
-  loop?: boolean;
-  follow?: boolean;
-  allowActions?: boolean;
+  follow?: boolean | undefined;
+  allowActions?: boolean | undefined;
   direction?: "same" | "opposite";
-  protectBlink?: { until: number; tail?: number };
+  protectBlink?: { until: number; tail?: number } | undefined;
   takeover?: number;
   adapt?: boolean;
-  pose(progress: number, pose: Performance): void;
+  pose(progress: number, pose: Performance, input: Input): void;
 }
 
-/** Resolved playback policy. All times, including the poster offset, are in seconds. */
-interface Clip<Id extends string = string> {
-  readonly id: Id;
-  readonly duration: number;
-  readonly morph: number;
-  readonly handoffLimit: number;
-  readonly follow: boolean;
-  readonly allowActions: boolean;
-  readonly direction: ClipSource<Id>["direction"];
-  readonly protectBlink: ClipSource<Id>["protectBlink"];
-  durationFor(face: Face): number;
-  /** Representative time in seconds. Omit the face for the base duration. */
-  posterFor(face?: Face): number;
-  pose(seconds: number, appearance: Appearance): Pose;
-}
+function createClip<Id extends string, Input extends Appearance>(
+  source: ClipSource<Id, Input>,
+  loop: boolean,
+) {
+  const { id, duration, poster, follow = false, takeover = 0, adapt = true } = source;
 
-function createClip<Id extends string>(source: ClipSource<Id>): Clip<Id> {
-  const { id, duration, poster, loop = true, follow = false, takeover = 0, adapt = true } = source;
-
-  function pose(seconds: number, appearance: Appearance) {
+  function pose(seconds: number, appearance: Input): Pose {
     const elapsed = Math.max(0, seconds);
     const progress = (loop ? elapsed % duration : Math.min(elapsed, duration)) / duration;
     const profile = performanceFor(appearance.character, id, loop, adapt);
@@ -53,7 +39,7 @@ function createClip<Id extends string>(source: ClipSource<Id>): Clip<Id> {
     if (follow) {
       frame.gaze = directGaze(frame.gaze, appearance.look);
     }
-    source.pose(progress, frame);
+    source.pose(progress, frame, appearance);
     const { gaze, gap, eyes, stance } = frame;
     return { gaze, gap, eyes, stance };
   }
@@ -68,14 +54,27 @@ function createClip<Id extends string>(source: ClipSource<Id>): Clip<Id> {
     durationFor,
     follow,
     pose,
-    posterFor: (face) => poster * (face ? durationFor(face) : duration),
+    /** Representative time in seconds. Omit the face for the base duration. */
+    posterFor: (face?: Face) => poster * (face ? durationFor(face) : duration),
     morph: source.morph,
     handoffLimit: source.handoffLimit ?? HANDOFF_LIMIT,
     allowActions: source.allowActions ?? true,
     direction: source.direction,
     protectBlink: source.protectBlink,
-  };
+  } as const;
 }
 
-export { createClip };
-export type { ActionDirection, Clip };
+function createStateClip<Id extends string>(source: ClipSource<Id, Appearance>) {
+  return createClip(source, true);
+}
+
+function createActionClip<Id extends string>(source: ClipSource<Id, ActionAppearance>) {
+  return createClip(source, false);
+}
+
+type StateClip<Id extends string = string> = ReturnType<typeof createStateClip<Id>>;
+
+type ActionClip<Id extends string = string> = ReturnType<typeof createActionClip<Id>>;
+
+export { createActionClip, createStateClip };
+export type { ActionClip, ActionDirection, StateClip };

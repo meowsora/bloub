@@ -1,5 +1,4 @@
 import type { AvatarColors, Rgb } from "../drawing.js";
-import { checkDefinition, checkFields } from "../validation.js";
 import { createLookup } from "./lookup.js";
 
 /** Palette selected by the host application. */
@@ -36,9 +35,8 @@ const palette = [
 const COLORS: readonly PaletteColor[] = palette;
 /** Color of the default circle. Other shapes have their own colors. */
 const DEFAULT_COLOR = "ink" satisfies ColorId;
-/** Private palette key and supported color names for each theme. */
+/** Private palette key for theme variants. */
 const CUSTOM = Symbol("color");
-const ROLES = ["body", "eyes"] as const;
 /** Resolve preset colors once for each theme. */
 const findColor = createLookup(
   COLORS.map(({ id, light, dark }) => ({
@@ -49,17 +47,15 @@ const findColor = createLookup(
 );
 
 function rgb(hex: Hex): Rgb {
+  if (!/^#[\da-f]{6}$/i.test(hex)) {
+    throw new TypeError("Expected a six-digit hex color");
+  }
   const value = Number.parseInt(hex.slice(1), 16);
   return [(value >> 16) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255];
 }
 
-/** A material receives the same colors as other avatars using this palette. */
-function freezeColors(body: Rgb, eyes: Rgb): AvatarColors {
-  return Object.freeze({ body: Object.freeze(body), eyes: Object.freeze(eyes) });
-}
-
 function preset(hex: Hex): AvatarColors {
-  return freezeColors(rgb(hex), rgb(hex === WHITE ? BLACK : WHITE));
+  return { body: rgb(hex), eyes: hex === WHITE ? [0, 0, 0] : [1, 1, 1] };
 }
 
 type ColorRoles = Partial<Record<keyof AvatarColors, Hex>>;
@@ -77,46 +73,34 @@ interface CustomColor {
 
 type ColorValue = ColorId | Hex | CustomColor;
 
-function isHex(value: unknown): value is Hex {
-  return typeof value === "string" && /^#[\da-f]{6}$/i.test(value);
+function isHex(value: ColorId | Hex): value is Hex {
+  return value.startsWith("#");
 }
 
 /** Pick the higher-contrast eye color using relative luminance in linear RGB. */
 function contrast(body: Rgb): Rgb {
   const linear = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
   const y = 0.2126 * linear(body[0]) + 0.7152 * linear(body[1]) + 0.0722 * linear(body[2]);
-  return rgb((y + 0.05) ** 2 > 0.05 * 1.05 ? BLACK : WHITE);
+  return (y + 0.05) ** 2 > 0.05 * 1.05 ? [0, 0, 0] : [1, 1, 1];
 }
 
 function customPalette({ body, eyes }: ColorOptions): AvatarColors {
-  if (!isHex(body) || (eyes !== undefined && !isHex(eyes))) {
-    throw new TypeError("Expected a six-digit hex color");
-  }
   const color = rgb(body);
-  return freezeColors(color, eyes === undefined ? contrast(color) : rgb(eyes));
+  return { body: color, eyes: eyes === undefined ? contrast(color) : rgb(eyes) };
 }
 
 function defineColor(options: ColorOptions): CustomColor {
-  checkDefinition(options, [...ROLES, "dark", "name"], "color");
-  if (options.dark !== undefined) {
-    checkFields(options.dark, ROLES, "dark");
-  }
   const light = customPalette(options);
   const dark = options.dark ? customPalette({ ...options, ...options.dark }) : light;
-  const colors = { light, dark };
-  return Object.freeze({ name: options.name ?? "custom", [CUSTOM]: colors });
+  return { name: options.name ?? "custom", [CUSTOM]: { light, dark } };
 }
 
-function resolveColor(value: ColorValue, theme: Theme): AvatarColors | undefined {
-  if (typeof value === "string") {
-    return isHex(value) ? customPalette({ body: value }) : findColor(value)?.[theme];
+function resolveColor(value: ColorValue, theme: Theme): AvatarColors {
+  if (typeof value !== "string") {
+    return value[CUSTOM][theme];
   }
-  return value?.[CUSTOM]?.[theme];
+  return isHex(value) ? customPalette({ body: value }) : findColor(value)[theme];
 }
 
-function sameColors(a: AvatarColors, b: AvatarColors) {
-  return a === b || ROLES.every((role) => a[role].every((v, i) => v === b[role][i]));
-}
-
-export { COLORS, DEFAULT_COLOR, defineColor, resolveColor, sameColors };
+export { COLORS, DEFAULT_COLOR, defineColor, resolveColor };
 export type { Theme, ColorId, PaletteColor, ColorOptions, CustomColor, ColorValue };

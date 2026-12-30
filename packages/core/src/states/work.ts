@@ -1,5 +1,5 @@
 import { ease } from "../math.js";
-import { createClip } from "./define.js";
+import { createStateClip } from "./define.js";
 
 /** Automatic blink duration in seconds. */
 const BLINK_DURATION = 0.145;
@@ -11,7 +11,7 @@ const REST = { x: -0.032, turn: -1.8, squash: 0.047 };
 const SCAN = { x: 0.075, y: 0.011, turn: 3.9, squash: 0.022 };
 
 /** Scan two lines with a faster return after each line. */
-const work = createClip({
+const work = createStateClip({
   id: "work",
   duration: 3.2,
   morph: 0.36,

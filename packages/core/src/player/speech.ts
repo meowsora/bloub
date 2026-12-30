@@ -1,6 +1,6 @@
 import type { Face } from "../geometry/face.js";
 import { resolveAction } from "../states/index.js";
-import { checkFields, checkNumber } from "../validation.js";
+import { checkNumber } from "../validation.js";
 
 /** Timestamped emphasis uses the nod's expression-specific peak. */
 const NOD = resolveAction("nod");
@@ -23,22 +23,15 @@ interface SpeechCursor {
 }
 
 function resolveSpeech(input: SpeechTiming, previous?: SpeechTiming): SpeechTiming {
-  checkFields(input, ["time", "accents", "ended"], "speech");
-  const { time, accents, ended = false } = input;
+  const { time, accents } = input;
   checkNumber(time, "speech time", 0);
-  if (typeof ended !== "boolean") {
-    throw new TypeError("Expected a boolean speech end flag");
-  }
-  if (!Array.isArray(accents)) {
-    throw new TypeError("Expected an array of accent times");
-  }
   if (accents !== previous?.accents) {
     let last = 0;
     for (const at of accents) {
       last = checkNumber(at, "accent time", last);
     }
   }
-  return { time, accents, ended };
+  return input;
 }
 
 /** Keep a stable clock through jitter. A deliberate rewind starts a new pass. */

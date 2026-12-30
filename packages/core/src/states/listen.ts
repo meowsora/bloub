@@ -1,5 +1,5 @@
 import { lerp } from "../math.js";
-import { createClip } from "./define.js";
+import { createStateClip } from "./define.js";
 
 /** Automatic blink duration in seconds. */
 const BLINK_DURATION = 0.148;
@@ -14,7 +14,7 @@ const BREATH_SQUASH = 0.013;
 const GAZE = { yaw: -4.5, lean: -3.5, pitch: 1, breath: 0.95, roll: 1.5 };
 
 /** Lean toward the speaker. Live audio can replace the preview pulses. */
-const listen = createClip({
+const listen = createStateClip({
   id: "listen",
   duration: 4.8,
   morph: 0.26,

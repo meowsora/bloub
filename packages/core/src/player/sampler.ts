@@ -3,14 +3,14 @@ import type { PlaybackEngine } from "../animation/playback.js";
 import type { Frame } from "../drawing.js";
 import type { Point } from "../geometry/silhouette.js";
 import { lerp } from "../math.js";
-import type { ActionDirection, Clip } from "../states/define.js";
+import type { ActionClip, ActionDirection } from "../states/define.js";
 import { lookToward } from "../states/gaze.js";
 import type { ResolvedOptions, Scene } from "./options.js";
 import { advanceSpeech } from "./speech.js";
 import type { SpeechCursor } from "./speech.js";
 
 interface GestureRequest {
-  readonly action: Clip;
+  readonly action: ActionClip;
   readonly direction: ActionDirection | undefined;
 }
 
@@ -69,8 +69,8 @@ function createSampler(idleOffset = 0) {
     pointer: Point | null,
     gesture: GestureRequest | undefined,
   ): Frame {
-    const { scene } = options;
-    const { state, shape, face, paused, size } = scene;
+    const { scene, paused } = options;
+    const { state, shape, face, gaze, size } = scene;
     // A backward frame must not lower the baseline for the next tick.
     const previousTick = lastTick ?? ms;
     lastTick = paused ? undefined : Math.max(previousTick, ms);
@@ -81,24 +81,22 @@ function createSampler(idleOffset = 0) {
     // Commit only successful samples. A failed pose cannot become the outgoing loop.
     live = undefined;
     const changedState = previous?.scene.state !== state;
-    const changedAppearance = previous?.scene.shape !== shape || previous.scene.face !== face;
 
     if (paused && changedState) {
-      const poster = createPlaybackEngine({ state, shape, face });
+      const poster = createPlaybackEngine(scene);
       return poster.sample(state.posterFor(), size);
     }
 
-    const engine =
-      previous?.engine ?? createPlaybackEngine({ state, shape, face, now: clock, idleOffset });
+    const engine = previous?.engine ?? createPlaybackEngine({ ...scene, now: clock, idleOffset });
     const timing = state.id === "speak" ? options.speech : undefined;
     const level = timing?.ended ? 0 : options.level;
     if (previous && changedState) {
       engine.setState(state, clock, level);
     }
-    if (previous && changedAppearance) {
+    if (previous && previous.scene !== scene) {
       const at = paused ? undefined : clock;
       engine.setShape(shape, at);
-      engine.setFace(face, at);
+      engine.setFace(face, at, gaze);
     }
 
     const attention = easeAttention(previous?.attention ?? INATTENTIVE, pointer, elapsed);

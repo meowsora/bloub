@@ -1,6 +1,6 @@
 # Bloub for Vue
 
-`BloubBot` renders an animated avatar for an AI agent. It requires Vue `^3.5.2` and WebGL 2.
+`BloubBot` renders an animated avatar for an AI agent. It requires Vue `^3.5.2`, WebGL 2, and `OffscreenCanvas`.
 
 ```sh
 pnpm add @meowsora/bloub-vue

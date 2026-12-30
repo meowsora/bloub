@@ -97,9 +97,9 @@ function createMatrix(gl: WebGL2RenderingContext, primitives: Primitives): Surfa
     if (frame.eyes.length) {
       primitives.place(eyes, pose, pixel);
       eyes.set("uGrid", pitch, localPixel / pitch, detail);
+      eyes.set("tint", ...color);
       for (const eye of frame.eyes) {
         primitives.uploadPath(eyes, eye.points, EYE_PADDING + localPixel);
-        eyes.set("tint", ...color);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
     }

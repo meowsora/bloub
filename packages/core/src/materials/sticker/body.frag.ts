@@ -1,4 +1,4 @@
-import { MAX_PATH_POINTS } from "../../constants.js";
+import { PATH_POINTS } from "../../constants.js";
 import { outline } from "../outline.glsl.js";
 
 /** A laminated print and the mirrored reverse of its lifted corner. */
@@ -59,7 +59,7 @@ const vec2 DOT_SLOPE = vec2(.31, .95);
 const vec2 PRINT_RANGE = vec2(.09, .79);
 const vec2 DOT_FADE = vec2(.19, .5);
 const int STAR_COUNT = 3;
-const int MAX_PATH_POINTS = ${MAX_PATH_POINTS};
+const int PATH_POINTS = ${PATH_POINTS};
 const float STAR_GAP = .015;
 const float MIN_GAP_PX = .75;
 const float STAR_STROKE = .011;
@@ -89,9 +89,9 @@ const float EDGE_TINT = .66;
 const float EDGE_GLINT = .68;
 uniform vec3 uInk;
 uniform vec4 uStars[STAR_COUNT];
-uniform vec4 uPaths[MAX_PATH_POINTS];
+uniform vec4 uPaths[PATH_POINTS];
 uniform vec3 uEyes[2];
-uniform vec2 uCounts;
+uniform int uEyeCount;
 uniform vec4 uFold;
 uniform vec2 uLight;
 
@@ -162,12 +162,11 @@ float printMask() {
   float gap = max(STAR_GAP, MIN_GAP_PX * uPixel);
   float reach = gap + AA_WIDTH * uPixel;
   float nearest = reach * reach;
-  for (int side = 0; side < 2; ++side) {
-    int n = int(uCounts[side]);
+  for (int side = 0; side < uEyeCount; ++side) {
     vec3 eye = uEyes[side];
-    if (n == 0 || length(p - eye.xy) > eye.z + reach) continue;
-    vec2 a = eyePoint(side, n - 1);
-    for (int i = 0; i < n; ++i) {
+    if (length(p - eye.xy) > eye.z + reach) continue;
+    vec2 a = eyePoint(side, PATH_POINTS - 1);
+    for (int i = 0; i < PATH_POINTS; ++i) {
       vec2 b = eyePoint(side, i);
       vec2 edge = b - a;
       float t = clamp(dot(p - a, edge) / max(dot(edge, edge), MIN_EDGE_SQUARED), 0., 1.);

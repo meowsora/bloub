@@ -4,7 +4,6 @@ import type { Lean } from "../geometry/body.js";
 import { blendFaces, opticalFace } from "../geometry/face.js";
 import type { HeadGaze } from "../geometry/face.js";
 import { fitEyes } from "../geometry/projection.js";
-import { frameRadii } from "../geometry/shape.js";
 import type { FittedShape } from "../geometry/shape.js";
 import { lerp } from "../math.js";
 import type { Pose } from "../states/poses.js";
@@ -60,7 +59,7 @@ function renderFrame(pose: Pose, shape: FittedShape, size?: number, lean?: Lean)
       ? pose
       : opticalFace(pose, size * Math.sqrt(transform.scaleX * transform.scaleY));
 
-  return { transform, body: { radii: frameRadii(shape) }, eyes: fitEyes(face, shape) };
+  return { transform, body: { radii: shape.radii }, eyes: fitEyes(face, shape) };
 }
 
 export { blendPoses, capturePose, renderFrame };

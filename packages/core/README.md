@@ -8,7 +8,7 @@ pnpm add @meowsora/bloub-core
 
 ## Display an avatar
 
-Import `flat`, `plush`, `sticker`, or `matrix` from the player and pass it as `material`. You can also pass a material created with `defineMaterial()`.
+The player requires WebGL 2 and `OffscreenCanvas`. Import `flat`, `plush`, `sticker`, or `matrix` from the player and pass it as `material`. You can also pass a material created with `defineMaterial()`.
 
 This Vanilla example starts with an idle cloud. Call `setThinking(true)` when the agent starts thinking and `setThinking(false)` when it finishes. Click the cloud to make it wink.
 

@@ -1,9 +1,9 @@
-import { presetOf, styleOf } from "../catalog/expressions.js";
+import { styleOf } from "../catalog/expressions.js";
 import type { ExpressionId } from "../catalog/expressions.js";
 import type { Face } from "../geometry/face.js";
 
 /** Action duration and travel multipliers, followed by combinations with softer accents. */
-const profiles = {
+const profiles: Record<ExpressionId, { time: number; energy: number; soft: string[] }> = {
   natural: { time: 1, energy: 1, soft: [] },
   focus: { time: 0.81, energy: 0.84, soft: ["startle", "hop"] },
   curious: { time: 1.08, energy: 1.11, soft: ["hop"] },
@@ -13,21 +13,21 @@ const profiles = {
   concern: { time: 1.18, energy: 0.78, soft: ["work", "startle", "laugh"] },
   firm: { time: 0.94, energy: 0.91, soft: [] },
   drowsy: { time: 1.24, energy: 0.76, soft: ["nod", "tilt"] },
-} satisfies Record<ExpressionId, { time: number; energy: number; soft: string[] }>;
+};
 /** Travel and time multipliers for a restrained performance. */
 const SOFT_GAIN = 0.68;
 const SOFT_TIME = 1.08;
 
-function performanceFor(face: Face, id: string, loop: boolean, adapt = true) {
+function performanceFor(face: Face, id: string, loop: boolean, adapt: boolean) {
   const style = styleOf(face);
-  const expression = style?.preset ?? presetOf(face);
+  const expression = style.preset;
   const profile = profiles[expression];
-  const soft = profile.soft.some((item) => item === id);
+  const soft = profile.soft.includes(id);
   return {
     expression,
-    blink: style?.blink,
-    gain: !adapt ? 1 : (loop ? 1 : (style?.amplitude ?? profile.energy)) * (soft ? SOFT_GAIN : 1),
-    time: loop || !adapt ? 1 : (style?.durationScale ?? profile.time) * (soft ? SOFT_TIME : 1),
+    blink: style.blink,
+    gain: !adapt ? 1 : (loop ? 1 : (style.amplitude ?? profile.energy)) * (soft ? SOFT_GAIN : 1),
+    time: loop || !adapt ? 1 : (style.durationScale ?? profile.time) * (soft ? SOFT_TIME : 1),
   };
 }
 

@@ -17,7 +17,6 @@ interface Paint {
 
 function createPainter(gl: WebGL2RenderingContext, primitives: Primitives) {
   let program: Program | undefined;
-  const { place, path, drawPath } = primitives;
 
   function prepare(frame: Frame, pixel: number, bind?: () => void): Paint {
     const {
@@ -36,22 +35,18 @@ function createPainter(gl: WebGL2RenderingContext, primitives: Primitives) {
       body(color) {
         bind?.();
         program ??= createProgram(gl, quadVertex, bodyFragment);
-        const body = program;
         const reach = Math.max(...radii) * BODY_BOUNDS_SCALE + margin;
-        place(body, transform, pixel);
-        body.set("bounds", 0, 0, reach, reach);
-        body.setArray("radii", radii, 4);
-        body.set("ink", ...color);
+        primitives.place(program, transform, pixel);
+        program.set("bounds", 0, 0, reach, reach);
+        program.setArray("radii", radii, 4);
+        program.set("ink", ...color);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         unbind();
       },
       eyes(color) {
         if (eyes.length) {
           bind?.();
-          place(path, transform, pixel);
-          for (const eye of eyes) {
-            drawPath(eye.points, color, margin);
-          }
+          primitives.drawEyes(eyes, transform, pixel, color, margin);
           unbind();
         }
       },

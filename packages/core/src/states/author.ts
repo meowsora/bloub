@@ -1,12 +1,12 @@
-import { patchEye, patchGaze, validEye, validGaze } from "../catalog/expressions.js";
+import { patchEye, patchGaze } from "../catalog/expressions.js";
 import { MAX_EYE_GAP } from "../constants.js";
 import type { Stance } from "../geometry/body.js";
 import { blendEyes } from "../geometry/face.js";
-import type { EyeShape, Face, HeadGaze } from "../geometry/face.js";
-import { checkDefinition, checkFields, checkNumber } from "../validation.js";
-import { createClip } from "./define.js";
-import type { Clip } from "./define.js";
-import type { Performance } from "./poses.js";
+import type { EyeShape, HeadGaze, ResolvedFace } from "../geometry/face.js";
+import { checkNumber } from "../validation.js";
+import { createActionClip, createStateClip } from "./define.js";
+import type { ActionClip, StateClip } from "./define.js";
+import type { ActionAppearance, Appearance, Performance } from "./poses.js";
 
 /** Opaque clip identity, independent of labels or preset names. */
 const CLIP = Symbol("clip");
@@ -14,7 +14,10 @@ const CLIP = Symbol("clip");
 const ENTER = 0.3;
 const HANDOFF = 0.2;
 
-type Side = "left" | "right" | "both";
+/** Eye index in screen order, or -1 for the pair. */
+const EYE_INDEX = { left: 0, right: 1, both: -1 } as const;
+
+type Side = keyof typeof EYE_INDEX;
 
 interface MotionPose {
   /** Smoothed intensity from 0 to 1, absent when no input is connected. */
@@ -22,7 +25,7 @@ interface MotionPose {
   /** Live input weight from 0 to 1 while replacing the preview. */
   readonly input: number;
   readonly gaze: HeadGaze;
-  readonly eyes: Face["eyes"];
+  readonly eyes: ResolvedFace["eyes"];
   gap: number;
   wave(phase?: number, cycles?: number): number;
   bump(start: number, peak: number, release: number, end: number): number;
@@ -72,64 +75,30 @@ interface ActionOptions {
 interface CustomState {
   readonly kind: "state";
   readonly name: string;
-  readonly [CLIP]: Clip;
+  readonly [CLIP]: StateClip;
 }
 
 interface CustomAction {
   readonly kind: "action";
   readonly name: string;
-  readonly [CLIP]: Clip;
-}
-
-function clipOf(value: CustomState | CustomAction, kind: "state" | "action"): Clip | undefined {
-  return value?.kind === kind ? value[CLIP] : undefined;
-}
-
-function eyeIndex(side: Side) {
-  if (side === "both") {
-    return -1;
-  }
-  if (side === "left") {
-    return 0;
-  }
-  if (side === "right") {
-    return 1;
-  }
-  throw new TypeError("Invalid eye side");
+  readonly [CLIP]: ActionClip;
 }
 
 function weight(n: number) {
   return checkNumber(n, "weight", 0, 1);
 }
 
-function checkMovement(fields: Partial<Stance>) {
-  checkFields(fields, ["x", "y", "turn", "squash", "scale", "ground"], "movement");
-  const { squash = 0, scale = 1, ground = 0 } = fields;
-  if (
-    !Object.values(fields).every(Number.isFinite) ||
-    squash <= -1 ||
-    scale <= 0 ||
-    ground < 0 ||
-    ground > 1
-  ) {
-    throw new RangeError("Invalid body movement in pose()");
-  }
-}
-
-function source<T extends object>(
+function source<T extends object, Input extends Appearance>(
   duration: number,
   handler: (progress: number, tools: MotionPose & T) => void,
-  extras: (frame: Performance) => T,
+  extras: (frame: Performance, input: Input) => T,
 ) {
   checkNumber(duration, "duration", Number.MIN_VALUE);
-  if (typeof handler !== "function") {
-    throw new TypeError("Expected pose(progress, p)");
-  }
 
-  function pose(progress: number, frame: Performance) {
+  function pose(progress: number, frame: Performance, input: Input) {
     let movement: Partial<Stance> | undefined;
     const tools: MotionPose & T = {
-      ...extras(frame),
+      ...extras(frame, input),
       level: frame.level,
       input: frame.input,
       wave: frame.wave,
@@ -147,7 +116,10 @@ function source<T extends object>(
         frame.gap = checkNumber(value, "gap", Number.MIN_VALUE, MAX_EYE_GAP);
       },
       move(fields) {
-        checkMovement(fields);
+        const { squash = 0, scale = 1, ground = 0 } = fields;
+        if (squash <= -1 || scale <= 0 || ground < 0 || ground > 1) {
+          throw new RangeError("Invalid body movement in pose()");
+        }
         movement = { ...movement, ...fields };
       },
       aim(target, amount = 1) {
@@ -155,21 +127,18 @@ function source<T extends object>(
         frame.aim(yaw, pitch, weight(amount), roll);
       },
       eye(side, patch, amount = 1) {
-        const which = eyeIndex(side);
+        const which = EYE_INDEX[side];
         const t = weight(amount);
         frame.changeEyes((e, i) =>
           which === -1 || which === i ? blendEyes(e, patchEye(e, patch), t) : e,
         );
       },
       close(side, amount) {
-        frame.shut(weight(amount), eyeIndex(side));
+        frame.shut(weight(amount), EYE_INDEX[side]);
       },
     };
 
     handler(progress, tools);
-    if (!validGaze(frame.gaze) || !frame.eyes.every(validEye)) {
-      throw new RangeError("Invalid gaze or eye in pose()");
-    }
     if (movement) {
       // An explicit ground target is independent of body takeover.
       frame.move(movement, 1);
@@ -179,69 +148,56 @@ function source<T extends object>(
   return { id: "custom", duration, pose };
 }
 
-function defineState(options: StateOptions): CustomState {
-  checkDefinition(
-    options,
-    ["name", "duration", "enter", "posterAt", "follow", "allowActions", "pose"],
-    "state",
-  );
-  const base = source(options.duration, options.pose, (frame) => ({ blink: frame.scheduleBlink }));
-  const { enter = ENTER, posterAt = 0, follow = false, allowActions = true } = options;
-  if (typeof follow !== "boolean" || typeof allowActions !== "boolean") {
-    throw new TypeError("Invalid state flags");
-  }
-  checkNumber(posterAt, "posterAt", 0, base.duration);
-  if (posterAt === base.duration) {
+function defineState({
+  name = "custom",
+  duration,
+  pose,
+  enter = ENTER,
+  posterAt = 0,
+  follow,
+  allowActions,
+}: StateOptions): CustomState {
+  const base = source(duration, pose, (frame) => ({ blink: frame.scheduleBlink }));
+  if (!(posterAt >= 0 && posterAt < duration)) {
     throw new RangeError("posterAt must be inside the loop");
   }
-  const clip = createClip({
+  const clip = createStateClip({
     ...base,
     morph: checkNumber(enter, "enter", 0),
-    poster: posterAt / base.duration,
+    poster: posterAt / duration,
     follow,
     allowActions,
   });
-  return Object.freeze({ kind: "state", name: options.name ?? "custom", [CLIP]: clip });
+  return { kind: "state", name, [CLIP]: clip };
 }
 
-function defineAction(options: ActionOptions): CustomAction {
-  checkDefinition(
-    options,
-    ["name", "duration", "handoff", "takeover", "direction", "protectBlink", "adapt", "pose"],
-    "action",
-  );
-  const base = source(options.duration, options.pose, (frame) => ({ direction: frame.direction }));
-  const {
-    handoff = HANDOFF,
-    takeover = 0,
-    direction = "same",
-    adapt = false,
-    protectBlink,
-  } = options;
-  if ((direction !== "same" && direction !== "opposite") || typeof adapt !== "boolean") {
-    throw new TypeError("Invalid action flags");
-  }
-  if (protectBlink !== undefined) {
-    checkFields(protectBlink, ["until", "tail"], "protectBlink");
+function defineAction({
+  name = "custom",
+  duration,
+  pose,
+  handoff = HANDOFF,
+  takeover = 0,
+  direction = "same",
+  adapt = false,
+  protectBlink,
+}: ActionOptions): CustomAction {
+  if (protectBlink) {
     checkNumber(protectBlink.until, "until", 0, 1);
-    if (protectBlink.tail !== undefined) {
-      checkNumber(protectBlink.tail, "tail", 0);
-    }
+    checkNumber(protectBlink.tail ?? 0, "tail", 0);
   }
-  const clip = createClip({
-    ...base,
-    loop: false,
+  const clip = createActionClip({
+    ...source(duration, pose, (_, action: ActionAppearance) => ({ direction: action.direction })),
     poster: 0,
     morph: checkNumber(handoff, "handoff", 0),
     direction,
     adapt,
     takeover: checkNumber(takeover, "takeover", 0, 1),
-    ...(protectBlink ? { protectBlink: { ...protectBlink } } : {}),
+    protectBlink,
   });
-  return Object.freeze({ kind: "action", name: options.name ?? "custom", [CLIP]: clip });
+  return { kind: "action", name, [CLIP]: clip };
 }
 
-export { defineState, defineAction, clipOf };
+export { CLIP, defineState, defineAction };
 export type {
   CustomAction,
   CustomState,

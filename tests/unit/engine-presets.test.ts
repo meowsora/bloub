@@ -7,7 +7,16 @@ import {
   expressionAt,
   SHAPES,
 } from "../../packages/core/src/index.js";
-import type { Expression, ShapeGeometry } from "../../packages/core/src/index.js";
+import type {
+  ActionDirection,
+  ActionValue,
+  Expression,
+  ExpressionValue,
+  ShapeGeometry,
+  ShapeValue,
+  StateValue,
+  ViewValue,
+} from "../../packages/core/src/index.js";
 
 function withColorGetter(shape: ShapeGeometry) {
   return {
@@ -46,7 +55,7 @@ test("setting IDs preserves transitions from the visible pose", () => {
   }
 });
 
-test("expressionAt preserves face subtypes and returns a preset for an ID", () => {
+test("expressionAt preserves custom definitions and returns a preset for an ID", () => {
   const face = defineExpression({ from: "smile", name: "soft" });
   expectTypeOf(expressionAt(face, "auto", 32)).toEqualTypeOf<typeof face>();
   expectTypeOf(expressionAt("smile", "auto", 32)).toEqualTypeOf<Expression>();
@@ -68,23 +77,15 @@ test("setting a shape starts a transition without reading its color", () => {
   expect(engine.sample(1.1)).toEqual(control.sample(1.1));
 });
 
-test("the engine and expressionAt reject functions with face properties", () => {
-  const face = Object.assign(() => undefined, EXPRESSIONS[0]!);
+test("preset IDs and action directions are constrained at the call site", () => {
+  expectTypeOf<"missing">().not.toMatchTypeOf<
+    ExpressionValue | ShapeValue | StateValue | ActionValue | ViewValue
+  >();
   const engine = createEngine();
-  expect(() => createEngine({ face })).toThrow(TypeError);
-  expect(() => engine.setFace(face, 1)).toThrow(TypeError);
-  expect(() => expressionAt(face, "auto", 32)).toThrow(TypeError);
-});
-
-test("unknown IDs fail before they can change the running engine", () => {
-  const engine = createEngine();
-  const unknown = "missing";
-  expect(() => Reflect.apply(createEngine, undefined, [{ face: unknown }])).toThrow(TypeError);
-  expect(() => Reflect.apply(createEngine, undefined, [{ shape: unknown }])).toThrow(TypeError);
-  expect(() => Reflect.apply(engine.setShape, engine, [unknown, 0])).toThrow(TypeError);
-  expect(() => Reflect.apply(engine.setFace, engine, [unknown, 0])).toThrow(TypeError);
-  expect(() => Reflect.apply(expressionAt, undefined, [unknown, "auto", 32])).toThrow(TypeError);
-  expect(engine.sample(1)).toEqual(createEngine().sample(1));
+  expectTypeOf(engine.setFace).parameter(0).toEqualTypeOf<ExpressionValue>();
+  expectTypeOf(engine.setShape).parameter(0).toEqualTypeOf<ShapeValue>();
+  expectTypeOf(engine.play).parameter(2).toEqualTypeOf<ActionDirection | undefined>();
+  expectTypeOf<ActionDirection>().toEqualTypeOf<"left" | "right">();
 });
 
 test("expressionAt rejects invalid faces before view and size adjustments can mask them", () => {
@@ -95,6 +96,6 @@ test("expressionAt rejects invalid faces before view and size adjustments can ma
     { ...face, gaze: { ...face.gaze, yaw: NaN } },
     { ...face, eyes: [{ ...left, width: NaN }, right] as const },
   ]) {
-    expect(() => expressionAt(invalid, "center", 32)).toThrow(TypeError);
+    expect(() => expressionAt(invalid, "center", 32)).toThrow(RangeError);
   }
 });

@@ -1,22 +1,4 @@
-/** Validate author input once, before putting a definition in a scene. */
-function checkFields(value: object, allowed: readonly string[], label: string) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new TypeError(`Expected an object for ${label}`);
-  }
-  for (const key of Object.keys(value)) {
-    if (!allowed.includes(key)) {
-      throw new TypeError(`Unknown ${label} field "${key}"`);
-    }
-  }
-}
-
-function checkDefinition(value: object, allowed: readonly string[], label: string) {
-  checkFields(value, allowed, label);
-  if ("name" in value && typeof value.name !== "string") {
-    throw new TypeError(`Expected a name string for ${label}`);
-  }
-}
-
+/** TypeScript numbers can exceed the allowed range or be non-finite. */
 function checkNumber(value: number, label: string, min = -Infinity, max = Infinity) {
   if (!Number.isFinite(value) || value < min || value > max) {
     throw new RangeError(`Invalid ${label}: ${value}`);
@@ -24,4 +6,4 @@ function checkNumber(value: number, label: string, min = -Infinity, max = Infini
   return value;
 }
 
-export { checkFields, checkDefinition, checkNumber };
+export { checkNumber };

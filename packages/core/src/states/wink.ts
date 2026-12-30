@@ -1,15 +1,14 @@
-import { createClip } from "./define.js";
+import { createActionClip } from "./define.js";
 
 /** Head offsets in radii, turn and rebound in degrees and squash ratio. */
 const HEAD = { x: 0.018, y: -0.017, turn: 3.6, rebound: 0.52, squash: 0.012 };
 
 /** Close one lid and protect the other from blinking. */
-const wink = createClip({
+const wink = createActionClip({
   id: "wink",
   duration: 0.48,
   morph: 0.18,
   poster: 0.35,
-  loop: false,
   takeover: 0,
   protectBlink: { until: 1, tail: 0.12 },
   pose(_progress, frame) {

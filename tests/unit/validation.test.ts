@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, expectTypeOf, test } from "vitest";
 
 import {
   createEngine,
@@ -8,21 +8,42 @@ import {
   defineShape,
   defineState,
 } from "../../packages/core/src/index.js";
+import type {
+  ActionOptions,
+  CustomAction,
+  CustomState,
+  MotionPose,
+  Rgb,
+  ShapeOptions,
+  StateOptions,
+} from "../../packages/core/src/index.js";
 import { flat } from "../../packages/core/src/player/index.js";
 import { resolveOptions } from "../../packages/core/src/player/options.js";
 
-test("materials cannot replace a color or change a channel in a shared palette", () => {
-  const custom = defineColor({ body: "#123456", dark: { eyes: "#abcdef" } });
-  for (const color of ["blue", custom, "#123456"] as const) {
-    for (const theme of ["light", "dark"] as const) {
-      const { colors } = resolveOptions({ material: flat, color, theme }).scene;
-      for (const role of ["body", "eyes"] as const) {
-        const rgb = colors[role];
-        expect(Reflect.set(colors, role, rgb)).toBe(false);
-        expect(Reflect.set(rgb, 0, rgb[0])).toBe(false);
-      }
-    }
-  }
+test("custom definitions use the declared flags, callbacks and mutually exclusive shape sources", () => {
+  expectTypeOf({ radius: () => 1, radii: [1] }).not.toMatchTypeOf<ShapeOptions>();
+  expectTypeOf({}).not.toMatchTypeOf<ShapeOptions>();
+  expectTypeOf({ duration: 1 }).not.toMatchTypeOf<ActionOptions | StateOptions>();
+  expectTypeOf<CustomState>().not.toMatchTypeOf<CustomAction>();
+  expectTypeOf<ActionOptions["direction"]>().toEqualTypeOf<"same" | "opposite" | undefined>();
+  expectTypeOf<MotionPose["eye"]>().parameter(0).toEqualTypeOf<"left" | "right" | "both">();
+});
+
+test("palette roles resolve to read-only RGB triples for both themes", () => {
+  const color = defineColor({ body: "#000000", dark: { eyes: "#00ff00" } });
+  const light = resolveOptions({ material: flat, color }).scene.colors;
+  const dark = resolveOptions({ material: flat, color, theme: "dark" }).scene.colors;
+
+  expectTypeOf(light.body).toEqualTypeOf<Rgb>();
+  expectTypeOf(dark.eyes).toEqualTypeOf<readonly [number, number, number]>();
+  expect(light).toEqual({ body: [0, 0, 0], eyes: [1, 1, 1] });
+  expect(dark).toEqual({ body: [0, 0, 0], eyes: [0, 1, 0] });
+});
+
+test("a hex prefix alone does not guarantee six hexadecimal digits", () => {
+  expect(() => defineColor({ body: "#123" })).toThrow(TypeError);
+  expect(() => defineColor({ body: "#123456", dark: { eyes: "#zzzzzz" } })).toThrow(TypeError);
+  expect(() => resolveOptions({ material: flat, color: "#abcdef0" })).toThrow(TypeError);
 });
 
 test("shape profiles need a nonempty array of finite nonnegative radii and some area", () => {

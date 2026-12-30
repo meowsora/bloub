@@ -1,5 +1,5 @@
 import { lerp } from "../math.js";
-import { createClip } from "./define.js";
+import { createActionClip } from "./define.js";
 
 /** Eye target in degrees, widening ratio and extra height and spacing in radii. */
 const GAZE = { yaw: 8, pitch: 6, roll: 1 };
@@ -10,12 +10,11 @@ const RECOIL = { x: -0.148, y: -0.153, turn: -7.8, squash: -0.049, shrink: 0.077
 const SETTLE = { x: 0.015, y: 0.027, turn: 1.1, squash: 0.024 };
 
 /** Recoil immediately and ease back. */
-const startle = createClip({
+const startle = createActionClip({
   id: "startle",
   duration: 0.7,
   morph: 0.29,
   poster: 0.29,
-  loop: false,
   takeover: 0.76,
   protectBlink: { until: 0.62 },
   pose(_progress, frame) {
@@ -28,10 +27,10 @@ const startle = createClip({
     if (frame.expression === "smile") {
       frame.changeEyes((eye) => ({
         ...eye,
-        bend: (eye.bend ?? 0) * (1 - alert),
+        bend: eye.bend * (1 - alert),
         width: eye.width * (1 - EYES.narrow * alert),
         height: eye.height + EYES.height * alert,
-        oval: lerp(eye.oval ?? 0, 1, alert),
+        oval: lerp(eye.oval, 1, alert),
       }));
     } else {
       frame.liftEyes(0.99 * alert, EYES.widen);

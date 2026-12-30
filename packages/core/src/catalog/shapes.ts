@@ -3,15 +3,18 @@ import { pathProfile } from "../geometry/profiles.js";
 import { fitShape } from "../geometry/shape.js";
 import type { FittedShape, ShapeGeometry } from "../geometry/shape.js";
 import { SAMPLE_ANGLES } from "../geometry/silhouette.js";
-import { checkDefinition } from "../validation.js";
-import { DEFAULT_COLOR, resolveColor } from "./colors.js";
+import { DEFAULT_COLOR } from "./colors.js";
 import type { ColorId, ColorValue } from "./colors.js";
 import { contours } from "./contours.js";
 import { createLookup } from "./lookup.js";
 
 type ShapeId = keyof typeof contours;
 
-interface Shape extends FittedShape {
+interface ResolvedShape extends FittedShape {
+  readonly color: ColorValue;
+}
+
+interface Shape extends ResolvedShape {
   readonly id: ShapeId;
   readonly color: ColorId;
 }
@@ -28,20 +31,15 @@ function presetShape(
   let profile: ReturnType<typeof pathProfile> | undefined;
 
   function geometry() {
-    if (!profile) {
-      // Frames and catalog consumers share these samples across all avatars.
-      profile = pathProfile(contours[id], id === "circle");
-      Object.freeze(profile.radii);
-      Object.freeze(profile.safeRadii);
-    }
+    profile ??= pathProfile(contours[id], id === "circle");
     return profile;
   }
 
-  return Object.freeze({
+  return {
     id,
     color,
     faceY,
-    travel: Object.freeze(travel),
+    travel,
     zoom: 1,
     shiftY: 0,
     get radii() {
@@ -50,7 +48,7 @@ function presetShape(
     get safeRadii() {
       return geometry().safeRadii;
     },
-  });
+  };
 }
 
 /** Built-in shapes. Each outline is sampled on first use. */
@@ -73,6 +71,8 @@ const SHAPES: readonly Shape[] = [
 
 /** Resolve built-in IDs without sampling unused contours. */
 const findShape = createLookup(SHAPES);
+/** Presets and custom definitions are already sampled on the rendering grid. */
+const fitted = new WeakMap<ShapeGeometry, ResolvedShape>(SHAPES.map((shape) => [shape, shape]));
 
 type ShapeValue = ShapeId | ShapeGeometry;
 
@@ -84,69 +84,51 @@ type ShapeOptions = Partial<Omit<ShapeGeometry, "radii">> & {
     | { radius(angle: number): number; radii?: never }
   );
 
-interface CustomShape extends FittedShape {
-  readonly color: ColorValue;
+interface CustomShape extends ResolvedShape {
   readonly name: string;
 }
 
-function defineShape(options: ShapeOptions): CustomShape {
-  checkDefinition(
-    options,
-    ["name", "radius", "radii", "color", "zoom", "shiftY", "faceY", "travel", "safeRadii"],
-    "shape",
-  );
-  const {
-    radius,
-    radii,
-    zoom = 1,
-    shiftY = 0,
-    faceY = 0,
-    travel = STANDARD_TRAVEL,
-    safeRadii,
-    color = DEFAULT_COLOR,
-  } = options;
-  if (
-    (radius === undefined) === (radii === undefined) ||
-    (radius !== undefined && typeof radius !== "function") ||
-    (radii !== undefined && !Array.isArray(radii))
-  ) {
-    throw new TypeError("Provide either radii or radius(angle)");
-  }
-  if (!resolveColor(color, "light")) {
-    throw new TypeError("Invalid shape color");
-  }
-  const geometry = fitShape({
-    radii: radius ? SAMPLE_ANGLES.map((angle) => radius(angle)) : radii!,
-    zoom,
-    shiftY,
-    faceY,
-    travel,
-    ...(safeRadii === undefined ? {} : { safeRadii }),
-  });
-  return Object.freeze({
-    ...geometry,
-    radii: Object.freeze([...geometry.radii]),
-    safeRadii: Object.freeze([...geometry.safeRadii]),
-    travel: Object.freeze([...geometry.travel] as const),
+function defineShape({
+  name = "custom",
+  color = DEFAULT_COLOR,
+  radius,
+  radii,
+  zoom = 1,
+  shiftY = 0,
+  ...geometry
+}: ShapeOptions): CustomShape {
+  const shape = {
+    ...fitShape({
+      ...geometry,
+      radii: radius ? SAMPLE_ANGLES.map((angle) => radius(angle)) : radii,
+      zoom,
+      shiftY,
+    }),
     color,
-    name: options.name ?? "custom",
-  });
+    name,
+  };
+  fitted.set(shape, shape);
+  return shape;
 }
 
-/** Resolve a preset or raw geometry without reading player-only color settings. */
-function shapeSource(value: ShapeValue) {
-  const body: (ShapeGeometry & { readonly color?: ColorValue }) | undefined =
-    typeof value === "string" ? findShape(value) : value;
-  if (!body || typeof body !== "object") {
-    throw new TypeError("Invalid shape");
+/** Only raw geometry needs fitting. The headless engine never reads its color. */
+function resolveShape(value: ShapeValue): ResolvedShape {
+  if (typeof value === "string") {
+    return findShape(value);
   }
-  return body;
+  let shape = fitted.get(value);
+  if (!shape) {
+    const source: ShapeGeometry & Pick<ShapeOptions, "color"> = value;
+    shape = {
+      ...fitShape(source),
+      get color() {
+        return source.color ?? DEFAULT_COLOR;
+      },
+    };
+    fitted.set(value, shape);
+  }
+  return shape;
 }
 
-function resolveShape(value: ShapeValue) {
-  const body = shapeSource(value);
-  return { shape: fitShape(body), color: body.color ?? DEFAULT_COLOR };
-}
-
-export { SHAPES, DEFAULT_SHAPE, shapeSource, defineShape, resolveShape };
+export { SHAPES, DEFAULT_SHAPE, defineShape, resolveShape };
 export type { ShapeId, Shape, ShapeValue, ShapeOptions, CustomShape };

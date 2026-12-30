@@ -1,6 +1,6 @@
 import { TAU } from "../constants.js";
 import { ease } from "../math.js";
-import { createClip } from "./define.js";
+import { createStateClip } from "./define.js";
 
 /** Inhale peak as a fraction of the breathing cycle. */
 const INHALE = 0.415;
@@ -12,7 +12,7 @@ const REST = { x: -0.044, turn: -9.5, squash: 0.142 };
 const BREATH = { pitch: 1.5, turn: 1.4, squash: 0.059 };
 
 /** Breathe with closed eyes. Ignore actions until the state changes. */
-const sleep = createClip({
+const sleep = createStateClip({
   id: "sleep",
   duration: 4.4,
   morph: 0.46,

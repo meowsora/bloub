@@ -1,5 +1,5 @@
 import { clamp } from "../math.js";
-import { createClip } from "./define.js";
+import { createActionClip } from "./define.js";
 
 /** Takeoff time and airborne duration as fractions of the gesture. */
 const TAKEOFF = 0.232;
@@ -17,12 +17,11 @@ const PITCH = { rise: 9, land: -3.5 };
 const SQUASH = { coil: 0.119, push: -0.039, stretch: -0.034, land: 0.101, rebound: -0.019 };
 
 /** Jump once with a small rebound. */
-const hop = createClip({
+const hop = createActionClip({
   id: "hop",
   duration: 0.86,
   morph: 0.21,
   poster: 0.47,
-  loop: false,
   takeover: 0.82,
   pose(progress, frame) {
     const coil = frame.bump(0, 0.141, 0.146, 0.305);
@@ -53,7 +52,7 @@ const hop = createClip({
     });
     if (frame.expression === "smile") {
       const bend = SMILE_BEND * frame.bump(0.161, 0.355, 0.55, 0.715);
-      frame.changeEyes((eye) => ({ ...eye, bend: (eye.bend ?? 0) + bend }));
+      frame.changeEyes((eye) => ({ ...eye, bend: eye.bend + bend }));
     }
   },
 });

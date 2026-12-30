@@ -1,60 +1,87 @@
-import { expect, test } from "vitest";
+import { expect, expectTypeOf, test } from "vitest";
 
 import {
+  ACTIONS,
   createEngine,
   defineExpression,
+  defineState,
   EXPRESSIONS,
   expressionAt,
 } from "../../packages/core/src/index.js";
+import type { Expression, EyeShape, HeadGaze } from "../../packages/core/src/index.js";
+
+test("presets expose read-only eyes and gaze", () => {
+  expectTypeOf(EXPRESSIONS).toEqualTypeOf<readonly Expression[]>();
+  expectTypeOf<Expression["eyes"]>().toEqualTypeOf<readonly [EyeShape, EyeShape]>();
+  expectTypeOf<HeadGaze>().toEqualTypeOf<Readonly<HeadGaze>>();
+  expectTypeOf<EyeShape>().toEqualTypeOf<Readonly<EyeShape>>();
+});
 
 test.each(["center", "up", "side"] as const)(
-  "a write through the %s view cannot redirect another avatar",
+  "applying the %s view keeps the preset and its automatic gaze unchanged",
   (view) => {
-    const first = expressionAt(EXPRESSIONS[0]!, view, 32);
-    const second = expressionAt(EXPRESSIONS[1]!, view, 64);
-    const avatar = createEngine({ face: second });
-    const before = avatar.sample(0);
-    const yaw = second.gaze.yaw;
+    const preset = EXPRESSIONS[0]!;
+    const before = structuredClone(preset);
+    const face = expressionAt(preset, view, 32);
 
-    const written = Reflect.set(first.gaze, "yaw", 30);
-
-    expect(expressionAt(EXPRESSIONS[1]!, view, 64).gaze.yaw).toBe(yaw);
-    expect(avatar.sample(0)).toEqual(before);
-    expect(written).toBe(false);
+    expect(face.gaze).not.toEqual(before.gaze);
+    expect(expressionAt(preset, "auto", 32).gaze).toEqual(before.gaze);
+    expect(preset).toEqual(before);
   },
 );
 
-test("the automatic view cannot overwrite a preset's resting gaze", () => {
-  for (const preset of EXPRESSIONS) {
-    const { gaze } = expressionAt(preset, "auto", 32);
-    expect(Reflect.set(gaze, "yaw", gaze.yaw), preset.id).toBe(false);
+test("a derived expression preserves motion through view and size changes", () => {
+  const base = defineExpression({ from: "smile", motion: { durationScale: 2 } });
+  const derived = defineExpression({ from: base, left: { open: 0.5 } });
+  const sized = expressionAt(derived, "side", 32);
+
+  expect(base.eyes[0].open).toBe(1);
+  expect(sized.eyes[0].open).toBe(0.5);
+  expect(sized.eyes[1].open).toBe(1);
+  for (const action of ACTIONS) {
+    expect(action.durationFor(sized)).toBe(action.durationFor(base));
   }
 });
 
-test("the expression catalog protects each preset and both eyes", () => {
-  for (const preset of EXPRESSIONS) {
-    expect(Object.isFrozen(preset), preset.id).toBe(true);
-    expect(Object.isFrozen(preset.gaze), preset.id).toBe(true);
-    expect(Object.isFrozen(preset.eyes), preset.id).toBe(true);
-    for (const eye of preset.eyes) {
-      expect(Object.isFrozen(eye), preset.id).toBe(true);
-    }
-  }
-  expect(Object.isFrozen(EXPRESSIONS)).toBe(true);
+test("raw faces and blink targets resolve missing eye fields before animation", () => {
+  const shape = { width: 0.2, height: 0.3, open: 1, tilt: 0 };
+  const face = defineExpression({
+    from: { gaze: { yaw: 0, pitch: 0, roll: 0 }, gap: 0.5, eyes: [shape, shape] },
+    blink: () => ({ ...shape, height: 0.1 }),
+  });
+  const state = defineState({
+    duration: 1,
+    pose(_, p) {
+      p.close("both", 0.5);
+      for (const eye of p.eyes) {
+        expectTypeOf(eye).toEqualTypeOf<Required<EyeShape>>();
+        expect(eye).toMatchObject({ bend: 0, dy: 0, oval: 0 });
+      }
+    },
+  });
+  const frame = createEngine({ face, state }).sample(0);
+  expect(frame.eyes[0]?.height).toBeCloseTo(0.2);
 });
 
-test("sizing and defining expressions leave caller-owned geometry writable", () => {
-  const face = structuredClone(EXPRESSIONS[0]!);
-  const view = { yaw: 5 };
-  const custom = defineExpression({ from: face, gaze: view });
-  expressionAt(face, "auto", 32);
-  expressionAt(face, view, 32);
+test("an application ID on a plain face does not select a motion profile", () => {
+  const { gaze, gap, eyes } = EXPRESSIONS[0]!;
+  const face = { id: "portrait", gaze, gap, eyes };
+  const plain = { gaze, gap, eyes };
+  expect(expressionAt(face, "center", 32)).toEqual(expressionAt(plain, "center", 32));
+  expect(createEngine({ face }).sample(0)).toEqual(createEngine({ face: plain }).sample(0));
+  for (const action of ACTIONS) {
+    expect(action.durationFor(face)).toBe(action.durationFor(plain));
+  }
+});
 
-  view.yaw = 10;
-  expect(Reflect.set(face.gaze, "yaw", 20)).toBe(true);
-  expect(Reflect.set(face.eyes[0], "width", 1)).toBe(true);
-  expect(Reflect.set(face.eyes, 0, face.eyes[1])).toBe(true);
-  expect(Reflect.set(face, "gap", 1)).toBe(true);
-  expect(custom.gaze.yaw).toBe(5);
-  expect(Reflect.set(custom.gaze, "yaw", 20)).toBe(false);
+test("copying a custom expression keeps its style and resolves replacement eye data", () => {
+  const base = defineExpression({ from: "smile", motion: { durationScale: 2 } });
+  const eye = { width: 0.3, height: 0.4, open: 1, tilt: 0 };
+  const copy = { ...base, eyes: [eye, eye] as const };
+  const face = expressionAt(copy, "center", 32);
+  expect(face.eyes[0]).toMatchObject({ dy: 0, bend: 0, oval: 0 });
+  expect(createEngine({ face: copy }).sample(0, 32).eyes).toHaveLength(2);
+  for (const action of ACTIONS) {
+    expect(action.durationFor(face)).toBe(action.durationFor(base));
+  }
 });

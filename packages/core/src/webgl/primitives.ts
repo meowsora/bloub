@@ -1,5 +1,5 @@
-import { MAX_PATH_POINTS } from "../constants.js";
-import type { Rgb, Transform } from "../drawing.js";
+import { PATH_POINTS } from "../constants.js";
+import type { Frame, Rgb, Transform } from "../drawing.js";
 import type { Point } from "../geometry/silhouette.js";
 import { createProgram } from "./program.js";
 import type { Program } from "./program.js";
@@ -13,7 +13,7 @@ function createPrimitives(gl: WebGL2RenderingContext) {
   if (!vertexArray) {
     throw new Error("Unable to allocate a vertex array");
   }
-  const coordinates = new Float32Array(MAX_PATH_POINTS * 2);
+  const coordinates = new Float32Array(PATH_POINTS * 2);
   let path: Program;
 
   try {
@@ -29,8 +29,8 @@ function createPrimitives(gl: WebGL2RenderingContext) {
     path.dispose();
   }
 
-  function bind() {
-    gl.bindVertexArray(vertexArray);
+  function bind(shared = true) {
+    gl.bindVertexArray(shared ? vertexArray : null);
     gl.enable(gl.BLEND);
     gl.blendEquation(gl.FUNC_ADD);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -66,7 +66,6 @@ function createPrimitives(gl: WebGL2RenderingContext) {
     }
 
     // Limit the distance calculation to the bounding box of this eye.
-    program.use();
     program.set(
       "bounds",
       (left + right) / 2,
@@ -74,20 +73,25 @@ function createPrimitives(gl: WebGL2RenderingContext) {
       (right - left) / 2 + margin,
       (bottom - top) / 2 + margin,
     );
-    // Each point maps to one vec2 in path.frag.ts.
-    const valid =
-      points.length === MAX_PATH_POINTS ? coordinates : coordinates.subarray(0, points.length * 2);
-    program.setArray("points", valid, 2);
-    program.set("count", points.length);
+    program.setArray("points", coordinates, 2);
   }
 
-  function drawPath(points: readonly Point[], color: Rgb, margin: number) {
-    uploadPath(path, points, margin);
+  function drawEyes(
+    eyes: Frame["eyes"],
+    transform: Transform,
+    pixel: number,
+    color: Rgb,
+    margin: number,
+  ) {
+    place(path, transform, pixel);
     path.set("tint", ...color);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    for (const eye of eyes) {
+      uploadPath(path, eye.points, margin);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
   }
 
-  return { bind, dispose, place, drawPath, uploadPath, path };
+  return { bind, dispose, place, drawEyes, uploadPath };
 }
 
 export { createPrimitives };

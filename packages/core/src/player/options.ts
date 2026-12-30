@@ -1,17 +1,9 @@
-import { resolveColor, sameColors } from "../catalog/colors.js";
-import {
-  DEFAULT_EXPRESSION,
-  expressionView,
-  resolveExpression,
-  sameExpression,
-  sameGaze,
-} from "../catalog/expressions.js";
+import { resolveColor } from "../catalog/colors.js";
+import { DEFAULT_EXPRESSION, resolveExpression, resolveGaze } from "../catalog/expressions.js";
 import { DEFAULT_SHAPE, resolveShape } from "../catalog/shapes.js";
 import type { AvatarColors } from "../drawing.js";
-import type { Face } from "../geometry/face.js";
-import type { FittedShape } from "../geometry/shape.js";
-import type { MaterialValue } from "../materials/value.js";
-import type { Clip } from "../states/define.js";
+import type { HeadGaze, ResolvedFace } from "../geometry/face.js";
+import type { StateClip } from "../states/define.js";
 import { DEFAULT_STATE, resolveState } from "../states/index.js";
 import type { StateValue } from "../states/index.js";
 import { checkNumber } from "../validation.js";
@@ -22,21 +14,25 @@ import type { AvatarOptions } from "./types.js";
 /** Default canvas side in CSS pixels. */
 const DEFAULT_SIZE = 320;
 
-interface Scene {
-  readonly state: Clip;
-  /** Preserve the caller's state identity alongside the resolved playback clip. */
+/** Keep the inputs by reference, even when a framework reuses its props object. */
+interface Scene extends Pick<
+  AvatarOptions,
+  "expression" | "view" | "color" | "theme" | "material"
+> {
   readonly targetState: StateValue;
-  readonly shape: FittedShape;
-  readonly face: Face;
-  readonly colors: AvatarColors;
-  readonly material: MaterialValue;
+  readonly sourceShape: AvatarOptions["shape"];
   readonly size: number;
-  readonly paused: boolean;
-  readonly follow: boolean;
+  readonly state: StateClip;
+  readonly shape: ReturnType<typeof resolveShape>;
+  readonly face: ResolvedFace;
+  readonly gaze: HeadGaze;
+  readonly colors: AvatarColors;
 }
 
 interface ResolvedOptions {
   readonly scene: Scene;
+  readonly paused: boolean;
+  readonly follow: boolean;
   readonly level: number | undefined;
   readonly speech: SpeechTiming | undefined;
   readonly onRenderStatus: AvatarOptions["onRenderStatus"];
@@ -48,49 +44,61 @@ function resolveScene(options: AvatarOptions, previous?: Scene): Scene {
     state = DEFAULT_STATE,
     shape = DEFAULT_SHAPE,
     expression = DEFAULT_EXPRESSION,
-    material,
-    theme = "light",
-    color,
-    size = DEFAULT_SIZE,
-    paused = false,
-    follow = false,
     view = "auto",
-  } = options;
-
-  checkNumber(size, "size", Number.MIN_VALUE);
-  const body = resolveShape(shape);
-  const rest = resolveExpression(expression);
-  if (!rest) {
-    throw new TypeError("Invalid expression");
-  }
-  const colors = resolveColor(color ?? body.color, theme);
-  if (!colors) {
-    throw new TypeError("Invalid color");
-  }
-
-  const face = expressionView(rest, view);
-  const sameFace =
-    previous && sameGaze(previous.face.gaze, face.gaze) && sameExpression(previous.face, face);
-  return {
-    state: resolveState(state),
-    targetState: state,
-    shape: body.shape,
-    face: sameFace ? previous.face : face,
+    theme = "light",
     material,
-    colors: previous && sameColors(previous.colors, colors) ? previous.colors : colors,
-    size,
-    paused,
-    follow,
+    size = DEFAULT_SIZE,
+  } = options;
+  const body = previous?.sourceShape === shape ? previous.shape : resolveShape(shape);
+  const color = options.color ?? body.color;
+  const sameFace = previous?.expression === expression;
+  const sameView = sameFace && previous.view === view;
+  const samePalette = previous?.color === color && previous.theme === theme;
+  if (
+    sameView &&
+    samePalette &&
+    previous.shape === body &&
+    previous.targetState === state &&
+    previous.material === material &&
+    previous.size === size
+  ) {
+    return previous;
+  }
+
+  const face = sameFace ? previous.face : resolveExpression(expression);
+  return {
+    targetState: state,
+    sourceShape: shape,
+    expression,
+    view,
+    color,
+    theme,
+    material,
+    size: checkNumber(size, "size", Number.MIN_VALUE),
+    state: resolveState(state),
+    shape: body,
+    face,
+    gaze: sameView ? previous.gaze : resolveGaze(face.gaze, view),
+    colors: samePalette ? previous.colors : resolveColor(color, theme),
   };
 }
 
 function resolveOptions(options: AvatarOptions, previous?: ResolvedOptions): ResolvedOptions {
-  const { level, speech, onRenderStatus, onMaterialError } = options;
+  const {
+    paused = false,
+    follow = false,
+    level,
+    speech,
+    onRenderStatus,
+    onMaterialError,
+  } = options;
   if (level !== undefined) {
     checkNumber(level, "level", 0, 1);
   }
   return {
     scene: resolveScene(options, previous?.scene),
+    paused,
+    follow,
     level,
     speech: speech && resolveSpeech(speech, previous?.speech),
     onRenderStatus,
@@ -98,20 +106,5 @@ function resolveOptions(options: AvatarOptions, previous?: ResolvedOptions): Res
   };
 }
 
-/** A held frame ignores changes to audio, pointer tracking and listeners. */
-function sameHeldFrame(a: Scene, b: Scene) {
-  return (
-    a.paused &&
-    b.paused &&
-    a.state === b.state &&
-    a.targetState === b.targetState &&
-    a.face === b.face &&
-    a.shape === b.shape &&
-    a.colors === b.colors &&
-    a.material === b.material &&
-    a.size === b.size
-  );
-}
-
-export { DEFAULT_SIZE, resolveOptions, sameHeldFrame };
+export { DEFAULT_SIZE, resolveOptions };
 export type { ResolvedOptions, Scene };

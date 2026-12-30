@@ -30,14 +30,9 @@ function BloubBot(props: BloubBotProps) {
     return { class: props.class, style };
   });
 
-  // Read nested stores during tracking, before passing a snapshot to the player.
+  // Track the audio clock inside a store while keeping appearance references stable.
   createEffect(
-    () => {
-      const next = { ...options };
-      next.view = deep(next.view);
-      next.speech = deep(next.speech);
-      return next;
-    },
+    () => ({ ...options, speech: deep(options.speech) }),
     (next) => {
       if (player) {
         player.update(next);

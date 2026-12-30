@@ -1,9 +1,9 @@
-import { MAX_PATH_POINTS } from "../../constants.js";
+import { PATH_POINTS } from "../../constants.js";
 
 const pathDistance: string = /* glsl */ `#version 300 es
 precision highp float;
 
-const int MAX_PATH_POINTS = ${MAX_PATH_POINTS};
+const int PATH_POINTS = ${PATH_POINTS};
 const float ANTIALIAS_HALF_WIDTH = 0.69;
 const float MIN_PIXEL_WIDTH = 1e-6;
 const float MIN_NORMAL_LENGTH = 1e-6;
@@ -11,19 +11,17 @@ const float MIN_EDGE_SQUARED = 1e-12;
 const float MAX_DISTANCE_SQUARED = 1e8;
 
 in vec2 p;
-uniform vec2 points[MAX_PATH_POINTS];
-uniform float count;
+uniform vec2 points[PATH_POINTS];
 uniform vec3 tint;
 out vec4 result;
 
 float distanceToPath(vec2 position, out vec2 normal) {
   bool inside = false;
-  int n = int(count);
-  vec2 a = points[n - 1];
+  vec2 a = points[PATH_POINTS - 1];
   float nearest = MAX_DISTANCE_SQUARED;
   vec2 delta = vec2(0.0);
 
-  for (int i = 0; i < n; i++) {
+  for (int i = 0; i < PATH_POINTS; i++) {
     vec2 b = points[i];
     vec2 edge = b - a;
     vec2 q = position - a;

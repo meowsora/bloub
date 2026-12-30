@@ -1,4 +1,4 @@
-import { createClip } from "./define.js";
+import { createStateClip } from "./define.js";
 
 /** First and second blink durations in seconds. */
 const FIRST_BLINK = 0.172;
@@ -9,7 +9,7 @@ const GAZE = { yaw: -21, sweep: 40, pitch: 24, rise: 3, dip: 6, roll: -3, twist:
 const HEAD = { x: -0.05, travel: 0.094, y: -0.036, turn: -6.2, sweep: 13.4, squash: -0.012 };
 
 /** Look up, letting the eyes lead the head when switching sides. */
-const think = createClip({
+const think = createStateClip({
   id: "think",
   duration: 5.6,
   morph: 0.32,

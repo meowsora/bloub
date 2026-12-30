@@ -1,18 +1,7 @@
-import { MAX_PATH_POINTS, RADIAL_SAMPLES, VIEW_EXTENT } from "../constants.js";
+import { VIEW_EXTENT } from "../constants.js";
 import type { AvatarColors, Frame } from "../drawing.js";
 import { createPrimitives } from "./primitives.js";
 import type { Surface, SurfaceBinding, SurfaceFactory, SurfaceInput } from "./surface.js";
-
-function checkCapacity(frame: Frame) {
-  if (frame.body.radii.length !== RADIAL_SAMPLES) {
-    throw new RangeError("Expected " + RADIAL_SAMPLES + " radii");
-  }
-  for (const eye of frame.eyes) {
-    if (eye.points.length === 0 || eye.points.length > MAX_PATH_POINTS) {
-      throw new RangeError("Expected 1 to " + MAX_PATH_POINTS + " eye points");
-    }
-  }
-}
 
 /** GPU programs are shared. Each instance has its own error listener. */
 interface SharedSurface {
@@ -76,7 +65,6 @@ function createRenderer(gl: WebGL2RenderingContext) {
   }
 
   function draw(frame: Frame, colors: AvatarColors, input: SurfaceInput) {
-    checkCapacity(frame);
     let surface: Surface | undefined;
     try {
       surface = acquire(input);

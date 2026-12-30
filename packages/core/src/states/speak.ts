@@ -1,5 +1,5 @@
 import { lerp } from "../math.js";
-import { createClip } from "./define.js";
+import { createStateClip } from "./define.js";
 
 /** Preview and live blink durations, and the independent live cycle, in seconds. */
 const PREVIEW_BLINK = 0.196;
@@ -15,7 +15,7 @@ const FIRST = { x: 0.032, turn: 1.55, squash: -0.009, scale: 0.017 };
 const SECOND = { x: 0.008, turn: 0.42, squash: -0.005, scale: 0.012 };
 
 /** Two preview phrases give way to the live voice level. */
-const speak = createClip({
+const speak = createStateClip({
   id: "speak",
   duration: 5.2,
   morph: 0.32,

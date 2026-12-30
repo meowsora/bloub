@@ -1,10 +1,10 @@
-import { validEye } from "../catalog/expressions.js";
+import { patchEye } from "../catalog/expressions.js";
 import { TAU } from "../constants.js";
 import type { Stance } from "../geometry/body.js";
 import { blendEyes, eye, eyePair } from "../geometry/face.js";
-import type { EyeShape, Face } from "../geometry/face.js";
+import type { ResolvedEye, ResolvedFace } from "../geometry/face.js";
 import { lerp, pulse } from "../math.js";
-import { checkFields, checkNumber } from "../validation.js";
+import { checkNumber } from "../validation.js";
 import type { Look } from "./gaze.js";
 import type { performanceFor } from "./performance.js";
 
@@ -38,17 +38,13 @@ const LIDS = {
 };
 
 /** Live facial geometry and movement before fitting to a silhouette. */
-interface Pose extends Face {
+interface Pose extends ResolvedFace {
   readonly stance: Stance;
 }
 
-interface Appearance extends Face {
+interface Appearance extends ResolvedFace {
   /** Gesture input from the live behavior before body fitting. */
   readonly stance?: Stance;
-  /** Compute the live loop's foot only for gestures that need to stay planted. */
-  readonly footOffset?: () => number;
-  /** Horizontal sign selected once at the trigger. */
-  readonly direction?: -1 | 1;
   /** Share of the voice signal coming from the real input, from 0 to 1. */
   readonly input?: number;
   /** Idle blink offset in seconds. */
@@ -56,13 +52,21 @@ interface Appearance extends Face {
   /** Test a scheduled blink onset in seconds relative to this sample. */
   readonly suppressBlink?: (onset: number) => boolean;
   /** Style reference before applying gaze, expression and gesture changes. */
-  readonly character: Face;
+  readonly character: ResolvedFace;
   /** Normalized input/output intensity for listen and speak. */
   readonly level?: number | undefined;
   readonly look: Look;
 }
 
-type Movement = Partial<Omit<Stance, "ground">> & { ground?: number | "plant" };
+interface ActionAppearance extends Appearance {
+  readonly stance: Stance;
+  /** Compute the foot only for gestures that stay planted. */
+  readonly footOffset: () => number;
+  /** Horizontal sign selected once at the trigger. */
+  readonly direction: -1 | 1;
+}
+
+type Movement = Partial<Omit<Stance, "ground">> & { ground?: number | (() => number) };
 
 type Closure = "blink" | "wink" | keyof typeof LIDS;
 
@@ -93,16 +97,16 @@ function createPose(
   const displacement = takeover * strength;
   const keep = 1 - displacement;
 
-  /** Numeric ground targets ease back to the live loop. Plant locks the current foot. */
+  /** Numeric targets ease back to the loop. A foot offset locks the current contact point. */
   function move(
     { x = 0, y = 0, turn = 0, squash = 0, scale = 1, ground = base.ground }: Movement,
     groundWeight = appearance.stance ? takeover : 1,
   ) {
-    const planted = ground === "plant";
+    const planted = typeof ground === "function";
     if (planted && progress === 0) {
       return;
     }
-    const offset = planted ? (appearance.footOffset?.() ?? 0) : base.y * keep;
+    const offset = planted ? ground() : base.y * keep;
     frame.stance = {
       x: x * gain + base.x * keep,
       y: y * gain + offset,
@@ -122,7 +126,7 @@ function createPose(
     };
   }
 
-  function changeEyes(change: (shape: EyeShape, index: 0 | 1) => EyeShape) {
+  function changeEyes(change: (shape: ResolvedEye, index: 0 | 1) => ResolvedEye) {
     const { eyes } = frame;
     frame.eyes = [change(eyes[0], 0), change(eyes[1], 1)];
   }
@@ -132,7 +136,7 @@ function createPose(
       if (expression === "smile") {
         return {
           ...shape,
-          bend: (shape.bend ?? 0) * (1 + LIFT.smileBend * amount),
+          bend: shape.bend * (1 + LIFT.smileBend * amount),
           width: shape.width * (1 + LIFT.smileWidth * amount),
         };
       }
@@ -146,11 +150,11 @@ function createPose(
     frame.gap += LIFT.gap * amount;
   }
 
-  function closedEye(shape: EyeShape, index: 0 | 1, mode: Closure): EyeShape {
+  function closedEye(shape: ResolvedEye, index: 0 | 1, mode: Closure): ResolvedEye {
     if (mode === "wink") {
       if (expression === "smile" || expression === "drowsy" || expression === "unsure") {
         const lid = NARROW_WINK[index];
-        return { ...lid, dy: (shape.dy ?? 0) + (lid.dy ?? 0) };
+        return { ...lid, dy: shape.dy + lid.dy };
       }
       return WINK[index];
     }
@@ -158,22 +162,18 @@ function createPose(
       return LIDS[mode];
     }
     if (profile.blink) {
-      const target = profile.blink(shape, index === 0 ? "left" : "right");
-      if (!validEye(target)) {
-        throw new RangeError("Invalid blink target");
-      }
-      return target;
+      return patchEye(profile.blink(shape, index === 0 ? "left" : "right"));
     }
     if (expression === "smile") {
       return {
         ...shape,
         width: shape.width * SMILE_BLINK.scale,
         height: shape.height * SMILE_BLINK.scale,
-        bend: (shape.bend ?? 0) * SMILE_BLINK.bend,
+        bend: shape.bend * SMILE_BLINK.bend,
       };
     }
     if (expression === "drowsy") {
-      return { ...DROWSY, dy: (shape.dy ?? 0) + (DROWSY.dy ?? 0) };
+      return { ...DROWSY, dy: shape.dy + DROWSY.dy };
     }
     return eye(
       Math.max(BLINK.minWidth, shape.width * BLINK.widthScale),
@@ -219,12 +219,6 @@ function createPose(
     stance: base,
     look,
     expression,
-    get direction() {
-      if (appearance.direction === undefined) {
-        throw new TypeError("Only actions have a direction");
-      }
-      return appearance.direction;
-    },
     level: appearance.level,
     input: appearance.input ?? 0,
     idleOffset: appearance.idleOffset ?? 0,
@@ -238,7 +232,6 @@ function createPose(
     shut,
     blink,
     scheduleBlink(timing: { at: number; duration: number }) {
-      checkFields(timing, ["at", "duration"], "blink");
       const blinkDuration = checkNumber(
         timing.duration,
         "blink duration",
@@ -265,4 +258,4 @@ function createPose(
 type Performance = ReturnType<typeof createPose>;
 
 export { createPose };
-export type { Appearance, Performance, Pose };
+export type { ActionAppearance, Appearance, Performance, Pose };

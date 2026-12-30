@@ -6,6 +6,7 @@ import {
   defineAction,
   defineExpression,
   defineShape,
+  defineState,
 } from "../../packages/core/src/index.js";
 
 test("a hop lifts the avatar and returns to the running idle loop", () => {
@@ -39,7 +40,7 @@ test("interrupting a shape transition preserves the visible outline", () => {
   expect(avatar.sample(1).body.radii).toEqual(target.radii);
 });
 
-test("writing to an interrupted shape's outline cannot change later frames", () => {
+test("an interrupted outline is shared while holding the same pose", () => {
   const avatar = createEngine();
   const control = createEngine();
   const small = defineShape({ radii: [0.5] });
@@ -53,11 +54,9 @@ test("writing to an interrupted shape's outline cannot change later frames", () 
     avatar.setShape(target, time);
     control.setShape(target, time);
     const outline = avatar.sample(time).body.radii;
-    const written = Reflect.set(outline, 0, 0);
 
     expect(avatar.sample(time).body.radii).toBe(outline);
     expect(avatar.sample(time + step)).toEqual(control.sample(time + step));
-    expect(written).toBe(false);
   }
 });
 
@@ -96,6 +95,20 @@ test("a running gesture keeps its original duration when the expression changes"
   expect(avatar.sample(1)).toEqual(idle.sample(1));
   avatar.play("hop", 1);
   expect(avatar.sample(2).transform.y).toBeLessThan(idle.sample(2).transform.y);
+});
+
+test("move merges partial offsets and ignores unrelated metadata", () => {
+  const step = { x: 0.1, label: "idle" };
+  const state = defineState({
+    duration: 1,
+    pose(_, p) {
+      p.move(step);
+      p.move({ y: 0.05 });
+    },
+  });
+  const { transform } = createEngine({ state }).sample(0);
+  expect(transform.x).toBeCloseTo(step.x);
+  expect(transform.y).toBeCloseTo(0.05);
 });
 
 test("a custom action keeps its chosen side as the gaze moves", () => {

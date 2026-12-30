@@ -51,7 +51,14 @@ interface Face {
   readonly eyes: readonly [EyeShape, EyeShape];
 }
 
-function eye(width: number, height: number, tilt = 0, bend = 0, dy = 0, oval = 0): EyeShape {
+/** Defaults are filled at the input boundary, before any pose or projection. */
+type ResolvedEye = Required<EyeShape>;
+
+interface ResolvedFace extends Face {
+  readonly eyes: readonly [ResolvedEye, ResolvedEye];
+}
+
+function eye(width: number, height: number, tilt = 0, bend = 0, dy = 0, oval = 0): ResolvedEye {
   return { width, height, tilt, bend, dy, oval, open: 1 };
 }
 
@@ -62,27 +69,27 @@ function eyePair(
   bend = 0,
   dy = 0,
   oval = 0,
-): Face["eyes"] {
+): ResolvedFace["eyes"] {
   return [eye(width, height, tilt, bend, dy, oval), eye(width, height, -tilt, bend, dy, oval)];
 }
 
 function createFace(
   [yaw, pitch, roll]: readonly [number, number, number],
   gap: number,
-  eyes: Face["eyes"],
-): Face {
+  eyes: ResolvedFace["eyes"],
+): ResolvedFace {
   return { gaze: { yaw, pitch, roll }, gap, eyes };
 }
 
-function blendEyes(from: EyeShape, to: EyeShape, t: number): EyeShape {
+function blendEyes(from: ResolvedEye, to: ResolvedEye, t: number): ResolvedEye {
   return {
     width: lerp(from.width, to.width, t),
     height: lerp(from.height, to.height, t),
     tilt: lerp(from.tilt, to.tilt, t),
     open: lerp(from.open, to.open, t),
-    bend: lerp(from.bend ?? 0, to.bend ?? 0, t),
-    oval: lerp(from.oval ?? 0, to.oval ?? 0, t),
-    dy: lerp(from.dy ?? 0, to.dy ?? 0, t),
+    bend: lerp(from.bend, to.bend, t),
+    oval: lerp(from.oval, to.oval, t),
+    dy: lerp(from.dy, to.dy, t),
   };
 }
 
@@ -94,7 +101,7 @@ function blendGaze(from: HeadGaze, to: HeadGaze, t: number): HeadGaze {
   };
 }
 
-function blendFaces(from: Face, to: Face, t: number): Face {
+function blendFaces(from: ResolvedFace, to: ResolvedFace, t: number): ResolvedFace {
   return {
     gaze: blendGaze(from.gaze, to.gaze, t),
     gap: lerp(from.gap, to.gap, t),
@@ -103,12 +110,12 @@ function blendFaces(from: Face, to: Face, t: number): Face {
 }
 
 /** Enlarge the full eye and favor thickness over span on wide lids. */
-function opticalFace(base: Face, size: number): Face {
+function opticalFace(base: ResolvedFace, size: number): ResolvedFace {
   const weight = sizeWeight(size, EYE_MID_SIZE, EYE_SLOPE);
   const gain = weight * EYE_GAIN;
 
-  function adjust(shape: EyeShape): EyeShape {
-    const { width, height, bend = 0 } = shape;
+  function adjust(shape: ResolvedEye): ResolvedEye {
+    const { width, height, bend } = shape;
     const stroke = Math.min(width, height);
     const extra = stroke * weight * STROKE_GAIN * (1 - ease(stroke, THIN_STROKE, FULL_STROKE));
     // The distance between the round caps measures how much horizontal room a lid already uses.
@@ -139,4 +146,4 @@ function opticalFace(base: Face, size: number): Face {
 }
 
 export { eye, eyePair, createFace, blendEyes, blendGaze, blendFaces, opticalFace };
-export type { EyeShape, HeadGaze, Face };
+export type { EyeShape, HeadGaze, Face, ResolvedFace, ResolvedEye };

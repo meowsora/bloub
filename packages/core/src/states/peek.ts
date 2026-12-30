@@ -1,4 +1,4 @@
-import { createClip } from "./define.js";
+import { createActionClip } from "./define.js";
 
 /** Target gaze in degrees. */
 const GAZE = { yaw: 25, curiousYaw: 28, pitch: 16, roll: -3 };
@@ -9,16 +9,15 @@ const EMERGE = { x: 0.179, y: -0.053, turn: 9.4, squash: -0.019 };
 const GROUND = 0.49;
 
 /** Duck and look out. The leading eye opens first. */
-const peek = createClip({
+const peek = createActionClip({
   id: "peek",
   duration: 1.46,
   morph: 0.24,
   poster: 0.48,
-  loop: false,
   direction: "same",
   takeover: 0.66,
   protectBlink: { until: 0.55 },
-  pose(_progress, frame) {
+  pose(_progress, frame, { direction }) {
     const hide = frame.bump(0, 0.19, 0.25, 0.6);
     const emerge = frame.bump(0.235, 0.501, 0.659, 0.98);
     const spin = frame.bump(0.303, 0.551, 0.697, 1);
@@ -26,16 +25,20 @@ const peek = createClip({
     const secondLid = frame.bump(0.061, 0.171, 0.34, 0.477);
     const gaze = frame.bump(0.169, 0.335, 0.692, 0.916);
 
-    const side = frame.direction;
     const curious = frame.expression === "curious";
-    const lead = curious ? 0 : frame.expression === "unsure" ? 1 : Number(side > 0);
+    const lead = curious ? 0 : frame.expression === "unsure" ? 1 : Number(direction > 0);
     frame.shut(firstLid, lead, "peek");
     frame.shut(secondLid, 1 - lead, "peek");
-    frame.aim((curious ? GAZE.curiousYaw : GAZE.yaw) * side, GAZE.pitch, gaze, GAZE.roll * side);
+    frame.aim(
+      (curious ? GAZE.curiousYaw : GAZE.yaw) * direction,
+      GAZE.pitch,
+      gaze,
+      GAZE.roll * direction,
+    );
     frame.move({
-      x: (HIDE.x * hide + EMERGE.x * emerge) * side,
+      x: (HIDE.x * hide + EMERGE.x * emerge) * direction,
       y: HIDE.y * hide + EMERGE.y * emerge,
-      turn: (HIDE.turn * hide + EMERGE.turn * spin) * side,
+      turn: (HIDE.turn * hide + EMERGE.turn * spin) * direction,
       squash: HIDE.squash * hide + EMERGE.squash * emerge,
       scale: 1 - HIDE.shrink * hide,
       ground: GROUND,

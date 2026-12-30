@@ -1,6 +1,6 @@
 # Bloub for React
 
-`BloubBot` renders an animated avatar for an AI agent. It requires React `^19.0.0` and WebGL 2.
+`BloubBot` renders an animated avatar for an AI agent. It requires React `^19.0.0`, WebGL 2, and `OffscreenCanvas`.
 
 ```sh
 pnpm add @meowsora/bloub-react

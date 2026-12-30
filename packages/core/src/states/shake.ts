@@ -1,5 +1,5 @@
 import { pulse } from "../math.js";
-import { createClip } from "./define.js";
+import { createActionClip } from "./define.js";
 
 /** Maximum eye lead as a fraction of the gesture. */
 const GAZE_LEAD = 0.023;
@@ -19,18 +19,17 @@ function swing(progress: number) {
 }
 
 /** Shake the head with the gaze slightly ahead. */
-const shake = createClip({
+const shake = createActionClip({
   id: "shake",
   duration: 0.96,
   morph: 0.27,
   poster: 0.155,
-  loop: false,
   direction: "same",
   takeover: 0.46,
-  pose(progress, frame) {
-    const head = frame.direction * swing(progress);
+  pose(progress, frame, { direction, footOffset }) {
+    const head = direction * swing(progress);
     const lead = GAZE_LEAD * Math.sin(Math.PI * progress);
-    const gaze = frame.direction * swing(progress + lead);
+    const gaze = direction * swing(progress + lead);
     const hold = frame.bump(0, 0.14, 0.77, 1);
 
     frame.aim(
@@ -45,7 +44,7 @@ const shake = createClip({
       x: HEAD.x * head,
       turn: HEAD.turn * head,
       squash: HEAD.squash * hold,
-      ground: "plant",
+      ground: footOffset,
     });
   },
 });

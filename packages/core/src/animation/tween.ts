@@ -15,12 +15,8 @@ function createTween<T>(initial: T, blend: Blend<T>) {
   let startedAt: number | undefined;
   let redirected = false;
 
-  function moving(now: number) {
-    return startedAt !== undefined && now < startedAt + APPEARANCE_DURATION;
-  }
-
   function at(now: number) {
-    if (startedAt === undefined || !moving(now)) {
+    if (startedAt === undefined || now >= startedAt + APPEARANCE_DURATION) {
       return to;
     }
     return blend(from, to, appearanceWeight(now, startedAt, redirected));
@@ -32,8 +28,8 @@ function createTween<T>(initial: T, blend: Blend<T>) {
       return;
     }
 
-    from = now === undefined ? target : at(now);
-    redirected = now !== undefined && moving(now);
+    from = now === undefined ? to : at(now);
+    redirected = from !== to;
     to = target;
     startedAt = now;
   }

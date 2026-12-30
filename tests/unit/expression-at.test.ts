@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, expectTypeOf, test } from "vitest";
 
 import {
   createEngine,
@@ -6,7 +6,7 @@ import {
   EXPRESSIONS,
   expressionAt,
 } from "../../packages/core/src/index.js";
-import type { Expression, EyeShape, Face } from "../../packages/core/src/index.js";
+import type { Expression, EyeShape, Face, HeadGaze } from "../../packages/core/src/index.js";
 
 function eyeFixtures() {
   const values = { width: 0.3, height: 0.4, tilt: 7, open: 0.8, bend: 0.1, dy: 0.03, oval: 0.5 };
@@ -107,38 +107,14 @@ test("a partial view overrides only the requested gaze angle on a class instance
   expect(face.gaze.yaw).toBe(10);
 });
 
-test("view and size adjustments preserve methods on a face subtype", () => {
-  const base = EXPRESSIONS[0]!;
-  class Portrait implements Face {
-    get gaze() {
-      return base.gaze;
-    }
+test("sizing a face returns geometry without unrelated methods", () => {
+  const { gaze, gap, eyes } = EXPRESSIONS[0]!;
+  const face = { gaze, gap, eyes, eyeWidth: () => eyes[0].width };
+  const sized = expressionAt(face, "center", 32);
 
-    get eyes() {
-      return base.eyes;
-    }
-
-    get gap() {
-      return base.gap;
-    }
-
-    get label() {
-      return "portrait";
-    }
-
-    eyeWidth() {
-      return this.eyes[0].width;
-    }
-  }
-
-  const face = new Portrait();
-  for (const view of ["auto", "center", { yaw: 15 }] as const) {
-    const sized = expressionAt(face, view, 32);
-    expect(sized).toBeInstanceOf(Portrait);
-    expect(sized.label).toBe("portrait");
-    expect(sized.eyeWidth()).toBe(sized.eyes[0].width);
-    expect(sized.eyeWidth()).toBeGreaterThan(face.eyeWidth());
-  }
+  expectTypeOf(sized).toEqualTypeOf<Face>();
+  expect(sized).not.toHaveProperty("eyeWidth");
+  expect(sized.eyes[0].width).toBeGreaterThan(face.eyeWidth());
 });
 
 test("a private preset ID survives sizing and playback transitions", () => {
@@ -191,7 +167,8 @@ test("the automatic view keeps the original gaze instance when eyes need adjustm
   const gaze = new Gaze();
   const sized = expressionAt({ ...source, gaze }, "auto", 32);
   expect(sized.gaze).toBe(gaze);
-  expect(sized.gaze.yawDegrees()).toBe(10);
+  expectTypeOf(sized.gaze).toEqualTypeOf<HeadGaze>();
+  expect(sized.gaze.yaw).toBe(gaze.yawDegrees());
 });
 
 test("resolving and sizing a face leave unrelated getters alone", () => {
@@ -217,7 +194,6 @@ test("resolving and sizing a face leave unrelated getters alone", () => {
   expect(defineExpression({ from: face }).eyes[0].width).toBe(left.width);
   const sized = expressionAt(face, { yaw: 15 }, 32);
   expect(reads).toBe(0);
-  expect(sized.details).toBe("custom");
-  expect(sized.eyes[0].details).toBe("left");
-  expect(reads).toBe(2);
+  expect(sized).not.toHaveProperty("details");
+  expect(sized.eyes[0]).not.toHaveProperty("details");
 });

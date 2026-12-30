@@ -1,4 +1,4 @@
-import { createClip } from "./define.js";
+import { createStateClip } from "./define.js";
 
 /** First and second blink durations in seconds. */
 const FIRST_BLINK = 0.157;
@@ -9,7 +9,7 @@ const DRIFT = { x: 0.012, turn: 0.93, yaw: 4.5 };
 const BREATH = { squash: 0.019, pitch: 1.7 };
 
 /** Two slow breathing waves and staggered blinks. */
-const idle = createClip({
+const idle = createStateClip({
   id: "idle",
   duration: 7.6,
   morph: 0.3,

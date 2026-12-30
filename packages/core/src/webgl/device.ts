@@ -21,10 +21,7 @@ type Device = ReturnType<typeof createDevice>;
 
 /** WebGL settings for transparent canvases with shader-based antialiasing. */
 const CONTEXT_ATTRIBUTES: WebGLContextAttributes = {
-  alpha: true,
-  premultipliedAlpha: true,
   depth: false,
-  stencil: false,
   antialias: false,
 };
 
@@ -214,26 +211,11 @@ function createDevice(gl: WebGL2RenderingContext, onRelease?: () => void) {
   return { connect, releaseIfIdle };
 }
 
-// Older browsers lack one of these, whatever their types say.
-function supportsTransfer(doc: Document): boolean {
-  const output = doc.createElement("canvas").getContext("bitmaprenderer");
-
-  return (
-    window.OffscreenCanvas?.prototype.transferToImageBitmap !== undefined &&
-    output?.transferFromImageBitmap !== undefined
-  );
-}
-
 function openSharedDevice(doc: Document): Device | undefined {
   const existing = sharedDevices.get(doc);
 
   if (existing) {
     return existing;
-  }
-
-  // Check the whole path first. Once a canvas has a context, it cannot switch to another type.
-  if (!supportsTransfer(doc)) {
-    return undefined;
   }
 
   const gl = new OffscreenCanvas(1, 1).getContext("webgl2", CONTEXT_ATTRIBUTES);
@@ -252,50 +234,26 @@ function openSharedDevice(doc: Document): Device | undefined {
   return device;
 }
 
-/** Draw through the shared device, so that a page can show more avatars than the browser allows contexts. */
-function connectShared(
-  canvas: HTMLCanvasElement,
-  listener: DeviceListener,
-): DeviceConnection | undefined {
-  const device = openSharedDevice(canvas.ownerDocument);
-  if (!device) {
-    return undefined;
-  }
-
-  try {
-    const output = canvas.getContext("bitmaprenderer");
-    return output ? device.connect(canvas, output, listener) : undefined;
-  } finally {
-    // A blocked bitmap context or a canvas already bound to WebGL leaves no subscriber.
-    device.releaseIfIdle();
-  }
-}
-
-/** Draw straight into the canvas with its own context. */
-function connectDirect(
-  canvas: HTMLCanvasElement,
-  listener: DeviceListener,
-): DeviceConnection | undefined {
-  const gl = canvas.getContext("webgl2", { ...CONTEXT_ATTRIBUTES, preserveDrawingBuffer: true });
-
-  // The context outlives the device, since frameworks may mount the same canvas again.
-  return gl ? createDevice(gl).connect(canvas, null, listener) : undefined;
-}
-
-/** Connect a canvas to WebGL 2. Returns undefined if it is not available. */
+/** Share a device per document when the canvas can accept bitmaps. */
 function connectDevice(
   canvas: HTMLCanvasElement,
   listener: DeviceListener,
 ): DeviceConnection | undefined {
-  let connection: DeviceConnection | undefined;
-
-  try {
-    connection = connectShared(canvas, listener);
-  } catch {
-    // Some environments expose the transfer API but block its context.
+  const device = openSharedDevice(canvas.ownerDocument);
+  if (device) {
+    try {
+      const output = canvas.getContext("bitmaprenderer");
+      if (output) {
+        return device.connect(canvas, output, listener);
+      }
+    } finally {
+      // A canvas already bound to another context leaves no subscriber.
+      device.releaseIfIdle();
+    }
   }
 
-  return connection ?? connectDirect(canvas, listener);
+  const gl = canvas.getContext("webgl2", { ...CONTEXT_ATTRIBUTES, preserveDrawingBuffer: true });
+  return gl ? createDevice(gl).connect(canvas, null, listener) : undefined;
 }
 
 export { connectDevice };

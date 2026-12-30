@@ -19,19 +19,7 @@ interface ShapeGeometry {
 
 type FittedShape = Required<ShapeGeometry>;
 
-/** Normalize each immutable shape only once, including fully sampled presets. */
-const fittedShapes = new WeakMap<ShapeGeometry, FittedShape>();
-/** Share one read-only outline per cached shape without exposing the fitting buffers. */
-const outlines = new WeakMap<FittedShape, readonly number[]>();
-
-function frameRadii(shape: FittedShape) {
-  return outlines.get(shape) ?? shape.radii;
-}
-
 function validateRadii(name: string, values: readonly number[]) {
-  if (!Array.isArray(values)) {
-    throw new TypeError("Expected an array for " + name);
-  }
   if (values.length === 0) {
     throw new RangeError(`${name} must contain at least one radius`);
   }
@@ -43,18 +31,10 @@ function validateRadii(name: string, values: readonly number[]) {
 }
 
 function fitShape(shape: ShapeGeometry): FittedShape {
-  const cached = fittedShapes.get(shape);
-  if (cached) {
-    return cached;
-  }
-
   const { radii, safeRadii, zoom, shiftY, faceY = 0, travel = STANDARD_TRAVEL } = shape;
   validateRadii("radii", radii);
   if (safeRadii !== undefined) {
     validateRadii("safeRadii", safeRadii);
-  }
-  if (!Array.isArray(travel) || travel.length !== 2) {
-    throw new TypeError("Expected a travel pair");
   }
   if (![zoom, shiftY, faceY, travel[0], travel[1]].every(Number.isFinite)) {
     throw new RangeError("Shape zoom, shiftY, faceY and travel must be finite");
@@ -63,22 +43,11 @@ function fitShape(shape: ShapeGeometry): FittedShape {
   if (zoom <= 0) {
     throw new RangeError("Shape must have positive zoom");
   }
-  const fitted = { ...radialProfile(radii, safeRadii), zoom, shiftY, faceY, travel };
-  const outline =
-    radii.length === fitted.radii.length && Object.isFrozen(radii)
-      ? radii
-      : Object.freeze([...fitted.radii]);
-  outlines.set(fitted, outline);
-  fittedShapes.set(shape, fitted);
-  return fitted;
+  return { ...radialProfile(radii, safeRadii), zoom, shiftY, faceY, travel: [...travel] };
 }
 
 function blendShapes(from: FittedShape, to: FittedShape, t: number): FittedShape {
   if (from === to || t === 0) {
-    // An interrupted transition can retain an intermediate blend as its starting shape.
-    if (!outlines.has(from)) {
-      outlines.set(from, Object.freeze([...from.radii]));
-    }
     return from;
   }
   if (t === 1) {
@@ -95,5 +64,5 @@ function blendShapes(from: FittedShape, to: FittedShape, t: number): FittedShape
   };
 }
 
-export { fitShape, blendShapes, frameRadii };
+export { fitShape, blendShapes };
 export type { ShapeGeometry, FittedShape };

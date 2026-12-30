@@ -1,6 +1,7 @@
+import { PATH_POINTS } from "../constants.js";
 import { clamp } from "../math.js";
 import { sampleCubics } from "./curves.js";
-import type { EyeShape } from "./face.js";
+import type { ResolvedEye } from "./face.js";
 import type { Point } from "./silhouette.js";
 
 interface Outline {
@@ -23,8 +24,8 @@ const ELLIPSE_THRESHOLD = 0.999;
 const MAX_RISE_RATIO = 0.91;
 const CURVATURE_LIMIT = 2.15;
 
-/** Samples per eye curve. All eight curves together must fit MAX_PATH_POINTS. */
-const STEPS_PER_SEGMENT = 10;
+/** Samples per curve. Both outlines consist of eight cubic segments. */
+const STEPS_PER_SEGMENT = PATH_POINTS / 8;
 /** Bézier handle length for a 90° arc of a unit circle. */
 const QUARTER = (4 / 3) * Math.tan(Math.PI / 8);
 /** Bézier handle length for a 45° arc of a unit circle. */
@@ -48,7 +49,7 @@ function ellipse(rx: number, ry: number): Point[] {
 }
 
 /** Trace the two offsets of a circular midline, with a round cap at each end. */
-function eyeCurve({ width, height, bend = 0, oval = 0 }: EyeShape): Point[] {
+function eyeCurve({ width, height, bend, oval }: ResolvedEye): Point[] {
   if (Math.abs(width - height) < ROUND_EPSILON || oval > ELLIPSE_THRESHOLD) {
     return ellipse(width / 2, height / 2);
   }
@@ -106,8 +107,8 @@ function eyeCurve({ width, height, bend = 0, oval = 0 }: EyeShape): Point[] {
 }
 
 /** Optical sizing creates new objects. Only the four curve parameters affect the outline. */
-function eyeOutline(eye: EyeShape): readonly Point[] {
-  const { width, height, bend = 0, oval = 0 } = eye;
+function eyeOutline(eye: ResolvedEye): readonly Point[] {
+  const { width, height, bend, oval } = eye;
   for (const cached of outlines) {
     if (
       cached.width === width &&

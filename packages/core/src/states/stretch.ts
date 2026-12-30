@@ -1,4 +1,4 @@
-import { createClip } from "./define.js";
+import { createActionClip } from "./define.js";
 
 /** Upward gaze and extra drowsy dip in degrees. */
 const PITCH = { lift: 11, dip: -7 };
@@ -9,15 +9,14 @@ const TURN = { coil: 2.3, bend: -8.6, sigh: 1.8 };
 const SQUASH = { coil: 0.071, reach: -0.124, sigh: 0.043 };
 
 /** Rise slowly with eyes closed, then settle. */
-const stretch = createClip({
+const stretch = createActionClip({
   id: "stretch",
   duration: 1.96,
   morph: 0.28,
   poster: 0.53,
-  loop: false,
   takeover: 0.86,
   protectBlink: { until: 0.83 },
-  pose(_progress, frame) {
+  pose(_progress, frame, { footOffset }) {
     const coil = frame.bump(0, 0.135, 0.135, 0.311);
     const reach = frame.bump(0.148, 0.442, 0.572, 0.827);
     const bend = frame.bump(0.307, 0.583, 0.616, 0.88);
@@ -33,7 +32,7 @@ const stretch = createClip({
       x: LEAN * bend,
       turn: TURN.coil * coil + TURN.bend * bend + TURN.sigh * sigh,
       squash: SQUASH.coil * coil + SQUASH.reach * reach + SQUASH.sigh * sigh,
-      ground: "plant",
+      ground: footOffset,
     });
   },
 });

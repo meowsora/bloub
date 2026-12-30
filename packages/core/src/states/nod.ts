@@ -1,4 +1,4 @@
-import { createClip } from "./define.js";
+import { createActionClip } from "./define.js";
 
 /** Gaze pitch offsets and extra smiling head turn in degrees. */
 const PITCH = { anticipation: 4, dip: -22, settle: 3 };
@@ -7,15 +7,14 @@ const SMILE_TURN = 2.1;
 const SQUASH = { dip: 0.114, focus: 0.013, anticipation: -0.013, settle: -0.019 };
 
 /** One grounded dip with the eyes leading the head. */
-const nod = createClip({
+const nod = createActionClip({
   id: "nod",
   duration: 0.62,
   morph: 0.235,
   handoffLimit: 0.48,
   poster: 0.38,
-  loop: false,
   takeover: 0.12,
-  pose(_progress, frame) {
+  pose(_progress, frame, { footOffset }) {
     const dip = frame.bump(0.083, 0.351, 0.412, 0.79);
     const gazeDip = frame.bump(0.016, 0.32, 0.37, 0.74);
     const anticipation = frame.bump(0, 0.105, 0.105, 0.21);
@@ -36,7 +35,7 @@ const nod = createClip({
     }
     const squash =
       SQUASH.dip * dip + focusDip + SQUASH.anticipation * anticipation + SQUASH.settle * settle;
-    frame.move({ turn, squash, ground: "plant" });
+    frame.move({ turn, squash, ground: footOffset });
   },
 });
 

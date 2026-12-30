@@ -1,14 +1,35 @@
-import { expect, test } from "vitest";
+import { expect, expectTypeOf, test } from "vitest";
 
-import { VIEW_EXTENT } from "../../packages/core/src/constants.js";
+import { contours } from "../../packages/core/src/catalog/contours.js";
+import { PATH_POINTS, RADIAL_SAMPLES, VIEW_EXTENT } from "../../packages/core/src/constants.js";
+import { pathControls } from "../../packages/core/src/geometry/path.js";
 import { radiusAt, SAMPLE_ANGLES } from "../../packages/core/src/geometry/silhouette.js";
-import { createEngine, defineShape, SHAPES } from "../../packages/core/src/index.js";
+import { createEngine, defineShape, EXPRESSIONS, SHAPES } from "../../packages/core/src/index.js";
 
-test("preset eye travel cannot be edited or replaced through the catalog", () => {
+test("all preset paths consist of closed cubic segments", () => {
+  for (const [id, path] of Object.entries(contours)) {
+    const controls = pathControls(path);
+    expect(
+      controls.every(({ x, y }) => Number.isFinite(x) && Number.isFinite(y)),
+      id,
+    ).toBe(true);
+    expect(controls.at(-1), id).toEqual(controls[0]);
+    expect(controls.length, id).toBe(1 + 3 * path.split("C").slice(1).length);
+  }
+});
+
+test("every preset fits the shader buffers without resizing", () => {
   for (const shape of SHAPES) {
-    expect(Reflect.set(shape.travel, 0, shape.travel[0]), shape.id).toBe(false);
-    expect(Reflect.set(shape.travel, 1, shape.travel[1]), shape.id).toBe(false);
-    expect(Reflect.set(shape, "travel", shape.travel), shape.id).toBe(false);
+    expect(shape.radii, shape.id).toHaveLength(RADIAL_SAMPLES);
+    expect(shape.safeRadii, shape.id).toHaveLength(RADIAL_SAMPLES);
+    expectTypeOf(shape.travel).toEqualTypeOf<readonly [number, number]>();
+  }
+  for (const face of EXPRESSIONS) {
+    const frame = createEngine({ face }).sample(0, 32);
+    expect(frame.eyes, face.id).toHaveLength(2);
+    for (const eye of frame.eyes) {
+      expect(eye.points, face.id).toHaveLength(PATH_POINTS);
+    }
   }
 });
 
@@ -18,7 +39,6 @@ test("custom eye travel stays independent of the caller's pair", () => {
 
   travel[0] = 0;
   expect(shape.travel).toEqual([0.4, 0.5]);
-  expect(Object.isFrozen(shape.travel)).toBe(true);
 });
 
 test("the last radius interpolates back to the first across the angular seam", () => {
@@ -77,25 +97,25 @@ test("optical sizing enlarges the eyes of small avatars without changing the bod
   expect(icon.eyes[0]!.width).toBeGreaterThan(full.eyes[0]!.width);
 });
 
-test("a sampled frame cannot overwrite another avatar's cached outline", () => {
+test("avatars share the preset outline directly", () => {
   const circle = SHAPES.find((shape) => shape.id === "circle")!;
   const first = createEngine({ shape: circle });
   const second = createEngine({ shape: circle });
   const { radii } = first.sample(0).body;
 
   expect(radii).toBe(second.sample(0).body.radii);
-  expect(Reflect.set(radii, 0, radii[0])).toBe(false);
-  expect(Reflect.set(circle.safeRadii, 0, circle.safeRadii[0])).toBe(false);
+  expect(radii).toBe(circle.radii);
+  expectTypeOf(radii).toEqualTypeOf<readonly number[]>();
 });
 
-test("sampling keeps custom definitions read-only and leaves caller-owned arrays alone", () => {
+test("sampling reuses the custom outline and keeps the source samples independent", () => {
   const radii = SAMPLE_ANGLES.map(() => 1);
   const custom = defineShape({ radii });
   const engine = createEngine({ shape: custom });
 
   expect(engine.sample(0).body.radii).toBe(custom.radii);
-  expect(Object.isFrozen(custom.radii)).toBe(true);
-  expect(Object.isFrozen(radii)).toBe(false);
+  radii[0] = 0;
+  expect(custom.radii[0]).toBe(1);
 });
 
 test.each([1, SAMPLE_ANGLES.length])(
@@ -107,26 +127,32 @@ test.each([1, SAMPLE_ANGLES.length])(
     const second = createEngine({ shape });
     const outline = first.sample(0).body.radii;
 
-    expect(Reflect.set(outline, 0, 0)).toBe(false);
+    expectTypeOf(outline).toEqualTypeOf<readonly number[]>();
     const other = second.sample(0);
     expect(other.body.radii).toBe(outline);
     expect(other.eyes).toHaveLength(2);
     expect(outline).toHaveLength(SAMPLE_ANGLES.length);
     expect(outline[0]).toBe(1);
     expect(radii[0]).toBe(1);
-    expect(Object.isFrozen(radii)).toBe(false);
   },
 );
 
-test("frozen short outlines still use the full sample grid", () => {
-  const shape = { radii: Object.freeze([1]), zoom: 1, shiftY: 0 };
-  const outline = createEngine({ shape }).sample(0).body.radii;
-
-  expect(outline).toHaveLength(SAMPLE_ANGLES.length);
-  expect(Object.isFrozen(outline)).toBe(true);
+test("a radius callback samples the full grid exactly once", () => {
+  const angles: number[] = [];
+  const shape = defineShape({
+    radius(angle) {
+      angles.push(angle);
+      return 1;
+    },
+  });
+  const engine = createEngine({ shape });
+  engine.sample(0);
+  engine.sample(1);
+  expect(angles).toEqual(SAMPLE_ANGLES);
+  expect(shape.radii).toHaveLength(RADIAL_SAMPLES);
 });
 
-test("fitting snapshots full-length body and clearance arrays without freezing them", () => {
+test("fitting snapshots full-length body and clearance arrays", () => {
   const radii = SAMPLE_ANGLES.map(() => 1);
   const safeRadii = SAMPLE_ANGLES.map(() => 0.8);
   const shape = { radii, safeRadii, zoom: 1, shiftY: 0 };

@@ -1,4 +1,4 @@
-import type { Clip } from "../states/define.js";
+import type { StateClip } from "../states/define.js";
 import type { Appearance } from "../states/poses.js";
 import { createEnvelope } from "./envelope.js";
 
@@ -6,7 +6,7 @@ import { createEnvelope } from "./envelope.js";
 const TIME_EPSILON = 1e-9;
 
 /** Each loop keeps its voice and skipped blinks while fading out. */
-function createLoop(state: Clip, startedAt: number, idleOffset: number, level?: number) {
+function createLoop(state: StateClip, startedAt: number, idleOffset: number, level?: number) {
   const morphEnd = startedAt + state.morph;
   const envelope = createEnvelope(startedAt, state.id === "speak", level);
   let guards: { from: number; until: number }[] = [];

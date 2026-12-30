@@ -10,7 +10,7 @@
 | view       | A [gaze preset](/docs/gaze/) or partial `{ yaw, pitch, roll }` in degrees       |
 | size       | Positive, finite side length in CSS pixels                                      |
 
-The result preserves the expression style and adjusts the gaze, eye dimensions and spacing.
+The result preserves the expression style and adjusts the gaze, eye dimensions and spacing. Presets return an `Expression`, and definitions from `defineExpression` return a `CustomExpression`. For a plain `Face`, the result contains only face geometry. Extra properties and methods are omitted.
 
 ## Optical sizing [#sizing]
 

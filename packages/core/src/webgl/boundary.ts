@@ -2,7 +2,7 @@ import type { Primitives } from "./primitives.js";
 
 /** Reset the state used by the shared renderer without synchronous GL queries. */
 function createBoundary(gl: WebGL2RenderingContext, primitives: Primitives) {
-  function target() {
+  function target(shared?: boolean) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     gl.enable(gl.DITHER);
@@ -17,13 +17,12 @@ function createBoundary(gl: WebGL2RenderingContext, primitives: Primitives) {
     gl.clearColor(0, 0, 0, 0);
     gl.drawBuffers([gl.BACK]);
     gl.readBuffer(gl.BACK);
-    primitives.bind();
+    primitives.bind(shared);
   }
 
-  function reset() {
-    target();
+  function reset(shared: boolean) {
+    target(shared);
     gl.useProgram(null);
-    gl.bindVertexArray(null);
     gl.bindBuffer(gl.ARRAY_BUFFER, null);
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
     gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null);
@@ -49,12 +48,11 @@ function createBoundary(gl: WebGL2RenderingContext, primitives: Primitives) {
   }
 
   function run<T>(callback: () => T): T {
-    reset();
+    reset(false);
     try {
       return callback();
     } finally {
-      reset();
-      primitives.bind();
+      reset(true);
     }
   }
   return { run, target };

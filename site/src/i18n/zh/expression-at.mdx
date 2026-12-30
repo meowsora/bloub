@@ -10,7 +10,7 @@
 | view       | [视线预设](/zh/docs/gaze/)或部分 `{ yaw, pitch, roll }`，单位为度 |
 | size       | 边长，单位为 CSS 像素，必须为有限正数                             |
 
-返回结果保留表情风格，并调整视线、眼睛尺寸和眼距。
+返回结果保留表情风格，并调整视线、眼睛尺寸和眼距。传入预设时返回 `Expression`，传入 `defineExpression` 创建的表情时返回 `CustomExpression`。传入普通 `Face` 时只返回面部几何数据，不保留额外属性和方法。
 
 ## 尺寸校正 [#sizing]
 

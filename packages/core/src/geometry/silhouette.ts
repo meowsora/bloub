@@ -26,12 +26,6 @@ function radiusAt(radii: readonly number[], angle: number): number {
 }
 
 function blendRadii(from: readonly number[], to: readonly number[], t: number): readonly number[] {
-  if (from === to || t === 0) {
-    return from;
-  }
-  if (t === 1) {
-    return to;
-  }
   return to.map((radius, i) => lerp(from[i]!, radius, t));
 }
 

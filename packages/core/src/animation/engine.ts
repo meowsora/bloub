@@ -1,15 +1,14 @@
 import { DEFAULT_EXPRESSION, resolveExpression } from "../catalog/expressions.js";
 import type { ExpressionValue } from "../catalog/expressions.js";
-import { DEFAULT_SHAPE, shapeSource } from "../catalog/shapes.js";
+import { DEFAULT_SHAPE, resolveShape } from "../catalog/shapes.js";
 import type { ShapeValue } from "../catalog/shapes.js";
 import type { Frame } from "../drawing.js";
-import { fitShape } from "../geometry/shape.js";
 import type { ActionDirection } from "../states/define.js";
 import { NATURAL_LOOK } from "../states/gaze.js";
 import type { Look } from "../states/gaze.js";
 import { DEFAULT_STATE, resolveAction, resolveState } from "../states/index.js";
 import type { ActionValue, StateValue } from "../states/index.js";
-import { checkFields, checkNumber } from "../validation.js";
+import { checkNumber } from "../validation.js";
 import { createPlaybackEngine } from "./playback.js";
 
 interface EngineOptions {
@@ -39,27 +38,17 @@ interface AvatarEngine {
   sample(now: number, size?: number): Frame;
 }
 
-function checkFace(value: ExpressionValue) {
-  const face = resolveExpression(value);
-  if (!face) {
-    throw new TypeError("Expected an expression ID or a face with gaze, gap and two eyes");
-  }
-  return face;
-}
-
-function createEngine(options: EngineOptions = {}): AvatarEngine {
-  checkFields(options, ["state", "face", "shape", "now"], "engine");
-  const {
-    state = DEFAULT_STATE,
-    shape = DEFAULT_SHAPE,
-    face = DEFAULT_EXPRESSION,
-    now = 0,
-  } = options;
+function createEngine({
+  state = DEFAULT_STATE,
+  shape = DEFAULT_SHAPE,
+  face = DEFAULT_EXPRESSION,
+  now = 0,
+}: EngineOptions = {}): AvatarEngine {
   let sampledAt = checkNumber(now, "time");
   const engine = createPlaybackEngine({
     state: resolveState(state),
-    face: checkFace(face),
-    shape: fitShape(shapeSource(shape)),
+    face: resolveExpression(face),
+    shape: resolveShape(shape),
     now,
   });
 
@@ -69,13 +58,11 @@ function createEngine(options: EngineOptions = {}): AvatarEngine {
     setState: (value, time) =>
       engine.setState(resolveState(value), checkNumber(time, "time"), level),
     play(id, time, direction) {
-      engine.play(resolveAction(id, direction), checkNumber(time, "time"), direction);
+      engine.play(resolveAction(id), checkNumber(time, "time"), direction);
     },
-    setShape: (value, time) =>
-      engine.setShape(fitShape(shapeSource(value)), checkNumber(time, "time")),
-    setFace: (value, time) => engine.setFace(checkFace(value), checkNumber(time, "time")),
+    setShape: (value, time) => engine.setShape(resolveShape(value), checkNumber(time, "time")),
+    setFace: (value, time) => engine.setFace(resolveExpression(value), checkNumber(time, "time")),
     setLook(fields = {}) {
-      checkFields(fields, Object.keys(NATURAL_LOOK), "look");
       const look = { ...NATURAL_LOOK, ...fields };
       checkNumber(look.yaw, "yaw");
       checkNumber(look.pitch, "pitch");

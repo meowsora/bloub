@@ -40,11 +40,12 @@ Each module in `src/` may import directly from the dependencies listed below.
 
 ## From options to a frame
 
-1. `catalog/` resolves colors, shapes and expressions. Built-in IDs use indexed lookups.
-   Custom definitions carry their own data and style. A display name never registers an ID.
+1. `catalog/` resolves colors, shapes and expressions. TypeScript checks IDs, callbacks,
+   mutually exclusive inputs and read-only data. Runtime checks cover numeric ranges,
+   color syntax and timing. Custom definitions carry their own data and style.
 2. `states/define.ts` wraps continuous loops and clamps one-shot gestures. State posters are
    offsets in seconds. For gestures, `posterFor(face)` uses the same timing as `durationFor(face)`.
-3. `animation/engine.ts` validates headless input. It and `player/sampler.ts` feed resolved
+3. `animation/engine.ts` and `player/sampler.ts` feed resolved
    values to `animation/playback.ts`, which blends the loop and expression before applying a
    gesture. Each gesture keeps the direction, style and duration chosen at its trigger.
 4. `animation/snapshot.ts` blends poses and fits the result to the current silhouette once.
@@ -88,9 +89,12 @@ All frame coordinates must be finite. Colors, time and pointer contact travel se
 
 - Lengths use the reference circle's radius. Positive x points right and positive y points down.
   Gaze and eye tilt use degrees. `transform.roll` is clockwise in radians.
-- Each outline has `RADIAL_SAMPLES` (512) radii, clockwise from positive x. Each eye path has
-  at most `MAX_PATH_POINTS` (80) points. Reject invalid counts before uploading them. Use
-  `constants.ts` to supply matching GLSL capacities and `TAU`.
+- Each outline has `RADIAL_SAMPLES` (512) radii, clockwise from positive x. Each eye uses
+  eight cubic curves sampled at `PATH_POINTS` (80) points in total. Geometry and GLSL share
+  the same constants. Preset tests verify the buffer sizes.
+- Treat shared outlines, palettes and expressions as read-only. Raw geometry is sampled
+  once per object. Create a new object to change it. Resolve optional eye fields before
+  blending, posing or projecting a face.
 - Normalize the visible and clearance profiles on the same angular grid. Reject empty,
   negative or non-finite radii and nonpositive zoom. The resampled body must keep at least
   one positive radius. Default `faceY` and `travel` independently. Derive clearance only
@@ -104,9 +108,9 @@ All frame coordinates must be finite. Colors, time and pointer contact travel se
 
 ## Player lifecycle
 
-`player/options.ts` resolves a full replacement on each update. TypeScript requires a material
-object and checks option types. The player checks numeric ranges and reuses equivalent colors
-and faces. A paused player compares materials by reference.
+`player/options.ts` treats each update as a full replacement. It compares object inputs by
+reference and reuses the scene across audio, pointer, pause and listener updates. Changing
+only `view` redirects the gaze without restarting the expression transition.
 
 `player/mount.ts` owns the pointer, observers and device connection. `scheduler.ts` shares
 one display callback across mounts. Each tick uses one scene, including its listeners.
@@ -143,8 +147,9 @@ The player draws the scene's material directly. A creation or draw failure stops
 and reports `error`. Update the material or call `replay()` to retry. `onMaterialError`
 identifies the material and phase, including failures during cleanup.
 
-`webgl/device.ts` shares an offscreen WebGL 2 device per document when bitmap transfer is
-available. It can also render directly into a canvas. Each connection owns one material
+`webgl/device.ts` uses `OffscreenCanvas` to share one WebGL 2 device per document. If a
+bitmap or offscreen context is unavailable, it requests WebGL 2 directly on the canvas.
+Each connection owns one material
 instance. Parameter changes reuse it. Replay and factory changes start a new instance.
 `webgl/renderer.ts` shares programs by factory until the last instance is released.
 Context loss discards GPU resources and instances. Restoration redraws the current scene.

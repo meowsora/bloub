@@ -12,6 +12,8 @@ See [Component props](/docs/props/) for canvas styling and refs.
 
 `@meowsora/bloub-core/player` exports the default side length as `DEFAULT_SIZE`.
 
+The player compares objects by reference. Reuse the same `shape`, `expression`, `view`, `color` and `material` objects across renders. Pass a new object when you want to change one.
+
 | Option                           | Type            | Default     | Description                                |
 | -------------------------------- | --------------- | ----------- | ------------------------------------------ |
 | [shape](/docs/shapes/)           | ShapeValue      | circle      | Preset or custom outline                   |

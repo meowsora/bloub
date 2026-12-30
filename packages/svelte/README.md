@@ -1,6 +1,6 @@
 # Bloub for Svelte
 
-`BloubBot` renders an animated avatar for an AI agent. It requires Svelte `^5.56.4` and WebGL 2.
+`BloubBot` renders an animated avatar for an AI agent. It requires Svelte `^5.56.4`, WebGL 2, and `OffscreenCanvas`.
 
 ```sh
 pnpm add @meowsora/bloub-svelte

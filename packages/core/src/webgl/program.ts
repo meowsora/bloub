@@ -1,9 +1,13 @@
 /** Set uniforms by name. The number of values selects a float, vec2, vec3 or vec4. */
-type SetUniform = (name: string, ...values: readonly number[]) => void;
+type Uniform =
+  | [number]
+  | [number, number]
+  | [number, number, number]
+  | [number, number, number, number];
 
 interface Program {
   use(): void;
-  set: SetUniform;
+  set(name: string, ...values: Uniform): void;
   setInt(name: string, value: number): void;
   setArray(name: string, values: readonly number[] | Float32Array, components: 2 | 4): void;
   dispose(): void;
@@ -74,22 +78,17 @@ function createProgram(gl: WebGL2RenderingContext, vertex: string, fragment: str
     return location;
   }
 
-  function set(name: string, ...values: readonly number[]) {
+  function set(name: string, ...values: Uniform) {
     const location = locate(name);
-    const [x = 0, y = 0, z = 0, w = 0] = values;
-
     switch (values.length) {
       case 1:
-        gl.uniform1f(location, x);
-        break;
+        return gl.uniform1f(location, ...values);
       case 2:
-        gl.uniform2f(location, x, y);
-        break;
+        return gl.uniform2f(location, ...values);
       case 3:
-        gl.uniform3f(location, x, y, z);
-        break;
-      default:
-        gl.uniform4f(location, x, y, z, w);
+        return gl.uniform3f(location, ...values);
+      case 4:
+        return gl.uniform4f(location, ...values);
     }
   }
 
