@@ -50,7 +50,16 @@ test("shape profiles need a nonempty array of finite nonnegative radii and some 
   for (const radii of [[], [0, 0], [1, -1], [NaN], [Infinity]]) {
     expect(() => defineShape({ radii })).toThrow(RangeError);
   }
-  expect(() => defineShape({ radii: [1], safeRadii: [-1] })).toThrow(RangeError);
+  for (const safeRadii of [[], [-1]]) {
+    expect(() => defineShape({ radii: [1], safeRadii })).toThrow(RangeError);
+  }
+});
+
+test.each([300, 512, 700, 1024])("one invalid radius among %i samples is rejected", (count) => {
+  for (const invalid of [-0.1, -1, NaN, Infinity]) {
+    const radii = Array.from({ length: count }, (_, i) => (i === 1 ? invalid : 1));
+    expect(() => defineShape({ radii })).toThrow(RangeError);
+  }
 });
 
 test("a per-eye override cannot hide an invalid shared patch", () => {

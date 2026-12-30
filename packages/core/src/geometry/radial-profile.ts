@@ -34,7 +34,12 @@ function measureRadii(path: string): number[] {
 
 /** Copy a profile onto the shader grid, independent of the caller's array. */
 function resample(radii: readonly number[]): readonly number[] {
-  return SAMPLE_ANGLES.map((angle) => checkNumber(radiusAt(radii, angle), "radius", 0));
+  checkNumber(radii.length, "radius count", 1);
+  // Resampling could blend an invalid radius into its neighbors or skip it.
+  for (const radius of radii) {
+    checkNumber(radius, "radius", 0);
+  }
+  return SAMPLE_ANGLES.map((angle) => radiusAt(radii, angle));
 }
 
 /** Farthest position on each ray where an eye still clears every point of the outline. */
