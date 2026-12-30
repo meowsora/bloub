@@ -1,5 +1,6 @@
 import { STANDARD_TRAVEL } from "../constants.js";
 import { pathProfile } from "../geometry/profiles.js";
+import type { ViewBox } from "../geometry/profiles.js";
 import { fitShape } from "../geometry/shape.js";
 import type { FittedShape, ShapeGeometry } from "../geometry/shape.js";
 import { SAMPLE_ANGLES } from "../geometry/silhouette.js";
@@ -80,8 +81,16 @@ type ShapeOptions = Partial<Omit<ShapeGeometry, "radii">> & {
   readonly name?: string;
   readonly color?: ColorValue;
 } & (
-    | { radii: readonly number[]; radius?: never }
-    | { radius(angle: number): number; radii?: never }
+    | { radii: readonly number[]; radius?: never; path?: never; viewBox?: never }
+    | { radius(angle: number): number; radii?: never; path?: never; viewBox?: never }
+    | {
+        /** One closed contour using absolute M, L, C and Z commands. */
+        path: string;
+        /** Center the source box and fit its longer side to twice the reference radius. */
+        viewBox?: ViewBox;
+        radius?: never;
+        radii?: never;
+      }
   );
 
 interface CustomShape extends FittedShape {
@@ -92,12 +101,26 @@ interface CustomShape extends FittedShape {
 function defineShape(options: ShapeOptions): CustomShape {
   checkDefinition(
     options,
-    ["name", "radius", "radii", "color", "zoom", "shiftY", "faceY", "travel", "safeRadii"],
+    [
+      "name",
+      "radius",
+      "radii",
+      "path",
+      "viewBox",
+      "color",
+      "zoom",
+      "shiftY",
+      "faceY",
+      "travel",
+      "safeRadii",
+    ],
     "shape",
   );
   const {
     radius,
     radii,
+    path,
+    viewBox,
     zoom = 1,
     shiftY = 0,
     faceY = 0,
@@ -106,17 +129,25 @@ function defineShape(options: ShapeOptions): CustomShape {
     color = DEFAULT_COLOR,
   } = options;
   if (
-    (radius === undefined) === (radii === undefined) ||
+    [radius, radii, path].filter((value) => value !== undefined).length !== 1 ||
+    (path !== undefined && typeof path !== "string") ||
     (radius !== undefined && typeof radius !== "function") ||
     (radii !== undefined && !Array.isArray(radii))
   ) {
-    throw new TypeError("Provide either radii or radius(angle)");
+    throw new TypeError("Provide exactly one of radius(angle), radii or path");
+  }
+  if (viewBox !== undefined && path === undefined) {
+    throw new TypeError("viewBox requires a shape path");
   }
   if (!resolveColor(color, "light")) {
     throw new TypeError("Invalid shape color");
   }
+  const profile =
+    path !== undefined
+      ? pathProfile(path, false, viewBox)
+      : { radii: radius ? SAMPLE_ANGLES.map((angle) => radius(angle)) : radii! };
   const geometry = fitShape({
-    radii: radius ? SAMPLE_ANGLES.map((angle) => radius(angle)) : radii!,
+    ...profile,
     zoom,
     shiftY,
     faceY,

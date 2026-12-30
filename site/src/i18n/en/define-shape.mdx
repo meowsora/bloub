@@ -8,6 +8,13 @@ Choose exactly one input in `ShapeOptions`.
 
 - `radius(angle)` returns the distance to the outer edge. The angle starts on the positive X axis and increases clockwise in radians. The function runs at 512 evenly spaced angles.
 - `radii` supplies an array of samples in the same order. Bloub resamples them to 512 directions.
+- `path` supplies one closed contour. Use explicit absolute `M`, `L`, `C` and `Z` commands with spaces or commas between coordinates.
+
+For example, `defineShape({ path: "M 12 0 L 24 12 L 12 24 L 0 12 Z", viewBox: [0, 0, 24, 24] })` makes a diamond from a 24 × 24 artboard.
+
+Path coordinates are centered at (0, 0), with positive Y down and 100 units per reference radius. With `viewBox: [minX, minY, width, height]`, Bloub centers the box and scales its longer side to 200 units without stretching. Both dimensions must be positive. Only paths accept `viewBox`.
+
+The contour must surround the center. Bloub keeps the outermost intersection along each ray, so holes and overhangs cannot be reproduced.
 
 Radii must be finite and nonnegative. At least one radius must remain positive after resampling. The reference circle has a radius of 1.
 
