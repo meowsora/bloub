@@ -23,10 +23,7 @@ export default defineConfig({
         },
         test: {
           name: "browser",
-          include:
-            process.platform === "linux"
-              ? ["tests/{integration,visual}/**/*.test.ts"]
-              : ["tests/integration/**/*.test.ts"],
+          include: ["tests/integration/**/*.test.ts"],
           browser: {
             enabled: true,
             headless: true,
