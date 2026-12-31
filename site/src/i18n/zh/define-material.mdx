@@ -47,7 +47,7 @@ const strongerTint = tint.with({ strength: 0.8 });
 | pixel, viewExtent | 每个缓冲像素、画布短边分别对应的参考半径数                                      |
 | contact           | 以画布中心为原点的 `{ x, y, pressed }`，无交互时为 `null`                       |
 
-省略参数时，`paint.body()` 和 `paint.eyes()` 使用当前配色，并跟随主题变化。传入 `Rgb` 三元组或六位 hex 颜色，可以只改变这一次绘制。两者的默认值互相独立，如果自定义的身体颜色与眼睛太接近，请同时指定眼睛颜色。
+省略参数时，`paint.body()` 和 `paint.eyes()` 使用当前配色。传入 `Rgb` 三元组或六位 hex 颜色，可以只改变这一次绘制。两者的默认值互相独立，如果自定义的身体颜色与眼睛太接近，请同时指定眼睛颜色。
 
 ```ts
 paint.body("#FFFFFF");

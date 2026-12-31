@@ -3,13 +3,13 @@ import { expect, expectTypeOf, test } from "vitest";
 import {
   createEngine,
   defineAction,
-  defineColor,
   defineExpression,
   defineShape,
   defineState,
 } from "../../packages/core/src/index.js";
 import type {
   ActionOptions,
+  ColorValue,
   CustomAction,
   CustomState,
   MotionPose,
@@ -17,7 +17,7 @@ import type {
   ShapeOptions,
   StateOptions,
 } from "../../packages/core/src/index.js";
-import { flat } from "../../packages/core/src/player/index.js";
+import { flat, matrix, plush, sticker } from "../../packages/core/src/player/index.js";
 import { resolveOptions } from "../../packages/core/src/player/options.js";
 
 test("custom definitions use the declared flags, callbacks and mutually exclusive shape sources", () => {
@@ -31,21 +31,54 @@ test("custom definitions use the declared flags, callbacks and mutually exclusiv
   expectTypeOf<MotionPose["eye"]>().parameter(0).toEqualTypeOf<"left" | "right" | "both">();
 });
 
-test("palette roles resolve to read-only RGB triples for both themes", () => {
-  const color = defineColor({ body: "#000000", dark: { eyes: "#00ff00" } });
-  const light = resolveOptions({ material: flat, color }).scene.colors;
-  const dark = resolveOptions({ material: flat, color, theme: "dark" }).scene.colors;
+test("a color is a preset or a complete pair", () => {
+  expectTypeOf<{ body: "#000000"; eyes: "#ffffff" }>().toMatchTypeOf<ColorValue>();
+  expectTypeOf<{ body: "#000000" }>().not.toMatchTypeOf<ColorValue>();
+  expectTypeOf<"#000000">().not.toMatchTypeOf<ColorValue>();
+});
 
-  expectTypeOf(light.body).toEqualTypeOf<Rgb>();
-  expectTypeOf(dark.eyes).toEqualTypeOf<readonly [number, number, number]>();
-  expect(light).toEqual({ body: [0, 0, 0], eyes: [1, 1, 1] });
-  expect(dark).toEqual({ body: [0, 0, 0], eyes: [0, 1, 0] });
+test("every material receives custom colors unchanged as read-only RGB triples", () => {
+  const color = { body: "#000000", eyes: "#00ff00" } as const;
+  for (const material of [flat, plush, sticker, matrix]) {
+    const { colors } = resolveOptions({ material, color }).scene;
+    expectTypeOf(colors.body).toEqualTypeOf<Rgb>();
+    expect(colors).toEqual({ body: [0, 0, 0], eyes: [0, 1, 0] });
+  }
+});
+
+test("switching materials tunes a preset to the new finish", () => {
+  const initial = resolveOptions({ material: flat, color: "blue" });
+  const { body, eyes } = initial.scene.colors;
+  expect(eyes).toEqual([1, 1, 1]);
+
+  const printed = resolveOptions({ material: sticker, color: "blue" }, initial).scene.colors;
+  expect(printed.body).toEqual(body);
+  expect(printed.eyes).not.toEqual(eyes);
+
+  const lit = resolveOptions({ material: matrix, color: "blue" }, initial).scene.colors;
+  expect(Math.max(...lit.eyes)).toBe(lit.eyes[2]);
+  expect(resolveOptions({ material: flat, color: "blue" }).scene.colors).toEqual({ body, eyes });
+});
+
+test("colors compare by value, including an object changed in place", () => {
+  const color: { body: `#${string}`; eyes: `#${string}` } = { body: "#123456", eyes: "#ffffff" };
+  const initial = resolveOptions({ material: flat, color });
+  const equal = resolveOptions({ material: flat, color: { ...color } }, initial);
+  expect(equal.scene).toBe(initial.scene);
+
+  color.eyes = "#000000";
+  const changed = resolveOptions({ material: flat, color }, equal);
+  expect(changed.scene.colors.eyes).toEqual([0, 0, 0]);
 });
 
 test("a hex prefix alone does not guarantee six hexadecimal digits", () => {
-  expect(() => defineColor({ body: "#123" })).toThrow(TypeError);
-  expect(() => defineColor({ body: "#123456", dark: { eyes: "#zzzzzz" } })).toThrow(TypeError);
-  expect(() => resolveOptions({ material: flat, color: "#abcdef0" })).toThrow(TypeError);
+  for (const color of [
+    { body: "#123", eyes: "#ffffff" },
+    { body: "#123456", eyes: "#zzzzzz" },
+    { body: "#abcdef0", eyes: "#ffffff" },
+  ] as const) {
+    expect(() => resolveOptions({ material: flat, color })).toThrow(TypeError);
+  }
 });
 
 test("shape profiles need a nonempty array of finite nonnegative radii and some area", () => {

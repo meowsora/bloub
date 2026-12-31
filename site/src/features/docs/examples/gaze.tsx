@@ -7,7 +7,7 @@ import { SliderField } from "@/components/ui/slider";
 import { SwitchField } from "@/components/ui/switch";
 import { demoSize, views } from "@/constants";
 import { localized, useText } from "@/i18n";
-import { useTheme } from "@/theme";
+import { useInk } from "@/theme";
 
 import { Demo, DemoButton, ExampleCode, Toolbar } from "../demo";
 
@@ -23,7 +23,7 @@ function GazeDemo() {
     material: flat,
     view: view === "custom" ? orientation : view,
     follow,
-    theme: useTheme(),
+    color: useInk(),
     size: demoSize,
   };
 

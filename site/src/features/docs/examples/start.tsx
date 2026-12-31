@@ -7,7 +7,6 @@ import { Avatar } from "@/components/avatar";
 import { avatarExamples } from "@/components/avatar-code";
 import { Code } from "@/components/code";
 import { localized, useText } from "@/i18n";
-import { useTheme } from "@/theme";
 
 import { DemoButton, Toolbar } from "../demo";
 
@@ -23,7 +22,6 @@ function QuickStart({ children }: { children: ReactNode }) {
     shape: "cloud",
     state,
     size: firstSize,
-    theme: useTheme(),
   } as const;
 
   return (

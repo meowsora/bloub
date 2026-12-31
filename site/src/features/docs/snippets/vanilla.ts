@@ -82,12 +82,16 @@ export function setShape(id) {
 setShape("cloud");`,
   colors: `${setup}
 
+const rose = {
+  light: { body: "#E87493", eyes: "#302D34" },
+  dark: { body: "#923854", eyes: "#FFFFFF" },
+};
+
 const options = { material: flat, shape: "cloud", size: 96 };
-const bot = mountAvatar(canvas, options);
+const bot = mountAvatar(canvas, { ...options, color: rose.light });
 
 export function setTheme(theme) {
-  canvas.dataset.theme = theme;
-  bot.update({ ...options, theme });
+  bot.update({ ...options, color: rose[theme] });
 }
 
 setTheme("dark");`,

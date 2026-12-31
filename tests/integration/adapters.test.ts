@@ -1,12 +1,13 @@
 import { render } from "@solidjs/web";
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { createSignal } from "solid-js";
+import { createSignal, createStore } from "solid-js";
 import { mount, unmount } from "svelte";
 import { fromStore, writable } from "svelte/store";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { createApp, h, ref } from "vue";
 
+import type { ColorOptions } from "../../packages/core/src/index.js";
 import { defineMaterial } from "../../packages/core/src/player/index.js";
 import type { AvatarOptions, DrawInput } from "../../packages/core/src/player/index.js";
 
@@ -93,4 +94,34 @@ test.each([
   }
   expect(release).toHaveBeenCalledTimes(1);
   expect(target.querySelector("canvas")).toBeNull();
+});
+
+test("Solid redraws when a color changes inside a store", async () => {
+  const { BloubBot } = await import("../../packages/solid/src/index.js");
+  const target = document.createElement("div");
+  document.body.append(target);
+  const draw = vi.fn<(input: DrawInput) => void>();
+  const material = defineMaterial({ draw });
+  const [color, update] = createStore<{
+    -readonly [Role in keyof ColorOptions]: ColorOptions[Role];
+  }>({ body: "#000000", eyes: "#ffffff" });
+  const destroy = render(
+    () =>
+      BloubBot({
+        material,
+        paused: true,
+        color,
+      }),
+    target,
+  );
+  onTestFinished(() => {
+    destroy();
+    target.remove();
+  });
+
+  await expect.poll(() => draw.mock.lastCall?.[0].colors.eyes).toEqual([1, 1, 1]);
+  update((draft) => {
+    draft.eyes = "#000000";
+  });
+  await expect.poll(() => draw.mock.lastCall?.[0].colors.eyes).toEqual([0, 0, 0]);
 });

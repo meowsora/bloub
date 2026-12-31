@@ -30,9 +30,9 @@ function BloubBot(props: BloubBotProps) {
     return { class: props.class, style };
   });
 
-  // Track the audio clock inside a store while keeping appearance references stable.
+  // Track the color pair and audio clock inside stores while keeping other references stable.
   createEffect(
-    () => ({ ...options, speech: deep(options.speech) }),
+    () => ({ ...options, color: deep(options.color), speech: deep(options.speech) }),
     (next) => {
       if (player) {
         player.update(next);

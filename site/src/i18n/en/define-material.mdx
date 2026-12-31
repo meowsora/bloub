@@ -47,7 +47,7 @@ Draw the body and eyes in this callback. Each `DrawInput` belongs to one frame.
 | pixel, viewExtent | Reference radii per buffer pixel and across the short canvas side                      |
 | contact           | `{ x, y, pressed }` relative to the center, or `null` when inactive                    |
 
-Without an argument, `paint.body()` and `paint.eyes()` use the current palette and follow theme changes. Pass an `Rgb` triple or a six-digit hex color to override one call. The two defaults are independent, so set an eye color too when a custom body color is close to the default eyes.
+Without an argument, `paint.body()` and `paint.eyes()` use the current palette. Pass an `Rgb` triple or a six-digit hex color to override one call. The two defaults are independent, so set an eye color too when a custom body color is close to the default eyes.
 
 ```ts
 paint.body("#FFFFFF");

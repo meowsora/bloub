@@ -45,7 +45,9 @@ const zh: typeof en = {
   shape: "形状",
   material: "材质",
   color: "颜色",
-  customColor: "自定义颜色",
+  customColor: "自定义",
+  body: "身体",
+  eyes: "眼睛",
   size: "尺寸",
   expression: "表情",
   state: "Agent 状态",
@@ -129,7 +131,8 @@ const zh: typeof en = {
   },
 
   colors: {
-    ink: "墨色",
+    black: "黑色",
+    white: "白色",
     brown: "棕色",
     red: "红色",
     orange: "橙色",
@@ -196,7 +199,6 @@ const zh: typeof en = {
     compose: "动画组合",
     custom: "自定义头像",
     "define-shape": "defineShape",
-    "define-color": "defineColor",
     "define-expression": "defineExpression",
     "define-state": "defineState",
     "define-action": "defineAction",

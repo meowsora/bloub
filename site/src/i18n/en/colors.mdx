@@ -1,6 +1,6 @@
 import Presets from "@/features/docs/examples/presets";
 
-Choose a preset and switch the theme to compare palettes. Each shape has a default color. Set `color` to override it.
+Choose a preset or set your own body and eye colors. Each shape has a default color. Set `color` to override it.
 
 <Presets locale={props.locale} client:visible name="color" />
 
@@ -8,10 +8,29 @@ Choose a preset and switch the theme to compare palettes. Each shape has a defau
 
 <Catalog t={props.t} name="colors" />
 
-The `ink` preset flips from black to white. A value like `#E87493` uses the higher-contrast black or white eyes. For more control, [defineColor](/docs/define-color/) can override the eyes and dark variant.
+Each material tunes the presets to its finish. Stickers print the eyes in dark ink. The matrix lights them in the body color over a dark panel. Pass the preset ID to get this tuning. The same two values as an object are used exactly as given.
 
-## Theme
+## Custom colors [#coloroptions]
 
-The host chooses `light` or `dark`. The site's switch updates the examples and interface together. Stickers and matrices use their own ink and light rules.
+Pass `ColorOptions` to choose both colors yourself. Every material uses the pair.
+
+| Option | Default  | Description                                            |
+| ------ | -------- | ------------------------------------------------------ |
+| body   | Required | Body color as six hexadecimal digits prefixed with `#` |
+| eyes   | Required | Eye color in the same format                           |
+
+```tsx
+<BloubBot material={flat} color={{ body: "#E87493", eyes: "#302D34" }} />
+```
+
+The player compares both values, so you can write the object inline. When you store it in a TypeScript variable, add `as const` or `satisfies ColorOptions`.
+
+The sticker prints black, white and gray bodies on holographic foil. On the matrix, `eyes` sets the color of the lights and `body` tints the casing and glass. Dark eyes are brightened and pale glass is darkened to keep the lights visible.
+
+## Themes [#theme]
+
+Your app owns its theme and passes the matching color. This also covers high-contrast and brand themes.
 
 <Snippet name="colors" />
+
+The default circle and custom shapes without a color are black. On a dark page, set `color="white"` for them.

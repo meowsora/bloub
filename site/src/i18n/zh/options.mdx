@@ -2,7 +2,7 @@
 
 只有 `material` 必填。其余字段省略或传入 `undefined` 时使用默认值。播放器会在更新生效前检查数值范围。
 
-示例复用一份配置并切换到深色主题。组件可以直接展开配置，Vue 使用 `v-bind`。Vanilla 的 [`update()`](/zh/docs/player/#update) 会替换整份配置，更新时要保留仍需使用的字段。
+示例复用一份配置并更换颜色。组件可以直接展开配置，Vue 使用 `v-bind`。Vanilla 的 [`update()`](/zh/docs/player/#update) 会替换整份配置，更新时要保留仍需使用的字段。
 
 <Snippet name="options" />
 
@@ -12,13 +12,12 @@
 
 可从 `@meowsora/bloub-core/player` 导入 `DEFAULT_SIZE` 获取默认边长。
 
-播放器按引用比较对象。多次渲染时请复用同一份 `shape`、`expression`、`view`、`color` 和 `material` 对象，需要更改时再传入新对象。
+播放器按值比较颜色，按引用比较其他对象。多次渲染时请复用同一份 `shape`、`expression`、`view` 和 `material` 对象，需要更改时再传入新对象。
 
 | 参数                                | 类型            | 默认值   | 说明                                  |
 | ----------------------------------- | --------------- | -------- | ------------------------------------- |
 | [shape](/zh/docs/shapes/)           | ShapeValue      | circle   | 内置形状或自定义轮廓                  |
-| [color](/zh/docs/colors/)           | ColorValue      | 形状配色 | 预设、六位十六进制色或自定义配色      |
-| [theme](/zh/docs/colors/#theme)     | Theme           | light    | 选择浅色或深色配色                    |
+| [color](/zh/docs/colors/)           | ColorValue      | 形状配色 | 预设，或一组身体和眼睛颜色            |
 | [material](/zh/docs/materials/)     | MaterialValue   | 必填     | 导入的内置材质或自定义材质            |
 | [expression](/zh/docs/expressions/) | ExpressionValue | natural  | 基础表情                              |
 | [view](/zh/docs/gaze/)              | ViewValue       | auto     | 视线预设或部分角度                    |

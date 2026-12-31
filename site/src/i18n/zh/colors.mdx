@@ -1,6 +1,6 @@
 import Presets from "@/features/docs/examples/presets";
 
-选择预设颜色，再切换主题对比色板。每种形状都有默认颜色，可以用 `color` 覆盖。
+选择预设颜色，或者自己指定身体和眼睛的颜色。每种形状都有默认颜色，可以用 `color` 覆盖。
 
 <Presets locale={props.locale} client:visible name="color" />
 
@@ -8,10 +8,29 @@ import Presets from "@/features/docs/examples/presets";
 
 <Catalog t={props.t} name="colors" />
 
-`ink` 随主题在黑白之间切换。使用 `#E87493` 这样的颜色时，眼色自动选取对比度较高的黑色或白色。[defineColor](/zh/docs/define-color/) 可分别覆盖眼色和深色主题配色。
+每种材质会按自身质感调整预设。贴纸用深色油墨印眼睛，点阵在深色面板上用身体颜色点亮眼睛。传入预设名才会应用这些调整，把同样的两个色值写成对象时会原样使用。
+
+## 自定义颜色 [#coloroptions]
+
+传入 `ColorOptions` 可以同时指定两种颜色，所有材质都会使用这组颜色。
+
+| 参数 | 默认值 | 说明                                      |
+| ---- | ------ | ----------------------------------------- |
+| body | 必填   | 身体颜色，使用以 `#` 开头的六位十六进制色 |
+| eyes | 必填   | 眼睛颜色，格式与身体颜色相同              |
+
+```tsx
+<BloubBot material={flat} color={{ body: "#E87493", eyes: "#302D34" }} />
+```
+
+播放器比较的是颜色值，可以直接内联书写对象。在 TypeScript 中把它存为变量时，请加上 `as const` 或 `satisfies ColorOptions`。
+
+贴纸会把黑、白、灰色的身体印成镭射箔面。在点阵上，`eyes` 决定灯光颜色，`body` 为外壳和玻璃着色。过深的眼睛会提亮，过浅的玻璃会压暗，让灯光保持清晰。
 
 ## 主题 [#theme]
 
-宿主指定 `light` 或 `dark`。网站的主题开关同时更新界面与示例。贴纸与点阵各自使用独立的油墨和灯光规则。
+主题由你的应用管理，切换时传入对应的颜色即可。高对比度主题和品牌主题也用同样的方式处理。
 
 <Snippet name="colors" />
+
+默认的圆形和没有指定颜色的自定义形状都是黑色，在深色页面上请为它们设置 `color="white"`。

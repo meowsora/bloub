@@ -1,10 +1,10 @@
-import { COLORS, createEngine } from "@meowsora/bloub-core";
+import { COLORS, DEFAULT_COLOR, createEngine } from "@meowsora/bloub-core";
 import type { ACTIONS, EXPRESSIONS, STATES, ActionDirection, Shape } from "@meowsora/bloub-core";
 import { PauseIcon, PlayIcon, RotateCcwIcon } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
 
 import { useText } from "@/i18n";
-import { useTheme } from "@/theme";
+import { useInk } from "@/theme";
 
 import { DemoButton, Toolbar } from "../demo";
 import { draw } from "../draw";
@@ -43,8 +43,9 @@ function Comparison({
 }) {
   const t = useText();
   const { face, state, action, shape, size, trigger, direction, duration, poster } = scene;
-  const theme = useTheme();
-  const color = COLORS.find((item) => item.id === shape.color)![theme];
+  const ink = useInk();
+  const id = shape.color === DEFAULT_COLOR ? ink : shape.color;
+  const color = COLORS.find((item) => item.id === id)!;
   const end = duration + tail;
 
   const left = useRef<HTMLCanvasElement>(null);

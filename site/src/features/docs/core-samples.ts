@@ -44,7 +44,7 @@ document.body.append(canvas);
 ${options};
 
 const avatar = mountAvatar(canvas, options);
-avatar.update({ ...options, theme: "dark" });`,
+avatar.update({ ...options, color: "blue" });`,
   engine: `import { createEngine } from "@meowsora/bloub-core";
 
 const engine = createEngine({ shape: "cloud", expression: "smile", state: "think" });
@@ -69,7 +69,7 @@ ${typedOptions}
 export const Avatar = () => (
   <BloubBot
     {...options}
-    theme="dark"
+    color="blue"
   />
 );`,
     solid: `import { BloubBot, sticker, type AvatarOptions } from "@meowsora/bloub-solid";
@@ -79,7 +79,7 @@ ${typedOptions}
 export const Avatar = () => (
   <BloubBot
     {...options}
-    theme="dark"
+    color="blue"
   />
 );`,
     vue: `<script setup lang="ts">
@@ -91,7 +91,7 @@ ${typedOptions}
 <template>
   <BloubBot
     v-bind="options"
-    theme="dark"
+    color="blue"
   />
 </template>`,
     svelte: `<script lang="ts">
@@ -102,7 +102,7 @@ ${typedOptions.replace(/^./gm, "  $&")}
 
 <BloubBot
   {...options}
-  theme="dark"
+  color="blue"
 />`,
   },
   geometry: `import { createEngine } from "@meowsora/bloub-core";

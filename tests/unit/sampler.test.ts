@@ -6,7 +6,7 @@ import { resolveOptions } from "../../packages/core/src/player/options.js";
 import { createSampler } from "../../packages/core/src/player/sampler.js";
 
 test("playback inputs reuse the scene while appearance changes invalidate only their targets", () => {
-  const shape = defineShape({ radii: [1], color: "#abcdef" });
+  const shape = defineShape({ radii: [1], color: { body: "#abcdef", eyes: "#000000" } });
   const props = { material: flat, shape, view: { yaw: 12 }, expression: defineExpression({}) };
   const initial = resolveOptions(props);
   const next = resolveOptions(

@@ -1,6 +1,5 @@
 export { BloubBot } from "./components/BloubBot.js";
 export {
-  defineColor,
   defineShape,
   defineExpression,
   defineState,
@@ -20,7 +19,6 @@ export type { BloubBotProps } from "./components/BloubBot.js";
 export type {
   ColorValue,
   ColorOptions,
-  CustomColor,
   ShapeOptions,
   ShapeValue,
   CustomShape,
@@ -43,7 +41,6 @@ export type {
   ExpressionId,
   ShapeId,
   StateId,
-  Theme,
   View,
 } from "@meowsora/bloub-core";
 export { defineMaterial, flat, plush, sticker, matrix } from "@meowsora/bloub-core/player";

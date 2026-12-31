@@ -1,4 +1,4 @@
-import { ACTIONS, EXPRESSIONS, SHAPES, STATES, flat } from "@meowsora/bloub-react";
+import { ACTIONS, DEFAULT_COLOR, EXPRESSIONS, SHAPES, STATES, flat } from "@meowsora/bloub-react";
 import type { ActionDirection } from "@meowsora/bloub-react";
 import { useState } from "react";
 
@@ -7,7 +7,7 @@ import { Choice, Direction } from "@/components/choice";
 import { Code } from "@/components/code";
 import { directional } from "@/constants";
 import { localized, useText } from "@/i18n";
-import { useTheme } from "@/theme";
+import { useInk } from "@/theme";
 
 import { DemoButton } from "../demo";
 import { Comparison } from "./timeline";
@@ -27,13 +27,13 @@ const initialIndex = combinations.findIndex(
 );
 
 function SceneCode({ face, shape, state, action, direction, size }: Scene) {
-  const theme = useTheme();
+  const ink = useInk();
   const options = {
     material: flat,
     shape: shape.id,
     expression: face.id,
     state: state.id,
-    theme,
+    color: shape.color === DEFAULT_COLOR ? ink : undefined,
     size,
   };
 

@@ -9,7 +9,7 @@ import { directional } from "@/constants";
 import { localized, useText } from "@/i18n";
 import { initialSettings, avatarOptions } from "@/settings";
 import type { Settings } from "@/settings";
-import { useMedia } from "@/theme";
+import { useInk, useMedia } from "@/theme";
 
 import { Controls } from "./controls";
 
@@ -17,7 +17,9 @@ const compactQuery = "(max-width: 959px)";
 
 function Playground() {
   const t = useText();
-  const [settings, setSettings] = useState(initialSettings);
+  const ink = useInk();
+  const [chosen, setChosen] = useState<Partial<Settings>>({});
+  const settings: Settings = { ...initialSettings, color: ink, ...chosen };
   const compact = useMedia(compactQuery, true);
 
   const bot = useRef<AvatarHandle>(null);
@@ -31,7 +33,7 @@ function Playground() {
   const disabled = paused ? t.resume : settings.state === "sleep" ? t.sleeping : "";
 
   const update = useCallback((patch: Partial<Settings>) => {
-    setSettings((previous) => ({ ...previous, ...patch }));
+    setChosen((previous) => ({ ...previous, ...patch }));
   }, []);
 
   useLayoutEffect(() => {

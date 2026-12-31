@@ -136,18 +136,21 @@ export function Character(props: { id: ShapeId }) {
     />
   );
 }`,
-  colors: `import { BloubBot, flat, type Theme } from "@meowsora/bloub-solid";
+  colors: `import { BloubBot, flat } from "@meowsora/bloub-solid";
 
-export function ThemedAvatar(props: { theme: Theme }) {
+const rose = {
+  light: { body: "#E87493", eyes: "#302D34" },
+  dark: { body: "#923854", eyes: "#FFFFFF" },
+} as const;
+
+export function ThemedAvatar(props: { theme: "light" | "dark" }) {
   return (
-    <div data-theme={props.theme}>
-      <BloubBot
-        material={flat}
-        shape="cloud"
-        theme={props.theme}
-        size={96}
-      />
-    </div>
+    <BloubBot
+      material={flat}
+      shape="cloud"
+      color={rose[props.theme]}
+      size={96}
+    />
   );
 }`,
   custom: `import { BloubBot, type AvatarHandle } from "@meowsora/bloub-solid";

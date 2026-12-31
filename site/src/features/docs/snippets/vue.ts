@@ -134,20 +134,23 @@ defineProps<{ id: ShapeId }>();
   />
 </template>`,
   colors: `<script setup lang="ts">
-import { BloubBot, flat, type Theme } from "@meowsora/bloub-vue";
+import { BloubBot, flat } from "@meowsora/bloub-vue";
 
-defineProps<{ theme: Theme }>();
+defineProps<{ theme: "light" | "dark" }>();
+
+const rose = {
+  light: { body: "#E87493", eyes: "#302D34" },
+  dark: { body: "#923854", eyes: "#FFFFFF" },
+} as const;
 </script>
 
 <template>
-  <div :data-theme="theme">
-    <BloubBot
-      :material="flat"
-      shape="cloud"
-      :theme="theme"
-      :size="96"
-    />
-  </div>
+  <BloubBot
+    :material="flat"
+    shape="cloud"
+    :color="rose[theme]"
+    :size="96"
+  />
 </template>`,
   custom: `<script setup lang="ts">
 import { BloubBot, type AvatarHandle } from "@meowsora/bloub-vue";

@@ -1,5 +1,5 @@
 import type { SpeechTiming } from "../animation/speech.js";
-import type { ColorValue, Theme } from "../catalog/colors.js";
+import type { ColorValue } from "../catalog/colors.js";
 import type { ExpressionValue, ViewValue } from "../catalog/expressions.js";
 import type { ShapeValue } from "../catalog/shapes.js";
 import type { MaterialValue, MaterialError } from "../materials/material.js";
@@ -27,9 +27,7 @@ interface AvatarOptions {
   expression?: ExpressionValue | undefined;
   /** Resting gaze. Auto follows the expression. */
   view?: ViewValue | undefined;
-  /** Palette variant. Defaults to light. */
-  theme?: Theme | undefined;
-  /** Base swatch for the body, sticker print, or matrix lights. Defaults to the shape's color. */
+  /** Preset or a pair of body and eye colors. Defaults to the shape's color. */
   color?: ColorValue | undefined;
   /** In supported behaviors, follow a mouse or pen over this canvas and ease back on exit. */
   follow?: boolean | undefined;

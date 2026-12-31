@@ -6,13 +6,11 @@ import { Avatar } from "@/components/avatar";
 import { SliderField } from "@/components/ui/slider";
 import { demoSize } from "@/constants";
 import { localized, useText } from "@/i18n";
-import { useTheme } from "@/theme";
 
 import { Demo, DemoButton, ExampleCode, Toolbar } from "../demo";
 
 function LevelDemo() {
   const t = useText();
-  const theme = useTheme();
   const [state, setState] = useState<"speak" | "listen">("speak");
   const [level, setLevel] = useState<number>();
   const [mountKey, setMountKey] = useState(0);
@@ -20,7 +18,6 @@ function LevelDemo() {
   const options: BloubBotProps = {
     material: flat,
     shape: "squircle",
-    theme,
     size: demoSize,
     state,
     level,

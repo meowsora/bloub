@@ -11,11 +11,13 @@ import { bodyFragment } from "./body.frag.js";
 import { STARS } from "./constants.js";
 
 /** Die-cut sticker with a reflective fold. */
-const sticker = createMaterial("sticker", createSticker);
+const sticker = createMaterial("sticker", createSticker, {
+  adaptPreset: ({ body }) => ({ body, eyes: INK }),
+});
 
 /** Fraction of the original shape inside the white border. */
 const BODY_SCALE = 0.923;
-/** Outline and printed eyes, in display RGB. */
+/** Outline, stars, halftone and the eyes of presets, in display RGB. */
 const INK: Rgb = [0.102, 0.073, 0.195];
 /** Width of the white stock, fold depth and eye clearance in body radii. */
 const PAPER = 0.103;
@@ -86,7 +88,7 @@ function createSticker({ gl, primitives, program }: SurfaceContext): Surface {
       primitives.drawEyes(frame.eyes, {
         transform: pose,
         pixel,
-        color: INK,
+        color: colors.eyes,
         margin: EDGE_MARGIN_PIXELS * localPixel,
       });
     },

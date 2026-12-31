@@ -2,7 +2,7 @@
 
 Only `material` is required. Other fields use their defaults when omitted or set to `undefined`. The player checks numeric ranges before applying an update.
 
-This example reuses one configuration and switches to the dark theme. Spread the options onto the component or use `v-bind` in Vue. In Vanilla, [`update()`](/docs/player/#update) replaces the entire configuration, so include the fields you want to keep.
+This example reuses one configuration and changes the color. Spread the options onto the component or use `v-bind` in Vue. In Vanilla, [`update()`](/docs/player/#update) replaces the entire configuration, so include the fields you want to keep.
 
 <Snippet name="options" />
 
@@ -12,13 +12,12 @@ See [Component props](/docs/props/) for canvas styling and refs.
 
 `@meowsora/bloub-core/player` exports the default side length as `DEFAULT_SIZE`.
 
-The player compares objects by reference. Reuse the same `shape`, `expression`, `view`, `color` and `material` objects across renders. Pass a new object when you want to change one.
+The player compares colors by value and other objects by reference. Reuse the same `shape`, `expression`, `view` and `material` objects across renders. Pass a new object when you want to change one.
 
 | Option                           | Type            | Default     | Description                                |
 | -------------------------------- | --------------- | ----------- | ------------------------------------------ |
 | [shape](/docs/shapes/)           | ShapeValue      | circle      | Preset or custom outline                   |
-| [color](/docs/colors/)           | ColorValue      | Shape color | Preset, six-digit hex or custom palette    |
-| [theme](/docs/colors/#theme)     | Theme           | light       | Select the light or dark palette           |
+| [color](/docs/colors/)           | ColorValue      | Shape color | Preset or a pair of body and eye colors    |
 | [material](/docs/materials/)     | MaterialValue   | Required    | Imported or custom material                |
 | [expression](/docs/expressions/) | ExpressionValue | natural     | Resting face                               |
 | [view](/docs/gaze/)              | ViewValue       | auto        | Gaze preset or partial angles              |

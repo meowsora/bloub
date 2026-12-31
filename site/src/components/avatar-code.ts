@@ -4,7 +4,6 @@ import type { Examples } from "./code";
 
 const helpers = {
   shape: "defineShape",
-  color: "defineColor",
   expression: "defineExpression",
   state: "defineState",
   material: "defineMaterial",

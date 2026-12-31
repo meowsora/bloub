@@ -6,13 +6,12 @@ import {
   plush,
   sticker,
   matrix,
-  DEFAULT_COLOR,
   SHAPES,
   EXPRESSIONS,
   STATES,
 } from "@meowsora/bloub-react";
 import type {
-  ColorId,
+  ColorValue,
   ShapeId,
   StateId,
   ExpressionId,
@@ -28,13 +27,13 @@ type BuiltInMaterial = (typeof materials)[number];
 
 interface Preset {
   shape: ShapeId;
-  color: ColorId | `#${string}`;
   material: BuiltInMaterial;
   expression: ExpressionId;
   state: StateId;
 }
 
 interface Settings extends Preset {
+  color: ColorValue;
   view: View;
   level: number | undefined;
   size: number;
@@ -49,10 +48,9 @@ const defaultPreset: Preset = {
   material: flat,
   expression: DEFAULT_EXPRESSION,
   state: DEFAULT_STATE,
-  color: DEFAULT_COLOR,
 };
 
-const initialSettings: Settings = {
+const initialSettings: Omit<Settings, "color"> = {
   ...defaultPreset,
   view: "auto",
   size: previewSize,

@@ -1,5 +1,7 @@
-import type { Theme } from "@meowsora/bloub-react";
+import type { ColorId } from "@meowsora/bloub-react";
 import { useCallback, useMemo, useSyncExternalStore } from "react";
+
+type Theme = "light" | "dark";
 
 const themeEvent = "bloub:theme";
 
@@ -35,6 +37,10 @@ function useTheme(): Theme {
     () => (document.documentElement.classList.contains("dark") ? "dark" : "light"),
     () => "light",
   );
+}
+
+function useInk(): ColorId {
+  return useTheme() === "dark" ? "white" : "black";
 }
 
 function savePreference(key: string, value: string) {
@@ -89,4 +95,4 @@ function installTheme() {
   });
 }
 
-export { installTheme, savePreference, setTheme, useTheme, useMedia };
+export { installTheme, savePreference, setTheme, useInk, useTheme, useMedia };

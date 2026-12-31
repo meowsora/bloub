@@ -1,6 +1,6 @@
 import CustomDemo from "@/features/docs/examples/custom";
 
-本例用六个 `define*` 函数创建一个会漂浮的花瓣头像。这些函数可以单独使用，也可以搭配内置材质和其他预设。
+本例用五个 `define*` 函数创建一个会漂浮的花瓣头像。这些函数可以单独使用，也可以搭配内置材质和其他预设。
 
 按住花瓣让它染上青色，调整材质强度，再试试让它在漂浮时向两侧低头。
 
@@ -23,10 +23,9 @@ import CustomDemo from "@/features/docs/examples/custom";
 | 定义函数                                        | 在本例中的用途                            |
 | ----------------------------------------------- | ----------------------------------------- |
 | [defineShape](/zh/docs/define-shape/)           | 用半径函数画出五片花瓣                    |
-| [defineColor](/zh/docs/define-color/)           | 为浅色和深色主题设置玫瑰色                |
 | [defineExpression](/zh/docs/define-expression/) | 调整困倦表情的双眼倾角                    |
 | [defineState](/zh/docs/define-state/)           | 循环漂浮并定时眨眼                        |
 | [defineAction](/zh/docs/define-action/)         | 向指定一侧低头                            |
 | [defineMaterial](/zh/docs/define-material/)     | 按下时改变颜色，通过 `.with()` 复用渲染器 |
 
-四个组件包都导出这六个函数。Vanilla 从 `@meowsora/bloub-core/player` 导入 `defineMaterial`，从 `@meowsora/bloub-core` 导入其余五个函数。
+四个组件包都导出这五个函数。Vanilla 从 `@meowsora/bloub-core/player` 导入 `defineMaterial`，从 `@meowsora/bloub-core` 导入其余四个函数。

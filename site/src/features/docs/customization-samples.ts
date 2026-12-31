@@ -23,20 +23,6 @@ const customizationSamples = {
       },
     },
   ),
-  "define-color": avatarExamples(
-    { material: flat, theme: "dark" },
-    {
-      definition: {
-        prop: "color",
-        name: "rose",
-        source: `const rose = defineColor({
-  body: "#E87493",
-  eyes: "#401832",
-  dark: { body: "#FFA4BA" },
-});`,
-      },
-    },
-  ),
   "define-expression": avatarExamples(
     { material: flat, size: 96 },
     {

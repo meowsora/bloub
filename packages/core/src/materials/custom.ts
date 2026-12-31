@@ -102,7 +102,7 @@ function defineMaterial<P extends object>({
   draw,
 }: MaterialSource<P> & { defaults?: P }): MaterialValue {
   const factory = createCustomFactory(create ?? (() => ({ draw })));
-  const material = createMaterial(name, factory, contact);
+  const material = createMaterial(name, factory, { contact });
 
   function configure(options: P): ParameterizedMaterial<P> {
     return {

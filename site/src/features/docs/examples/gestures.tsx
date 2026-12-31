@@ -8,11 +8,13 @@ import { Direction } from "@/components/choice";
 import { Code } from "@/components/code";
 import { demoSize, directional } from "@/constants";
 import { localized, useText } from "@/i18n";
+import { useInk } from "@/theme";
 
 import { Demo, DemoButton, Toolbar } from "../demo";
 
 function Gestures() {
   const t = useText();
+  const ink = useInk();
   const ref = useRef<AvatarHandle>(null);
   const [action, setAction] = useState<(typeof ACTIONS)[number]>(ACTIONS[0]!);
   const [direction, setDirection] = useState<ActionDirection>();
@@ -29,7 +31,7 @@ function Gestures() {
       <Demo
         preview={
           <>
-            <Avatar material={flat} ref={ref} size={demoSize} />
+            <Avatar material={flat} color={ink} ref={ref} size={demoSize} />
             <small>
               {t.actionNames[action.id]} · {action.duration} s
             </small>

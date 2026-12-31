@@ -73,7 +73,7 @@ function Catalog({
 }) {
   const rows = {
     shapes: () => SHAPES.map((s) => [s.id, s.color, galleryExpressions[s.id]]),
-    colors: () => COLORS.map((c) => [c.id, c.light, c.dark]),
+    colors: () => COLORS.map((c) => [c.id, c.body, c.eyes]),
     states: () => STATES.map((s) => [s.id, s.duration + " s", s.follow ? "true" : "false"]),
     actions: () => ACTIONS.map((a) => [a.id, a.duration + " s", t.notes[a.id]]),
     defaults: () =>
@@ -88,7 +88,7 @@ function Catalog({
 
   const headers = {
     shapes: ["shape", "color", t.expression],
-    colors: ["color", "light", "dark"],
+    colors: ["color", "body", "eyes"],
     states: ["state", "duration", "follow"],
     actions: ["action", "duration", t.description],
     defaults: ["API", t.defaultValue],

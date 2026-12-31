@@ -8,11 +8,12 @@ import { SliderField } from "@/components/ui/slider";
 import { galleryExpressions, minSize } from "@/constants";
 import { useText } from "@/i18n";
 import type { Settings, Update } from "@/settings";
-import { useTheme } from "@/theme";
 
 const maxSize = 768;
 
 const thumbnailSize = 34;
+
+const roles = ["body", "eyes"] as const;
 
 function isHex(value: string): value is `#${string}` {
   return /^#[\da-f]{6}$/i.test(value);
@@ -56,58 +57,76 @@ const ShapePicker = memo(function ShapePicker({
   );
 });
 
-function ColorPicker({ color, update }: Pick<Settings, "color"> & { update: Update }) {
-  const t = useText();
-  const theme = useTheme();
-  const hex = COLORS.find((c) => c.id === color)?.[theme] ?? color;
+function HexField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: `#${string}`) => void;
+}) {
   const [draft, setDraft] = useState<string>();
 
-  function apply(value: string) {
-    const full = value.startsWith("#") ? value : "#" + value;
+  function apply(text: string) {
+    const full = text.startsWith("#") ? text : "#" + text;
 
     if (isHex(full)) {
-      update({ color: full });
+      onChange(full);
     }
   }
+
+  return (
+    <div className="control-field">
+      <span>{label}</span>
+
+      <div className="flex items-center gap-1.5">
+        <input
+          type="color"
+          className="size-4.5 cursor-pointer overflow-hidden rounded-[5px] border bg-transparent [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0"
+          value={value}
+          aria-label={label}
+          onChange={(event) => apply(event.target.value)}
+        />
+
+        <input
+          aria-label={label + " HEX"}
+          type="text"
+          className="w-[7.4ch] font-mono text-xs text-muted-foreground"
+          spellCheck={false}
+          maxLength={7}
+          value={draft ?? value.toUpperCase()}
+          onBlur={() => setDraft(undefined)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.currentTarget.blur();
+            }
+          }}
+          onChange={(event) => {
+            const next = event.target.value.toUpperCase();
+            setDraft(next);
+            apply(next);
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function ColorPicker({ color, update }: Pick<Settings, "color"> & { update: Update }) {
+  const t = useText();
+  const preset = COLORS.find((c) => c.id === color);
+  const { body, eyes } = typeof color === "string" ? preset! : color;
 
   return (
     <div>
       <div className="control-field">
         <span>{t.color}</span>
-
-        <div className="flex items-center gap-1.5">
-          <input
-            type="color"
-            className="size-4.5 cursor-pointer overflow-hidden rounded-[5px] border bg-transparent [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0"
-            value={hex}
-            aria-label={t.customColor}
-            onChange={(event) => apply(event.target.value)}
-          />
-
-          <input
-            aria-label="HEX"
-            type="text"
-            className="w-[7.4ch] font-mono text-xs text-muted-foreground"
-            spellCheck={false}
-            maxLength={7}
-            value={draft ?? hex.toUpperCase()}
-            onBlur={() => setDraft(undefined)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.currentTarget.blur();
-              }
-            }}
-            onChange={(event) => {
-              const next = event.target.value.toUpperCase();
-              setDraft(next);
-              apply(next);
-            }}
-          />
-        </div>
+        <small className="control-note">{preset ? t.colors[preset.id] : t.customColor}</small>
       </div>
 
       <div
-        className="mt-1.5 flex justify-between @max-[264px]:grid @max-[264px]:grid-cols-6"
+        className="my-1.5 flex justify-between @max-[264px]:grid @max-[264px]:grid-cols-6"
         role="group"
         aria-label={t.color}
       >
@@ -115,18 +134,29 @@ function ColorPicker({ color, update }: Pick<Settings, "color"> & { update: Upda
           <button
             key={c.id}
             className="group grid h-10 flex-1 place-items-center wide:h-7"
-            aria-pressed={color === c.id}
+            aria-pressed={c === preset}
             title={t.colors[c.id]}
             aria-label={t.colors[c.id]}
             onClick={() => update({ color: c.id })}
           >
             <span
-              className="grid size-5 place-content-center rounded-full text-white transition-transform group-hover:scale-110 group-aria-pressed:outline group-aria-pressed:outline-offset-2 group-aria-pressed:outline-foreground wide:size-4.5 dark:group-first:text-black"
-              style={{ background: c[theme] }}
+              className="grid size-5 place-content-center rounded-full inset-ring inset-ring-border transition-transform group-hover:scale-110 group-aria-pressed:outline group-aria-pressed:outline-offset-2 group-aria-pressed:outline-foreground wide:size-4.5"
+              style={{ background: c.body, color: c.eyes }}
             >
-              {color === c.id && <CheckIcon className="size-3 stroke-3" />}
+              {c === preset && <CheckIcon className="size-3 stroke-3" />}
             </span>
           </button>
+        ))}
+      </div>
+
+      <div className="grid gap-1.5">
+        {roles.map((role) => (
+          <HexField
+            key={role}
+            label={t[role]}
+            value={{ body, eyes }[role]}
+            onChange={(value) => update({ color: { body, eyes, [role]: value } })}
+          />
         ))}
       </div>
     </div>

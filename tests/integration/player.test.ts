@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 
-import { defineColor, defineExpression } from "../../packages/core/src/index.js";
+import { defineExpression } from "../../packages/core/src/index.js";
 import { defineMaterial, flat, mountAvatar, plush } from "../../packages/core/src/player/index.js";
 import type { DrawInput, RenderStatus } from "../../packages/core/src/player/index.js";
 import { mount } from "../mount.js";
@@ -51,26 +51,25 @@ test("invalid updates leave the current player and size intact", async () => {
   expect(draw.mock.lastCall![0].size).toBe(80);
 });
 
-test("a paused player redraws for new expression and color references", async () => {
+test("a paused player redraws for new expressions and color values", async () => {
   const draw = vi.fn();
   const material = defineMaterial({ create: () => ({ draw }) });
+  const color = { body: "#123456", eyes: "#ffffff" } as const;
   const props = {
     material,
     size: 128,
     paused: true,
     expression: defineExpression({}),
-    color: defineColor({ body: "#123456" }),
   };
-  const avatar = await mount(props);
-  avatar.update({ ...props, level: 0.5 });
+  const avatar = await mount({ ...props, color });
+  avatar.update({ ...props, color: { ...color }, level: 0.5 });
   await new Promise(requestAnimationFrame);
   expect(draw).toHaveBeenCalledTimes(1);
 
   props.expression = defineExpression({});
-  avatar.update(props);
+  avatar.update({ ...props, color });
   await expect.poll(() => draw.mock.calls.length).toBe(2);
-  props.color = defineColor({ body: "#123456" });
-  avatar.update(props);
+  avatar.update({ ...props, color: { ...color, eyes: "#000000" } });
   await expect.poll(() => draw.mock.calls.length).toBe(3);
 });
 

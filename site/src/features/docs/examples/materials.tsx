@@ -9,7 +9,7 @@ import { minSize } from "@/constants";
 import { localized, useText } from "@/i18n";
 import { materials } from "@/settings";
 import type { BuiltInMaterial } from "@/settings";
-import { useTheme } from "@/theme";
+import { useInk } from "@/theme";
 
 import { Demo, DemoButton, ExampleCode, Toolbar } from "../demo";
 
@@ -17,7 +17,7 @@ const materialSize = 180;
 
 function MaterialDemo() {
   const t = useText();
-  const theme = useTheme();
+  const color = useInk();
   const [material, setMaterial] = useState<BuiltInMaterial>(flat);
   const [size, setSize] = useState(materialSize);
   const [follow, setFollow] = useState(true);
@@ -25,8 +25,7 @@ function MaterialDemo() {
   const options: BloubBotProps = {
     shape: "ghost",
     expression: "natural",
-    color: "ink",
-    theme,
+    color,
     size,
     material,
     follow,

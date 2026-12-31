@@ -1,15 +1,16 @@
 import { expect, test, vi } from "vitest";
 
-import { defineColor } from "../../packages/core/src/index.js";
-import { defineMaterial, flat } from "../../packages/core/src/player/index.js";
+import {
+  defineMaterial,
+  flat,
+  matrix,
+  plush,
+  sticker,
+} from "../../packages/core/src/player/index.js";
 import type { Paint } from "../../packages/core/src/player/index.js";
 import { mount } from "../mount.js";
 
-const PALETTE = defineColor({
-  body: "#336699",
-  eyes: "#ffcc00",
-  dark: { body: "#cc3366", eyes: "#003333" },
-});
+const PALETTE = { body: "#336699", eyes: "#ffcc00" } as const;
 
 function createPaintMaterial(draw: (paint: Paint) => void) {
   return defineMaterial({ draw: ({ paint }) => draw(paint) });
@@ -38,22 +39,19 @@ test("default, hex and RGB colors draw the same pixels", async () => {
   }
 });
 
-test("default colors follow the theme and the palette", async () => {
+test("default colors follow the palette", async () => {
   const material = createPaintMaterial((paint) => {
     paint.body();
     paint.eyes();
   });
   const avatar = await mount({ material, color: PALETTE });
-  const light = avatar.canvas.toDataURL();
+  const initial = avatar.canvas.toDataURL();
 
-  for (const options of [
-    { color: PALETTE, theme: "dark" },
-    { color: "green", theme: "dark" },
-  ] as const) {
-    const reference = await mount({ material: flat, ...options });
+  for (const color of [{ body: "#cc3366", eyes: "#003333" }, "green"] as const) {
+    const reference = await mount({ material: flat, color });
     const expected = reference.canvas.toDataURL();
-    expect(expected).not.toBe(light);
-    avatar.update({ material, paused: true, size: 128, ...options });
+    expect(expected).not.toBe(initial);
+    avatar.update({ material, paused: true, size: 128, color });
     await expect.poll(() => avatar.canvas.toDataURL()).toBe(expected);
   }
 });
@@ -64,7 +62,7 @@ test("a custom body color keeps the default eye color", async () => {
     paint.eyes();
   });
   const custom = await mount({ material, color: PALETTE });
-  const color = defineColor({ body: "#ffffff", eyes: "#ffcc00" });
+  const color = { body: "#ffffff", eyes: "#ffcc00" } as const;
   const reference = await mount({ material: flat, color });
   expect(custom.canvas.toDataURL()).toBe(reference.canvas.toDataURL());
 });
@@ -94,3 +92,19 @@ test.each(["body", "eyes"] as const)("an invalid hex in paint.%s fails the draw"
       cause: new TypeError("Expected a six-digit hex color"),
     });
 });
+
+test.each([flat, plush, sticker, matrix])(
+  "$name draws both the body and the eyes in custom colors",
+  async (material) => {
+    const images = new Set<string>();
+    for (const color of [
+      PALETTE,
+      { body: "#cc3366", eyes: PALETTE.eyes },
+      { body: PALETTE.body, eyes: "#66ffcc" },
+    ] as const) {
+      const { canvas } = await mount({ material, color });
+      images.add(canvas.toDataURL());
+    }
+    expect(images.size).toBe(3);
+  },
+);

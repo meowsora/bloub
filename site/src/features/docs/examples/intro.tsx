@@ -6,7 +6,6 @@ import { Avatar } from "@/components/avatar";
 import { galleryExpressions } from "@/constants";
 import { localized, useText } from "@/i18n";
 import { supportsFollow } from "@/settings";
-import { useTheme } from "@/theme";
 
 import { ExampleCode } from "../demo";
 
@@ -21,7 +20,6 @@ const cast = [
 ] satisfies { shape: ShapeId; state: StateId }[];
 
 function Intro() {
-  const theme = useTheme();
   const t = useText();
   const [selected, setSelected] = useState(cast[2]!);
 
@@ -30,7 +28,6 @@ function Intro() {
     material: flat,
     expression: galleryExpressions[agent.shape],
     follow: supportsFollow(agent.state),
-    theme,
     size: avatarSize,
   });
 

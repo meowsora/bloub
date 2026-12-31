@@ -1,6 +1,6 @@
 import CustomDemo from "@/features/docs/examples/custom";
 
-Build a floating petal avatar with six `define*` helpers. You can combine any of these helpers with built-in materials and other presets.
+Build a floating petal avatar with five `define*` helpers. You can combine any of these helpers with built-in materials and other presets.
 
 Press the petal to tint it teal. Adjust the material strength, then make the avatar bow while it floats.
 
@@ -23,10 +23,9 @@ Save the definitions in `character.ts` or in `character.js` for Vanilla. Reuse t
 | Definition                                   | Role in this example                                              |
 | -------------------------------------------- | ----------------------------------------------------------------- |
 | [defineShape](/docs/define-shape/)           | Draw five petals using a radius function                          |
-| [defineColor](/docs/define-color/)           | Mix a rose palette for both themes                                |
 | [defineExpression](/docs/define-expression/) | Tilt the eyes of the drowsy face                                  |
 | [defineState](/docs/define-state/)           | Float in a loop and schedule a blink                              |
 | [defineAction](/docs/define-action/)         | Bow toward the chosen side                                        |
 | [defineMaterial](/docs/define-material/)     | Change the color on contact and reuse the renderer with `.with()` |
 
-Each component package exports all six helpers. In Vanilla, import `defineMaterial` from `@meowsora/bloub-core/player` and the other five helpers from `@meowsora/bloub-core`.
+Each component package exports all five helpers. In Vanilla, import `defineMaterial` from `@meowsora/bloub-core/player` and the other four helpers from `@meowsora/bloub-core`.

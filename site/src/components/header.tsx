@@ -159,4 +159,4 @@ function SiteHeader({
 
 const Header = localized(SiteHeader);
 
-export { Header, ThemeSwitch };
+export { Header };

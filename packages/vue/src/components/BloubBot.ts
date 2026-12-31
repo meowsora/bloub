@@ -19,7 +19,6 @@ const options = {
   shape: preset as PropType<AvatarOptions["shape"]>,
   expression: preset as PropType<AvatarOptions["expression"]>,
   view: preset as PropType<AvatarOptions["view"]>,
-  theme: String as PropType<AvatarOptions["theme"]>,
   color: preset as PropType<AvatarOptions["color"]>,
   follow: Boolean as PropType<AvatarOptions["follow"]>,
   maxFps: Number as PropType<AvatarOptions["maxFps"]>,

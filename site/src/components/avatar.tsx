@@ -21,7 +21,6 @@ function Avatar({ tiny = false, ...props }: BloubBotProps & { tiny?: boolean }) 
       style={{ width: size, height: size }}
     >
       <BloubBot
-        theme={theme}
         {...props}
         className={unavailable ? "invisible" : props.className}
         onRenderStatus={report}

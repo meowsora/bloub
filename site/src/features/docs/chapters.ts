@@ -6,7 +6,6 @@ const groups = {
   customization: [
     "custom",
     "define-shape",
-    "define-color",
     "define-expression",
     "define-state",
     "define-action",

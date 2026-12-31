@@ -1,21 +1,14 @@
 import {
   defineAction,
-  defineColor,
   defineExpression,
   defineMaterial,
   defineShape,
   defineState,
 } from "@meowsora/bloub-react";
 
-const rose = defineColor({
-  body: "#E87493",
-  eyes: "#401832",
-  dark: { body: "#FFA4BA" },
-});
-
 const petal = defineShape({
   radius: (angle) => 0.94 + 0.06 * Math.cos(5 * angle),
-  color: rose,
+  color: { body: "#E87493", eyes: "#401832" },
 });
 
 const mellow = defineExpression({

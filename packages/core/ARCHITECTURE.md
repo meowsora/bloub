@@ -128,9 +128,10 @@ All frame coordinates must be finite. Colors, time and pointer contact travel se
 
 ## Player lifecycle
 
-`player/options.ts` treats each update as a full replacement. It compares object inputs by
-reference and reuses the scene across audio, pointer, pause and listener updates. Changing
-only `view` redirects the gaze without restarting the expression transition.
+`player/options.ts` treats each update as a full replacement. It compares colors by value
+and other object inputs by reference. The scene is reused across audio, pointer, pause and
+listener updates. Changing only `view` redirects the gaze without restarting the expression
+transition.
 
 `player/mount.ts` owns the pointer, observers and device connection. `scheduler.ts` shares
 one display callback across mounts. A single phase describes each player:
@@ -171,6 +172,9 @@ position and reads layout only when the state follows the pointer or the materia
 The player draws the scene's material directly. A creation or draw failure stops playback
 and reports `error`. The next update retries. `onMaterialError` identifies the material and
 phase, including failures during cleanup.
+
+A preset passes through the material before drawing, so each finish can tune it. A custom color
+pair reaches every material unchanged. The host owns light and dark themes.
 
 `webgl/device.ts` uses `OffscreenCanvas` to share one WebGL 2 device per document. The
 player reports `unavailable` if the canvas already has another drawing context. Releasing
@@ -233,8 +237,11 @@ animation's translation in canvas coordinates.
 **Sticker.** Project the outline and both eyes onto the crease normal. Limit the depth of
 the fold so the reflected tip clears the eyes. Reflect fragment positions across the crease
 to sample the back of the same contour. The player clock drives the highlights and corner.
+Presets print the eyes in the outline ink. Custom eyes use their own color.
 
-**Matrix.** Keep the grid in body coordinates so the casing and lights move together.
+**Matrix.** The eye color lights the diodes. The body color tints the casing and the glass. Raise
+dark eyes to a minimum brightness and cap the luma of the glass so the lights stay readable.
+Presets light the eyes in the body color over a near-black panel. Keep the grid in body coordinates so the casing and lights move together.
 The CSS size determines the pitch, approaching 56 columns per reference diameter at large
 sizes. The pixel footprint controls antialiasing. At icon sizes, blend the lit dots into
 the continuous eye paths. Clamp the metal highlights before premultiplying by coverage.

@@ -23,8 +23,7 @@ test("renders white plush and curved eyelids on a dark background", async () => 
   const avatar = await mount({
     material: plush,
     shape: "cloud",
-    theme: "dark",
-    color: "ink",
+    color: "white",
     expression: "smile",
     size: 96,
   });
@@ -39,7 +38,7 @@ test("fits asymmetric eyes inside a custom concave outline", async () => {
     shape,
     expression: "curious",
     view: "side",
-    color: "#046861",
+    color: { body: "#046861", eyes: "#ffffff" },
   });
   await expect.element(avatar.canvas).toMatchScreenshot();
 });

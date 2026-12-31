@@ -17,7 +17,7 @@ import { createSurfaceProfile } from "./surface-profile.js";
 import { createTexture } from "./texture.js";
 
 /** Fur that responds to pointer movement and touch drags. */
-const plush = createMaterial("plush", createPlush, "drag");
+const plush = createMaterial("plush", createPlush, { contact: "drag" });
 
 /** Keep room for the fringe inside the original avatar framing, in radii. */
 const BODY_SCALE = 0.905;

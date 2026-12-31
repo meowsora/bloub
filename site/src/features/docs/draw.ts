@@ -1,8 +1,8 @@
-import type { Frame } from "@meowsora/bloub-core";
+import type { ColorOptions, Frame } from "@meowsora/bloub-core";
 
 const extent = 3.05;
 
-function draw(canvas: HTMLCanvasElement, frame: Frame, fill: string) {
+function draw(canvas: HTMLCanvasElement, frame: Frame, colors: ColorOptions) {
   const ctx = canvas.getContext("2d")!;
   const { body, transform, eyes } = frame;
   const width = canvas.width;
@@ -15,7 +15,7 @@ function draw(canvas: HTMLCanvasElement, frame: Frame, fill: string) {
   ctx.rotate(transform.roll);
   ctx.scale(transform.scaleX, transform.scaleY);
 
-  ctx.fillStyle = fill;
+  ctx.fillStyle = colors.body;
   ctx.beginPath();
   body.radii.forEach((radius, i) => {
     const angle = (i * 2 * Math.PI) / body.radii.length;
@@ -25,7 +25,7 @@ function draw(canvas: HTMLCanvasElement, frame: Frame, fill: string) {
   ctx.closePath();
   ctx.fill();
 
-  ctx.fillStyle = fill === "#ffffff" ? "#000000" : "#ffffff";
+  ctx.fillStyle = colors.eyes;
   for (const eye of eyes) {
     ctx.beginPath();
     for (const p of eye.points) {

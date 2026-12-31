@@ -10,7 +10,7 @@ import { previewSize } from "@/constants";
 import { localized, useText } from "@/i18n";
 import { defaultPreset, shuffled, supportsFollow } from "@/settings";
 import type { Preset } from "@/settings";
-import { useMedia, useTheme } from "@/theme";
+import { useInk, useMedia } from "@/theme";
 
 const mobileQuery = "(max-width: 639px)";
 
@@ -18,7 +18,7 @@ const mobileSize = 240;
 
 function Home() {
   const t = useText();
-  const theme = useTheme();
+  const color = useInk();
   const small = useMedia(mobileQuery);
 
   const bot = useRef<AvatarHandle>(null);
@@ -26,7 +26,7 @@ function Home() {
 
   const { material, state } = settings;
   const size = small ? mobileSize : previewSize;
-  const options = { ...settings, size, theme, follow: supportsFollow(state) };
+  const options = { ...settings, color, size, follow: supportsFollow(state) };
 
   return (
     <main className="mx-3 mb-10 max-w-[1080px] border-x border-foreground/12 pt-10 md:mx-auto md:w-11/12 min-[88rem]:pt-20 2xl:pt-28">

@@ -1,12 +1,11 @@
-import { COLORS, EXPRESSIONS, SHAPES, STATES, flat } from "@meowsora/bloub-react";
+import { COLORS, DEFAULT_COLOR, EXPRESSIONS, SHAPES, STATES, flat } from "@meowsora/bloub-react";
 import type { BloubBotProps, View } from "@meowsora/bloub-react";
 import { useState } from "react";
 
 import { Avatar } from "@/components/avatar";
-import { ThemeSwitch } from "@/components/header";
 import { demoSize, views } from "@/constants";
 import { localized, useText } from "@/i18n";
-import { useTheme } from "@/theme";
+import { useInk } from "@/theme";
 
 import { Demo, DemoButton, ExampleCode, Toolbar } from "../demo";
 
@@ -18,16 +17,17 @@ function Presets({ name }: { name: keyof typeof choices }) {
   const [index, setIndex] = useState(0);
   const [view, setView] = useState<View>("auto");
   const t = useText();
-  const theme = useTheme();
+  const ink = useInk();
+  const shape = SHAPES[index];
+  const inked = name !== "shape" || shape!.color === DEFAULT_COLOR;
 
   const options: BloubBotProps = {
     material: flat,
+    color: inked ? ink : undefined,
     [name]: choices[name][index]!.id,
     view: name === "expression" ? view : undefined,
-    theme,
     size: demoSize,
   };
-  const shape = SHAPES[index];
 
   return (
     <div className="my-6 min-w-0 text-sm leading-relaxed">
@@ -54,7 +54,11 @@ function Presets({ name }: { name: keyof typeof choices }) {
               </small>
             )}
 
-            {name === "color" && <small>{COLORS[index]![theme]}</small>}
+            {name === "color" && (
+              <small>
+                {COLORS[index]!.body} · {COLORS[index]!.eyes}
+              </small>
+            )}
           </>
         }
       >
@@ -64,7 +68,7 @@ function Presets({ name }: { name: keyof typeof choices }) {
               {name === "color" && (
                 <i
                   className="size-3.5 rounded-full inset-ring inset-ring-border"
-                  style={{ background: COLORS[i]![theme] }}
+                  style={{ background: COLORS[i]!.body }}
                 />
               )}
               {id}
@@ -78,15 +82,6 @@ function Presets({ name }: { name: keyof typeof choices }) {
                   {v}
                 </DemoButton>
               ))}
-            </Toolbar>
-          )}
-
-          {name === "color" && (
-            <Toolbar className="mt-2.5 basis-full">
-              <ThemeSwitch />
-              <span>
-                {t.theme} · {t[theme]}
-              </span>
             </Toolbar>
           )}
         </Toolbar>

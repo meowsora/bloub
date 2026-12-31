@@ -9,7 +9,6 @@ interface Section {
 
 const catalog: Section[] = [
   { id: "define-shape", values: "defineShape", types: "ShapeOptions CustomShape" },
-  { id: "define-color", values: "defineColor", types: "ColorOptions CustomColor" },
   {
     id: "define-expression",
     values: "defineExpression",
@@ -26,7 +25,7 @@ const catalog: Section[] = [
   },
   { id: "gaze", types: "View ViewValue" },
   { id: "colors", values: "COLORS DEFAULT_COLOR", types: "ColorId ColorValue" },
-  { id: "colors", anchor: "theme", types: "Theme" },
+  { id: "colors", anchor: "coloroptions", types: "ColorOptions" },
   { id: "states", values: "STATES DEFAULT_STATE", types: "StateId StateValue" },
   { id: "actions", values: "ACTIONS", types: "ActionId ActionValue ActionDirection" },
 ];

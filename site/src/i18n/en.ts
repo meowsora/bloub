@@ -44,7 +44,9 @@ const en = {
   shape: "Shape",
   material: "Material",
   color: "Color",
-  customColor: "Custom color",
+  customColor: "Custom",
+  body: "Body",
+  eyes: "Eyes",
   size: "Size",
   expression: "Expression",
   state: "Agent state",
@@ -128,7 +130,8 @@ const en = {
   },
 
   colors: {
-    ink: "Ink",
+    black: "Black",
+    white: "White",
     brown: "Brown",
     red: "Red",
     orange: "Orange",
@@ -195,7 +198,6 @@ const en = {
     compose: "Combining animations",
     custom: "Custom avatars",
     "define-shape": "defineShape",
-    "define-color": "defineColor",
     "define-expression": "defineExpression",
     "define-state": "defineState",
     "define-action": "defineAction",
