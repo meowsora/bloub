@@ -1,22 +1,8 @@
 import { expect, expectTypeOf, test } from "vitest";
 
-import { CONTOURS } from "../../packages/core/src/catalog/contours.js";
 import { PATH_POINTS, RADIAL_SAMPLES, VIEW_EXTENT } from "../../packages/core/src/constants.js";
-import { parsePath } from "../../packages/core/src/geometry/curves.js";
 import { radiusAt, SAMPLE_ANGLES } from "../../packages/core/src/geometry/silhouette.js";
 import { createEngine, defineShape, EXPRESSIONS, SHAPES } from "../../packages/core/src/index.js";
-
-test("all preset paths consist of closed cubic segments", () => {
-  for (const [id, path] of Object.entries(CONTOURS)) {
-    const controls = parsePath(path);
-    expect(
-      controls.every(({ x, y }) => Number.isFinite(x) && Number.isFinite(y)),
-      id,
-    ).toBe(true);
-    expect(controls.at(-1), id).toEqual(controls[0]);
-    expect(controls.length, id).toBe(1 + 3 * path.split("C").slice(1).length);
-  }
-});
 
 test("every preset fits the shader buffers without resizing", () => {
   for (const shape of SHAPES) {

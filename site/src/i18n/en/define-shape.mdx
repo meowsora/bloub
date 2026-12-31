@@ -8,8 +8,25 @@ Choose exactly one input in `ShapeOptions`.
 
 - `radius(angle)` returns the distance to the outer edge. The angle starts on the positive X axis and increases clockwise in radians. The function runs at 512 evenly spaced angles.
 - `radii` supplies an array of samples in the same order. Bloub resamples them to 512 directions.
+- `path` supplies one closed SVG contour, with an optional `viewBox`.
 
 Radii must be finite and nonnegative. At least one radius must remain positive after resampling. The reference circle has a radius of 1.
+
+## SVG path [#path]
+
+Paste the `d` attribute of an outline and the `viewBox` of its SVG.
+
+```ts
+const badge = defineShape({
+  path: "M 12 0 L 24 12 L 12 24 L 0 12 Z",
+  viewBox: [0, 0, 24, 24],
+});
+```
+
+- Use absolute `M`, `L`, `H`, `V`, `C` and `Z` commands and repeat the letter for every segment. Convert relative commands, arcs and other curves first.
+- `viewBox` is `[minX, minY, width, height]`. Its center becomes the center of the avatar and its longer side spans the diameter of the reference circle. It defaults to `[-100, -100, 200, 200]`.
+- The contour must surround the center of the `viewBox`. Adjust the box if the artwork sits off center.
+- Each direction keeps only the outermost edge, so holes and overhangs are filled.
 
 ## Placement [#placement]
 

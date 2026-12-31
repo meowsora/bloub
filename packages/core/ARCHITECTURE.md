@@ -46,7 +46,7 @@ Each module in `src/` may import directly from the dependencies listed below.
 
 1. `catalog/` resolves colors, shapes and expressions. TypeScript checks IDs, callbacks,
    mutually exclusive inputs and read-only data. Runtime checks cover numeric ranges,
-   color syntax and timing. Custom definitions carry their own data and style.
+   color and path syntax, and timing. Custom definitions carry their own data and style.
    Each preset expression declares its action duration, travel and eyelid shape in
    `catalog/expressions.ts`. Custom expressions inherit them. Clips list the expressions that
    perform them with restraint, and keep one-off flourishes next to the motion they change.
@@ -115,6 +115,9 @@ All frame coordinates must be finite. Colors, time and pointer contact travel se
   angular grid. Reject empty, negative or non-finite radii and nonpositive zoom. The
   resampled body must keep at least one positive radius. Default `faceY` and `travel`
   independently. Derive clearance only when `safeRadii` is absent.
+- Presets and custom paths share the parser in `geometry/path.ts`. It accepts one closed contour
+  with absolute `M`, `L`, `H`, `V`, `C` and `Z` commands. Fit the `viewBox` before measuring radii
+  and reject contours that miss its center.
 - At each projected point, compare the distance from the origin to both profiles. Apply the
   tightest radial limit to the pair and their displacement. This keeps both eyes inside
   concave shapes. A zero limit leaves no room to draw eyes.

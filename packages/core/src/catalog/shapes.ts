@@ -1,5 +1,6 @@
 import { STANDARD_TRAVEL } from "../constants.js";
 import { measureRadii, sampleProfile } from "../geometry/radial-profile.js";
+import type { ViewBox } from "../geometry/radial-profile.js";
 import { fitShape } from "../geometry/shape.js";
 import type { FittedShape, ShapeGeometry } from "../geometry/shape.js";
 import { SAMPLE_ANGLES } from "../geometry/silhouette.js";
@@ -75,8 +76,16 @@ type ShapeOptions = Partial<Omit<ShapeGeometry, "radii">> & {
   readonly name?: string;
   readonly color?: ColorValue;
 } & (
-    | { radii: readonly number[]; radius?: never }
-    | { radius(angle: number): number; radii?: never }
+    | { radii: readonly number[]; radius?: never; path?: never; viewBox?: never }
+    | { radius(angle: number): number; radii?: never; path?: never; viewBox?: never }
+    | {
+        /** One closed contour using absolute M, L, H, V, C and Z commands. */
+        path: string;
+        /** Box to center and fit to the reference circle. Defaults to [-100, -100, 200, 200]. */
+        viewBox?: ViewBox;
+        radii?: never;
+        radius?: never;
+      }
   );
 
 interface CustomShape extends FittedShape {
@@ -89,6 +98,8 @@ function defineShape({
   color = DEFAULT_COLOR,
   radius,
   radii,
+  path,
+  viewBox,
   zoom = 1,
   shiftY = 0,
   ...geometry
@@ -96,7 +107,9 @@ function defineShape({
   const shape = {
     ...fitShape({
       ...geometry,
-      radii: radius ? SAMPLE_ANGLES.map((angle) => radius(angle)) : radii,
+      radii: radius
+        ? SAMPLE_ANGLES.map((angle) => radius(angle))
+        : (radii ?? measureRadii(path, viewBox)),
       zoom,
       shiftY,
     }),

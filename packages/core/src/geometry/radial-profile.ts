@@ -1,20 +1,42 @@
 import { DESIGN_RADIUS } from "../constants.js";
 import { checkNumber } from "../validation.js";
-import { parsePath, sampleCubics } from "./curves.js";
+import { sampleCubics } from "./curves.js";
+import { parsePath } from "./path.js";
 import { SAMPLE_DIRECTIONS, SAMPLE_ANGLES, radiusAt } from "./silhouette.js";
+import type { Point } from "./silhouette.js";
 
-/** Target point count along the SVG path before measuring radii. */
-const TARGET_SAMPLE_COUNT = 740;
+/** Source box as minimum x, minimum y, width and height in path units. */
+type ViewBox = readonly [minX: number, minY: number, width: number, height: number];
+
+/** Design coordinates, centered at (0, 0) around the reference circle. */
+const DESIGN_VIEW_BOX: ViewBox = [
+  -DESIGN_RADIUS,
+  -DESIGN_RADIUS,
+  2 * DESIGN_RADIUS,
+  2 * DESIGN_RADIUS,
+];
+/** Points per path segment before measuring radii. */
+const STEPS_PER_SEGMENT = 64;
+/** Smallest path radius in reference radii. Rounding can nudge an edge off the center. */
+const MIN_PATH_RADIUS = 1e-6;
 /** Inset from the body edge used to fit the eyes, in reference radii. */
 const EYE_CLEARANCE = 0.202;
 
-/** Measure the outermost edge of a catalog contour along each shader direction. */
-function measureRadii(path: string): number[] {
-  const controls = parsePath(path);
-  const segments = (controls.length - 1) / 3;
-  const points = sampleCubics(controls, Math.ceil(TARGET_SAMPLE_COUNT / segments));
+/** Center the box and scale its longer side to the diameter of the reference circle. */
+function fitViewBox(controls: readonly Point[], [minX, minY, width, height]: ViewBox): Point[] {
+  checkNumber(width, "viewBox width", Number.MIN_VALUE);
+  checkNumber(height, "viewBox height", Number.MIN_VALUE);
+  const centerX = checkNumber(minX, "viewBox minX") + width / 2;
+  const centerY = checkNumber(minY, "viewBox minY") + height / 2;
+  const scale = 2 / Math.max(width, height);
+  return controls.map(({ x, y }) => ({ x: (x - centerX) * scale, y: (y - centerY) * scale }));
+}
 
-  return SAMPLE_DIRECTIONS.map((ray) => {
+/** Measure the outermost edge of a closed path along each shader direction. */
+function measureRadii(path: string, viewBox = DESIGN_VIEW_BOX): number[] {
+  const points = sampleCubics(fitViewBox(parsePath(path), viewBox), STEPS_PER_SEGMENT);
+
+  const radii = SAMPLE_DIRECTIONS.map((ray) => {
     let radius = 0;
     let from = points.at(-1)!;
     for (const to of points) {
@@ -28,8 +50,12 @@ function measureRadii(path: string): number[] {
       }
       from = to;
     }
-    return radius / DESIGN_RADIUS;
+    return radius;
   });
+  if (!radii.every((radius) => radius > MIN_PATH_RADIUS)) {
+    throw new RangeError("Path must surround the center of its viewBox");
+  }
+  return radii;
 }
 
 /** Copy a profile onto the shader grid, independent of the caller's array. */
@@ -69,3 +95,4 @@ function sampleProfile(source: readonly number[], clearance?: readonly number[])
 }
 
 export { measureRadii, sampleProfile };
+export type { ViewBox };

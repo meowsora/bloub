@@ -22,6 +22,8 @@ import { resolveOptions } from "../../packages/core/src/player/options.js";
 
 test("custom definitions use the declared flags, callbacks and mutually exclusive shape sources", () => {
   expectTypeOf({ radius: () => 1, radii: [1] }).not.toMatchTypeOf<ShapeOptions>();
+  expectTypeOf({ path: "", radii: [1] }).not.toMatchTypeOf<ShapeOptions>();
+  expectTypeOf<{ radii: number[]; viewBox: [0, 0, 2, 2] }>().not.toMatchTypeOf<ShapeOptions>();
   expectTypeOf({}).not.toMatchTypeOf<ShapeOptions>();
   expectTypeOf({ duration: 1 }).not.toMatchTypeOf<ActionOptions | StateOptions>();
   expectTypeOf<CustomState>().not.toMatchTypeOf<CustomAction>();
