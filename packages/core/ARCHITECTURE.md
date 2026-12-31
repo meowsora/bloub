@@ -235,8 +235,9 @@ width consistent on steep edges. Scale the body and eyes together while keeping 
 animation's translation in canvas coordinates.
 
 **Sticker.** Project the outline and both eyes onto the crease normal. Limit the depth of
-the fold so the reflected tip clears the eyes. Reflect fragment positions across the crease
-to sample the back of the same contour. The player clock drives the highlights and corner.
+the curl so its tip clears the eyes. The corner wraps half a turn around a cylinder. Unroll each
+fragment to its place on the flat sheet to sample the front and back of the same contour, so
+the uncurled corner always completes the outline. The player clock drives the highlights and corner.
 Presets print the eyes in the outline ink. Custom eyes use their own color.
 
 **Matrix.** The eye color lights the diodes. The body color tints the casing and the glass. Raise

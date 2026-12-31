@@ -8,9 +8,9 @@ import type { Surface, SurfaceContext } from "../../webgl/surface.js";
 import { createMaterial } from "../material.js";
 import { placeOutline } from "../outline.js";
 import { bodyFragment } from "./body.frag.js";
-import { STARS } from "./constants.js";
+import { CURL_RADIUS, STARS } from "./constants.js";
 
-/** Die-cut sticker with a reflective fold. */
+/** Die-cut sticker with a curled corner. */
 const sticker = createMaterial("sticker", createSticker, {
   adaptPreset: ({ body }) => ({ body, eyes: INK }),
 });
@@ -19,10 +19,12 @@ const sticker = createMaterial("sticker", createSticker, {
 const BODY_SCALE = 0.923;
 /** Outline, stars, halftone and the eyes of presets, in display RGB. */
 const INK: Rgb = [0.102, 0.073, 0.195];
-/** Width of the white stock, fold depth and eye clearance in body radii. */
+/** Width of the white stock, depth of the lifted corner and eye clearance in body radii. */
 const PAPER = 0.103;
-const DEPTH = 0.185;
+const DEPTH = 0.235;
 const CLEARANCE = 0.09;
+/** Paper taken up by the bend, compared with a flat fold, in body radii. */
+const BEND_LENGTH = (Math.PI - 2) * CURL_RADIUS;
 /** Crease normal in clockwise degrees, clear of the valleys between adjacent lobes. */
 const ANGLE = radians(35);
 const NX = Math.cos(ANGLE);
@@ -30,7 +32,7 @@ const NY = Math.sin(ANGLE);
 /** Flex in body radii and oscillation speed in radians per second. */
 const FLEX = 0.012;
 const FREQUENCY = 1.6;
-/** Reflect only the available corner. Keep the entire returned flap clear of both eye paths. */
+/** Lift only the available corner. Keep the entire returned flap clear of both eye paths. */
 function resolveFoldPlane(frame: Frame, time: number) {
   const { radii } = frame.body;
   const along = ({ x, y }: Point) => x * NX + y * NY;
@@ -38,7 +40,7 @@ function resolveFoldPlane(frame: Frame, time: number) {
   const face = Math.max(0, ...frame.eyes.flatMap((eye) => eye.points.map(along)));
   const edge = reach + PAPER;
   const depth = DEPTH + FLEX * Math.sin(time * FREQUENCY + frame.transform.roll);
-  const crease = Math.max(edge - depth, (edge + face + CLEARANCE) / 2);
+  const crease = Math.max(edge - depth, (edge + face + CLEARANCE - BEND_LENGTH) / 2);
   return [NX, NY, crease, PAPER] as const;
 }
 

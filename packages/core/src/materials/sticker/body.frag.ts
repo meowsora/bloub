@@ -1,8 +1,8 @@
 import { PATH_POINTS } from "../../constants.js";
 import { outlineGlsl } from "../outline.glsl.js";
-import { STARS } from "./constants.js";
+import { CURL_RADIUS, STARS } from "./constants.js";
 
-/** A laminated print and the mirrored reverse of its lifted corner. */
+/** A laminated print and the reverse of its curled corner. */
 const bodyFragment =
   outlineGlsl +
   /* glsl */ `
@@ -76,6 +76,8 @@ const float CONTACT_DEPTH = .28;
 const float CONTACT_SPREAD = .034;
 const float PAPER_LIP = .014;
 const float PAPER_BEVEL = .012;
+const float CURL_RADIUS = ${CURL_RADIUS};
+const float HALF_TURN = .5 * TAU;
 const float FOLD_SHADOW = .46;
 const float FOLD_SPREAD = .106;
 const float FOLD_SOFTNESS = .06;
@@ -200,10 +202,24 @@ vec3 printStars(vec3 color) {
   return color;
 }
 
-vec3 corner(vec3 color, float crease, float paper) {
-  if (crease < -FOLD_RANGE || crease > uPixel) return color;
-  vec2 reflected = p - 2. * crease * uFold.xy;
-  float edge = edgeDistance(reflected) - paper;
+vec3 sheetAt(vec2 q) {
+  float crease = dot(q, uFold.xy) - uFold.z;
+  float lean = asin(clamp(crease / CURL_RADIUS + 1., 0., 1.));
+  float level = min(crease + CURL_RADIUS, 0.);
+  float front = CURL_RADIUS * (lean - 1.) + level;
+  float back = CURL_RADIUS * (HALF_TURN - 1. - lean) - level;
+  float edge = edgeDistance(q + (front - crease) * uFold.xy);
+  float flap = crease > -FOLD_RANGE
+    ? edgeDistance(q + (back - crease) * uFold.xy) - uFold.w
+    : FOLD_RANGE;
+  return vec3(edge, flap, crease);
+}
+
+float silhouette(vec3 sheet) {
+  return max(min(sheet.x - uFold.w, sheet.y), sheet.z);
+}
+
+vec3 corner(vec3 color, float crease, float edge) {
   float shadow = 1. - smoothstep(-FOLD_SOFTNESS, FOLD_SPREAD, edge);
   color = mix(color, SHADOW, FOLD_SHADOW * shadow);
   vec3 back = mix(PEARL, clamp(uColor + BACK_LIGHT, 0., 1.), FOLD_TINT);
@@ -216,13 +232,15 @@ vec3 corner(vec3 color, float crease, float paper) {
 }
 
 void main() {
-  float edge = edgeDistance(p);
+  vec3 sheet = sheetAt(p);
+  float edge = sheet.x;
   float paper = uFold.w;
-  float crease = dot(p, uFold.xy) - uFold.z;
-  float cut = max(edge - paper, crease);
+  float cut = silhouette(sheet);
+  float lip = cut;
   float shadow = 0.;
   if (cut > -uPixel && cut < CAST_SPREAD + length(CAST_OFFSET)) {
-    float castEdge = max(edgeDistance(p - CAST_OFFSET) - paper, crease - dot(CAST_OFFSET, uFold.xy));
+    lip = min(cut, silhouette(sheetAt(p - vec2(0., PAPER_LIP))));
+    float castEdge = max(edgeDistance(p - CAST_OFFSET) - paper, sheet.z - dot(CAST_OFFSET, uFold.xy));
     shadow = CAST_DEPTH * (1. - smoothstep(-CAST_SPREAD, CAST_SPREAD, castEdge));
     shadow += CONTACT_DEPTH * (1. - smoothstep(0., CONTACT_SPREAD, cut));
   }
@@ -230,8 +248,7 @@ void main() {
   vec3 stock = mix(PAPER_EDGE, PAPER, smoothstep(0., PAPER_BEVEL, paper - edge));
   vec3 printColor = mix(uInk, printStars(foil(edge)), coverage(edge));
   vec3 color = mix(stock, printColor, coverage(edge - ink));
-  color = corner(color, crease, paper);
-  float lip = cut - PAPER_LIP * smoothstep(0., 1., p.y);
+  color = corner(color, sheet.z, sheet.y);
   float alpha = coverage(lip);
   color = mix(PAPER_EDGE, color, coverage(cut));
   float shade = (1. - alpha) * shadow;

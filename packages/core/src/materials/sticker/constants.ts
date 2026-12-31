@@ -5,4 +5,7 @@ const STARS = [
   [111, 0.7, 0.072, 2],
 ] as const;
 
-export { STARS };
+/** Bend radius of the curled corner in body radii. Supplies CURL_RADIUS in body.frag.ts. */
+const CURL_RADIUS = 0.055;
+
+export { CURL_RADIUS, STARS };
