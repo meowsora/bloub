@@ -94,15 +94,6 @@ export function Preview() {
       <button onClick={() => setPaused(!paused)}>
         {paused ? "Resume" : "Pause"}
       </button>
-
-      <button
-        onClick={() => {
-          setPaused(false);
-          bot.current?.replay();
-        }}
-      >
-        Replay
-      </button>
     </>
   );
 }`,

@@ -6,7 +6,6 @@ import { warnOnce } from "../warn.js";
 import { connectDevice } from "../webgl/device.js";
 import type { DeviceConnection } from "../webgl/device.js";
 import { resolveOptions } from "./options.js";
-import type { ResolvedOptions } from "./options.js";
 import { createPacer } from "./pacer.js";
 import { trackPointer } from "./pointer.js";
 import { createSampler } from "./sampler.js";
@@ -47,7 +46,6 @@ function createUnavailableAvatar(
       current = props;
     },
     play() {},
-    replay() {},
     destroy() {
       current = undefined;
     },
@@ -60,7 +58,6 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions): Mounted
   let status: RenderStatus | undefined;
   let options = resolveOptions(initial);
   let requested = options;
-  let restartPending = false;
   let queuedAction: ActionRequest | undefined;
   let unsubscribe: (() => void) | undefined;
   const pacer = createPacer();
@@ -143,7 +140,7 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions): Mounted
     try {
       settle(outcome);
     } finally {
-      if (restartPending || requested !== options) {
+      if (requested !== options) {
         commit();
       }
     }
@@ -233,12 +230,11 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions): Mounted
   }
 
   /** Apply the latest eligible trigger to the scene that will actually be sampled. */
-  function request(next: ResolvedOptions, { restart = false }: { restart?: boolean } = {}) {
-    requested = next;
-    if (restart || !acceptsActions()) {
+  function update(props: AvatarOptions) {
+    requested = resolveOptions(props, requested);
+    if (!acceptsActions()) {
       queuedAction = undefined;
     }
-    restartPending ||= restart;
     if (phase !== "drawing") {
       commit();
     }
@@ -246,22 +242,15 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions): Mounted
 
   function commit() {
     const previous = options;
-    const restart = restartPending;
     options = requested;
-    restartPending = false;
     if (phase === "destroyed") {
       return;
     }
 
     const { scene, paused } = options;
     const held = previous.paused && paused && previous.scene === scene;
-    if (held && !restart && phase !== "error") {
+    if (held && phase !== "error") {
       return;
-    }
-    if (restart) {
-      sampler.rewind();
-      pacer.reset();
-      renew();
     }
     if (scene.size !== previous.scene.size) {
       resize();
@@ -271,8 +260,7 @@ function mountAvatar(canvas: HTMLCanvasElement, initial: AvatarOptions): Mounted
 
   return {
     canvas,
-    update: (props) => request(resolveOptions(props, requested)),
-    replay: () => request(requested, { restart: true }),
+    update,
     play(action, direction) {
       if (!inactive() && acceptsActions()) {
         queuedAction = { clip: resolveAction(action), direction };

@@ -78,11 +78,6 @@ import { ref, useTemplateRef } from "vue";
 
 const bot = useTemplateRef<AvatarHandle>("bot");
 const paused = ref(false);
-
-function replay() {
-  paused.value = false;
-  bot.value?.replay();
-}
 </script>
 
 <template>
@@ -103,8 +98,6 @@ function replay() {
   <button @click="paused = !paused">
     {{ paused ? "Resume" : "Pause" }}
   </button>
-
-  <button @click="replay">Replay</button>
 </template>`,
   render: `<script setup lang="ts">
 import { BloubBot, flat, type RenderStatus } from "@meowsora/bloub-vue";

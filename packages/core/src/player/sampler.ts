@@ -111,18 +111,11 @@ function createSampler(idleOffset = 0) {
     return frame;
   }
 
-  function rewind() {
-    suspend();
-    clock = 0;
-    live = undefined;
-  }
-
   return {
     get clock() {
       return clock;
     },
     sample,
-    rewind,
     suspend,
   };
 }

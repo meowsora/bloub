@@ -36,7 +36,7 @@ export function AgentAvatar(props: { isThinking: boolean }) {
 }
 ```
 
-Read `props.isThinking` in JSX so Solid tracks changes. The `ref` callback stores the avatar handle in `bot`. Call `bot?.replay()` to restart the animation.
+Read `props.isThinking` in JSX so Solid tracks changes. The `ref` callback stores the avatar handle in `bot`.
 
 Explore the [avatar options](https://bloub.meowsora.com/docs/options/) and [playback controls](https://bloub.meowsora.com/docs/controls/).
 

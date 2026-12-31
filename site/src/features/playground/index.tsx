@@ -1,6 +1,6 @@
 import type { ActionId, ActionDirection, AvatarHandle } from "@meowsora/bloub-react";
 import { cn } from "cn";
-import { PauseIcon, PlayIcon, RotateCcwIcon, SlidersHorizontalIcon, XIcon } from "lucide-react";
+import { PauseIcon, PlayIcon, SlidersHorizontalIcon, XIcon } from "lucide-react";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 import { Avatar } from "@/components/avatar";
@@ -24,6 +24,7 @@ function Playground() {
   const stage = useRef<HTMLDivElement>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [side, setSide] = useState<ActionDirection>();
+  const [mountKey, setMountKey] = useState(0);
 
   const { paused } = settings;
   const expanded = !compact || sheetOpen;
@@ -55,7 +56,7 @@ function Playground() {
   function previewVoice() {
     if (settings.level !== undefined) {
       update({ level: undefined });
-      bot.current?.replay();
+      setMountKey(mountKey + 1);
     }
   }
 
@@ -83,7 +84,7 @@ function Playground() {
           className="overflow-auto overscroll-contain [scrollbar-width:thin] max-wide:[container-type:size]"
         >
           <div className="grid min-h-full w-max min-w-full place-content-center max-wide:**:max-h-[100cqmin] max-wide:**:max-w-[100cqmin]">
-            <Avatar {...avatarOptions(settings)} ref={bot} />
+            <Avatar key={mountKey} {...avatarOptions(settings)} ref={bot} />
           </div>
         </div>
 
@@ -95,17 +96,6 @@ function Playground() {
               <PauseIcon data-icon="inline-start" />
             )}
             {paused ? t.play : t.pause}
-          </ActionButton>
-
-          <ActionButton
-            variant="ghost"
-            onClick={() => {
-              update({ paused: false });
-              bot.current?.replay();
-            }}
-          >
-            <RotateCcwIcon data-icon="inline-start" />
-            {t.replay}
           </ActionButton>
 
           {compact && !sheetOpen && (

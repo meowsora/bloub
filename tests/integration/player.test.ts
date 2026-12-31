@@ -42,12 +42,12 @@ test("destroying the player in a status callback releases it before the callback
 test("invalid updates leave the current player and size intact", async () => {
   const draw = vi.fn<(input: DrawInput) => void>();
   const material = defineMaterial({ create: () => ({ draw }) });
-  const avatar = await mount({ size: 80, material });
+  const avatar = await mount({ size: 80, material, paused: false });
 
   expect(() => avatar.update({ material, size: 120, level: -1 })).toThrow(RangeError);
   expect(avatar.canvas.style.width).toBe("80px");
-  avatar.replay();
-  await expect.poll(() => draw.mock.calls.length).toBe(2);
+  draw.mockClear();
+  await expect.poll(() => draw).toHaveBeenCalled();
   expect(draw.mock.lastCall![0].size).toBe(80);
 });
 
@@ -90,7 +90,7 @@ test("updates inside a draw apply on the next frame", async () => {
   expect(draw.mock.calls.map(([input]) => input.size)).toEqual([64, 96, 128]);
 });
 
-test("a paused player resumes from its held time and replay resets its clock", async () => {
+test("a paused player resumes from its held time", async () => {
   const draw = vi.fn<(input: DrawInput) => void>();
   const material = defineMaterial({ create: () => ({ draw }) });
   const avatar = await mount({ material, paused: false });
@@ -103,11 +103,6 @@ test("a paused player resumes from its held time and replay resets its clock", a
   avatar.update({ material, paused: false });
   await expect.poll(() => draw.mock.calls.length).toBeGreaterThan(1);
   expect(draw.mock.calls[0]![0].time).toBe(held.time);
-
-  avatar.update({ material, paused: true });
-  avatar.replay();
-  await expect.poll(() => draw.mock.lastCall?.[0].time).toBe(0);
-  expect(draw.mock.lastCall![0].instance).not.toBe(held.instance);
 });
 
 test.each(["2d", "webgl2"])(

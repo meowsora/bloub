@@ -37,7 +37,6 @@ function BloubBot({ className, style, ref, ...options }: BloubBotProps) {
     ref,
     () => ({
       canvas: canvas.current!,
-      replay: () => player.current?.replay(),
       play: (action, direction) => player.current?.play(action, direction),
     }),
     [],

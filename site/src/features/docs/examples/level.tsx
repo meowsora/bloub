@@ -1,6 +1,6 @@
 import { flat } from "@meowsora/bloub-react";
-import type { AvatarHandle, BloubBotProps } from "@meowsora/bloub-react";
-import { useRef, useState } from "react";
+import type { BloubBotProps } from "@meowsora/bloub-react";
+import { useState } from "react";
 
 import { Avatar } from "@/components/avatar";
 import { SliderField } from "@/components/ui/slider";
@@ -13,9 +13,9 @@ import { Demo, DemoButton, ExampleCode, Toolbar } from "../demo";
 function LevelDemo() {
   const t = useText();
   const theme = useTheme();
-  const bot = useRef<AvatarHandle>(null);
   const [state, setState] = useState<"speak" | "listen">("speak");
   const [level, setLevel] = useState<number>();
+  const [mountKey, setMountKey] = useState(0);
 
   const options: BloubBotProps = {
     material: flat,
@@ -29,13 +29,13 @@ function LevelDemo() {
   function previewVoice() {
     if (level !== undefined) {
       setLevel(undefined);
-      bot.current?.replay();
+      setMountKey(mountKey + 1);
     }
   }
 
   return (
     <div className="my-6 min-w-0 text-sm leading-relaxed">
-      <Demo preview={<Avatar {...options} ref={bot} />}>
+      <Demo preview={<Avatar key={mountKey} {...options} />}>
         <Toolbar>
           <DemoButton aria-pressed={state === "speak"} onClick={() => setState("speak")}>
             speak

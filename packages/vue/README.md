@@ -32,7 +32,7 @@ const bot = useTemplateRef<AvatarHandle>("bot");
 </template>
 ```
 
-Vue unwraps `bot` in the template. In the script, use `bot.value?.play("wink")` to trigger a gesture or `bot.value?.replay()` to restart the animation.
+Vue unwraps `bot` in the template. In the script, use `bot.value?.play("wink")` to trigger a gesture.
 
 Explore the [avatar options](https://bloub.meowsora.com/docs/options/) and [playback controls](https://bloub.meowsora.com/docs/controls/).
 

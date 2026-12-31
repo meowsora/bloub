@@ -29,7 +29,7 @@ The example sets `state` to `"think"` when `isThinking` is true and `"idle"` oth
 <button type="button" onclick={() => bot.play("wink")}>Wink</button>
 ```
 
-Once the component mounts, `bind:this` assigns the avatar handle to `bot`. Use `bot.canvas` to access the canvas or `bot.replay()` to restart the animation.
+Once the component mounts, `bind:this` assigns the avatar handle to `bot`. Use `bot.canvas` to access the canvas.
 
 Explore the [avatar options](https://bloub.meowsora.com/docs/options/) and [playback controls](https://bloub.meowsora.com/docs/controls/).
 

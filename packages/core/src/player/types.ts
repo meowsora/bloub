@@ -47,8 +47,6 @@ interface AvatarOptions {
 interface AvatarHandle {
   /** The avatar owns the drawing context and pixel dimensions of this canvas. */
   readonly canvas: HTMLCanvasElement;
-  /** Restart with a fresh material instance, cancel earlier actions and preserve any pause. */
-  replay(): void;
   /** Queue the latest action for the next frame. Hidden, paused and sleeping players ignore requests. */
   play(action: ActionValue, direction?: ActionDirection): void;
 }

@@ -76,11 +76,6 @@ export function Preview() {
   let bot: AvatarHandle | undefined;
   const [paused, setPaused] = createSignal(false);
 
-  function replay() {
-    setPaused(false);
-    bot?.replay();
-  }
-
   return (
     <>
       <BloubBot
@@ -102,8 +97,6 @@ export function Preview() {
       <button onClick={() => setPaused(!paused())}>
         {paused() ? "Resume" : "Pause"}
       </button>
-
-      <button onClick={replay}>Replay</button>
     </>
   );
 }`,

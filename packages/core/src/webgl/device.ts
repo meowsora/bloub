@@ -100,7 +100,7 @@ function createDevice(
             throw cause;
           }
         } finally {
-          // Acquire the new instance first so replay can reuse the shared programs.
+          // Release the previous instance even if the new one fails to draw.
           if (previous && previous !== next) {
             renderer?.release(previous);
           }
@@ -112,7 +112,7 @@ function createDevice(
         present(output);
         return true;
       },
-      /** Start a fresh instance on the next draw, retaining any shared programs. */
+      /** Start a fresh instance on the next draw, once a lost context returns. */
       renew() {
         fresh = true;
       },

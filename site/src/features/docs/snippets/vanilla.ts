@@ -47,11 +47,6 @@ function button(label, action) {
 const wink = button("Wink", () => bot.play("wink"));
 const pause = button("Pause", () => setPaused(!paused));
 
-button("Replay", () => {
-  setPaused(false);
-  bot.replay();
-});
-
 function setPaused(value) {
   paused = value;
   wink.disabled = value;

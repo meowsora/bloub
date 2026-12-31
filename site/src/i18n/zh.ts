@@ -38,7 +38,7 @@ const zh: typeof en = {
   resume: "继续播放后可以触发动作。",
 
   controls: "头像设置",
-  replay: "重播",
+  restart: "从头播放",
   play: "播放",
   pause: "暂停",
 

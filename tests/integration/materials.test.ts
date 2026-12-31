@@ -142,7 +142,7 @@ test("the first transition frame and an overlapping action use the target state"
   }
 });
 
-test("a failed draw releases partial resources and replay retries the requested material", async () => {
+test("a failed draw releases partial resources and an unchanged update retries the material", async () => {
   const cleanup = vi.fn();
   const draw = vi.fn().mockImplementationOnce(() => {
     throw new Error("First frame failed");
@@ -155,11 +155,12 @@ test("a failed draw releases partial resources and replay retries the requested 
   });
   const avatar = await mount({ material: flat });
   const onMaterialError = vi.fn();
-  avatar.update({ material, paused: true, onMaterialError });
+  const options = { material, paused: true, onMaterialError };
+  avatar.update(options);
   await expect.poll(() => onMaterialError.mock.lastCall?.[0].phase).toBe("draw");
   expect(cleanup).toHaveBeenCalledTimes(1);
 
-  avatar.replay();
+  avatar.update(options);
   await expect.poll(() => draw.mock.calls.length).toBe(2);
   expect(onMaterialError).toHaveBeenCalledTimes(1);
   avatar.destroy();

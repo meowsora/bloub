@@ -34,12 +34,7 @@
     player?.play(action, direction);
   }
 
-  /** Restart playback without changing the pause setting. */
-  function replay() {
-    player?.replay();
-  }
-
-  export { canvas, play, replay };
+  export { canvas, play };
 </script>
 
 <canvas

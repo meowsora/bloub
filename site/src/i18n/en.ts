@@ -37,7 +37,7 @@ const en = {
   resume: "Resume to play a gesture.",
 
   controls: "Avatar settings",
-  replay: "Replay",
+  restart: "Restart",
   play: "Play",
   pause: "Pause",
 

@@ -53,9 +53,6 @@ const BloubBot = defineComponent({
       play(action, direction) {
         player?.play(action, direction);
       },
-      replay() {
-        player?.replay();
-      },
     };
   },
   render() {

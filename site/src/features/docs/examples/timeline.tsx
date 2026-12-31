@@ -188,7 +188,7 @@ function Comparison({
             }}
           >
             <RotateCcwIcon data-icon="inline-start" />
-            {t.replay}
+            {t.restart}
           </DemoButton>
 
           <DemoButton onClick={() => pauseAt(position.current - step)}>{t.prevFrame}</DemoButton>

@@ -45,7 +45,6 @@ function BloubBot(props: BloubBotProps) {
   const handle: AvatarHandle = {
     canvas,
     play: (action, direction) => player?.play(action, direction),
-    replay: () => player?.replay(),
   };
 
   createEffect(

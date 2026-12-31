@@ -1,4 +1,4 @@
-通过[组件引用](/zh/docs/props/#bindings)拿到 `AvatarHandle` 后，可以触发动作或重播。Vanilla 示例中的 [`mountAvatar`](/zh/docs/player/) 直接返回带有这些方法的播放器。暂停和恢复使用 [`paused`](/zh/docs/options/#playback) 配置。
+通过[组件引用](/zh/docs/props/#bindings)拿到 `AvatarHandle` 后，可以触发动作。Vanilla 示例中的 [`mountAvatar`](/zh/docs/player/) 直接返回带有这些成员的播放器。暂停和恢复使用 [`paused`](/zh/docs/options/#playback) 配置。
 
 <Snippet name="controls" />
 
@@ -6,6 +6,5 @@
 | -------------------------- | ---------------------------------------------------------------- |
 | `canvas`                   | 只读画布。绘制上下文与像素尺寸由播放器管理。                     |
 | `play(action, direction?)` | 传入 `ActionId` 或自定义动作。支持方向时可传 `left` 或 `right`。 |
-| `replay()`                 | 重新播放当前状态的动画，清除单次动作并保留暂停设置。             |
 
 播放中暂停会保持当前画面。以暂停状态挂载，或在暂停时切换状态，会显示该状态的[代表帧](/zh/docs/motion/#behaviors)。暂停、隐藏或休眠时，播放器会忽略单次动作。

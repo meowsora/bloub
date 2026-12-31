@@ -14,16 +14,8 @@ Equivalent updates preserve playback. Multiple updates can share a display frame
 
 `avatar.play(action, direction?)` triggers a [gesture](/docs/actions/) over the current loop. Use `left` or `right` for directional gestures. The latest request survives a same-frame switch between states that allow gestures. The player discards requests when hidden, paused or in a state that disallows gestures.
 
-## replay [#replay]
-
-`avatar.replay()` restarts the clock and retries the requested material with a fresh instance. It cancels any pending `play()` request, even one made earlier in the same frame.
-
-To start a wink on the first frame of the replay, call `avatar.replay()` and then immediately call `avatar.play("wink")`. Playback must be active and the state must allow gestures.
-
-Replay preserves `paused`. To resume, update the options with `paused: false`. Mounting paused displays the state's representative frame.
-
 ## destroy [#destroy]
 
 Call `avatar.destroy()` before removing or replacing the canvas. It stops playback and releases listeners, observers, and rendering resources. [`BloubBot`](/docs/component/) handles this on unmount.
 
-The shared `AvatarHandle` exposes the read-only `canvas`, `play` and `replay`. A `MountedAvatar` also exposes `update` and `destroy`.
+The shared `AvatarHandle` exposes the read-only `canvas` and `play`. A `MountedAvatar` also exposes `update` and `destroy`.

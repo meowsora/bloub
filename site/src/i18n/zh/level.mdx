@@ -8,7 +8,7 @@ import LevelDemo from "@/features/docs/examples/level";
 
 静音时传 0，最大强度传 1。自定义姿态可读取 `p.level` 和 `p.input`。
 
-进入状态时未传入 `level`，头像会播放模拟节奏。首次传入音量后，再将 `level` 设为 `undefined`，音量会平滑降到零。要重新预览，清除音量后调用 `replay()` 或重新进入该状态。示例中的自动按钮会重新开始预览。
+进入状态时未传入 `level`，头像会播放模拟节奏。首次传入音量后，再将 `level` 设为 `undefined`，音量会平滑降到零。要重新预览，清除音量后重新进入该状态，或重新挂载头像。示例中的自动按钮会重新挂载头像。
 
 <Snippet name="level" />
 

@@ -60,11 +60,10 @@ test("an action played between draws starts on the next one", async () => {
   expect(pose.mock.calls[0]![0]).toBe(0);
 });
 
-test("a frame limit never delays resizing, replaying, pausing or resuming", async () => {
+test("a frame limit never delays resizing, pausing or resuming", async () => {
   const { avatar, draw, options, step } = await mountPaced(1);
   const changes = [
     () => avatar.update({ ...options, size: 96 }),
-    () => avatar.replay(),
     () => avatar.update({ ...options, size: 96, paused: true }),
     () => avatar.update({ ...options, size: 96 }),
   ];

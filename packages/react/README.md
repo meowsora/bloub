@@ -35,7 +35,7 @@ export function AgentAvatar({ isThinking }: { isThinking: boolean }) {
 }
 ```
 
-Once the component mounts, use `bot.current?.canvas` to access the canvas or `bot.current?.replay()` to restart the animation.
+Once the component mounts, use `bot.current?.canvas` to access the canvas.
 
 Explore the [avatar options](https://bloub.meowsora.com/docs/options/) and [playback controls](https://bloub.meowsora.com/docs/controls/).
 

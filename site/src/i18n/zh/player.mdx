@@ -14,16 +14,8 @@
 
 `avatar.play(action, direction?)` 在当前循环上叠加[单次动作](/zh/docs/actions/)。支持方向的动作可以传入 `left` 或 `right`。同一帧内在允许动作的状态间切换，会保留最后一次请求。隐藏、暂停或当前状态不允许动作时，播放器会丢弃请求。
 
-## replay [#replay]
-
-`avatar.replay()` 重置时钟，并用新实例重试指定材质。它会取消此前的动作请求，包括同一帧内更早的 `play()` 请求。
-
-如果播放器未暂停且当前状态允许动作，先调用 `avatar.replay()`，再立即调用 `avatar.play("wink")`，眨单眼动作就会从重播的第一帧开始。
-
-重播会保留 `paused` 设置。要恢复播放，请将配置更新为 `paused: false`。以暂停状态挂载时显示当前状态的代表帧。
-
 ## destroy [#destroy]
 
 移除或替换画布前调用 `avatar.destroy()`，停止播放并释放事件监听器、观察器和渲染资源。使用 [`BloubBot`](/zh/docs/component/) 时，组件卸载后会自动释放这些资源。
 
-通用的 `AvatarHandle` 提供只读的 `canvas`、`play` 和 `replay`。`MountedAvatar` 还提供 `update` 和 `destroy`。
+通用的 `AvatarHandle` 提供只读的 `canvas` 和 `play`。`MountedAvatar` 还提供 `update` 和 `destroy`。

@@ -1,11 +1,10 @@
-Use the `AvatarHandle` from a [component ref](/docs/props/#bindings) to trigger gestures or replay. In the Vanilla example, [`mountAvatar`](/docs/player/) returns a player with the same methods. Set [`paused`](/docs/options/#playback) to pause or resume.
+Use the `AvatarHandle` from a [component ref](/docs/props/#bindings) to trigger gestures. In the Vanilla example, [`mountAvatar`](/docs/player/) returns a player with the same members. Set [`paused`](/docs/options/#playback) to pause or resume.
 
 <Snippet name="controls" />
 
-| Member                     | Behavior                                                                     |
-| -------------------------- | ---------------------------------------------------------------------------- |
-| `canvas`                   | Read-only canvas. The player owns the context and pixel size.                |
-| `play(action, direction?)` | Pass an `ActionId` or custom action. Use `left` or `right` where supported.  |
-| `replay()`                 | Restart the state animation, clear gestures, and preserve the pause setting. |
+| Member                     | Behavior                                                                    |
+| -------------------------- | --------------------------------------------------------------------------- |
+| `canvas`                   | Read-only canvas. The player owns the context and pixel size.               |
+| `play(action, direction?)` | Pass an `ActionId` or custom action. Use `left` or `right` where supported. |
 
 Pausing playback holds the current frame. Mounting paused or switching to another state while paused shows that state’s [representative frame](/docs/motion/#behaviors). The player ignores gestures while paused, hidden, or in the `sleep` state.

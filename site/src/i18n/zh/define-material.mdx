@@ -55,8 +55,8 @@ const strongerTint = tint.with({ strength: 0.8 });
 
 ## 资源清理 [#cleanup]
 
-更换材质定义、重播、销毁头像或丢失上下文时，通过 `release(instance)` 清理单个头像的资源。最后一个使用者离开时，渲染器先调用可选的 `dispose()`，再执行已登记的清理回调。上下文恢复后重新创建设备资源。
+更换材质定义、销毁头像或丢失上下文时，通过 `release(instance)` 清理单个头像的资源。最后一个使用者离开时，渲染器先调用可选的 `dispose()`，再执行已登记的清理回调。上下文恢复后重新创建设备资源。
 
 ## 错误恢复 [#errors]
 
-`onMaterialError({ material, phase, cause })` 会告知出错的材质、阶段和原因。`create` 或 `draw` 失败时，播放器停止播放，[onRenderStatus](/zh/docs/options/#callbacks) 报告 `error`。可以更换材质，或调用 [replay()](/zh/docs/player/#replay) 重试。切换时，旧材质的 `release` 或 `dispose` 失败不会中断新材质的播放。
+`onMaterialError({ material, phase, cause })` 会告知出错的材质、阶段和原因。`create` 或 `draw` 失败时，播放器停止播放，[onRenderStatus](/zh/docs/options/#callbacks) 报告 `error`。下一次更新会自动重试。如果仍然失败，请更换材质。切换时，旧材质的 `release` 或 `dispose` 失败不会中断新材质的播放。

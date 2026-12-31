@@ -1,6 +1,5 @@
 import { ACTIONS, flat } from "@meowsora/bloub-react";
 import type { ActionDirection, AvatarHandle } from "@meowsora/bloub-react";
-import { RotateCcwIcon } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { Avatar } from "@/components/avatar";
@@ -57,11 +56,6 @@ function Gestures() {
                 trigger(action, next);
               }}
             />
-
-            <DemoButton onClick={() => trigger(action, direction)}>
-              <RotateCcwIcon />
-              {t.replay}
-            </DemoButton>
           </Toolbar>
         </Toolbar>
       </Demo>

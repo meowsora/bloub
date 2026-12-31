@@ -55,8 +55,8 @@ The context may be shared. Bind your own WebGL resources and use premultiplied a
 
 ## Cleanup [#cleanup]
 
-Use `release(instance)` for per-avatar resources when replacing a material, replaying, destroying an avatar or losing the context. After the last user leaves, the renderer calls `dispose()` if provided, then runs the registered cleanup callbacks. Recreate device resources after context recovery.
+Use `release(instance)` for per-avatar resources when replacing a material, destroying an avatar or losing the context. After the last user leaves, the renderer calls `dispose()` if provided, then runs the registered cleanup callbacks. Recreate device resources after context recovery.
 
 ## Error recovery [#errors]
 
-`onMaterialError({ material, phase, cause })` identifies the material and the failed phase. A `create` or `draw` failure stops playback and [onRenderStatus](/docs/options/#callbacks) reports `error`. Pass another material or call [replay()](/docs/player/#replay) to retry. A `release` or `dispose` failure during a switch leaves the new material running.
+`onMaterialError({ material, phase, cause })` identifies the material and the failed phase. A `create` or `draw` failure stops playback and [onRenderStatus](/docs/options/#callbacks) reports `error`. The next update retries. If the failure persists, pass another material. A `release` or `dispose` failure during a switch leaves the new material running.

@@ -131,23 +131,23 @@ only `view` redirects the gaze without restarting the expression transition.
 `player/mount.ts` owns the pointer, observers and device connection. `scheduler.ts` shares
 one display callback across mounts. A single phase describes each player:
 
-| Phase       | Meaning                                                              |
-| ----------- | -------------------------------------------------------------------- |
-| `idle`      | Waiting for the next frame, including while paused or hidden         |
-| `drawing`   | Sampling and drawing. Requests wait until the frame finishes         |
-| `lost`      | Waiting for the WebGL context to return                              |
-| `error`     | Stopped after a failure. Any update or `replay()` starts another try |
-| `destroyed` | Released for good                                                    |
+| Phase       | Meaning                                                      |
+| ----------- | ------------------------------------------------------------ |
+| `idle`      | Waiting for the next frame, including while paused or hidden |
+| `drawing`   | Sampling and drawing. Requests wait until the frame finishes |
+| `lost`      | Waiting for the WebGL context to return                      |
+| `error`     | Stopped after a failure. Any update starts another try       |
+| `destroyed` | Released for good                                            |
 
 Each tick uses one scene, including its listeners. The frame settles before the host hears
 about its status, so calls inside a status callback apply immediately. The mount keeps the
-latest eligible action across same-frame updates to states that accept actions. Replay,
-pause, hiding the canvas, context loss or entering a state that rejects actions clears that
-slot. A later `play()` uses the latest requested options, even during a pose or draw callback.
+latest eligible action across same-frame updates to states that accept actions. Pause, hiding
+the canvas, context loss or entering a state that rejects actions clears that slot. A later
+`play()` uses the latest requested options, even during a pose or draw callback.
 
 `pacer.ts` thins out display frames for `maxFps`. A skipped frame does nothing, so the clock,
 queued action and pointer input carry over to the next draw. Stopping resets the pacer, so the
-first frame after any interruption draws at once. Replay and a resized buffer reset it too.
+first frame after any interruption draws at once. A resized buffer resets it too.
 
 `sampler.ts` advances the playback clock and keeps only successful samples for transitions.
 A trigger and its first frame share the same base pose. Pointer tracking retains the last
@@ -160,19 +160,18 @@ position and reads layout only when the state follows the pointer or the materia
 | Change a paused appearance                                | Update at the held time. Preserve state transition progress.                                              |
 | Play                                                      | Start the latest eligible action on the next sample. Hidden, paused and sleeping players ignore requests. |
 | Hide the document, leave the viewport or lose the context | Stop the subscription. Resume when visible and ready, excluding suspended time.                           |
-| Replay                                                    | Reset playback and per-avatar material state. Preserve the selected scene and pause setting.              |
 | Destroy                                                   | Cancel pending work, disconnect observers, release input and detach the device. Repeated calls are safe.  |
 
 ## Materials and WebGL
 
 The player draws the scene's material directly. A creation or draw failure stops playback
-and reports `error`. Update the material or call `replay()` to retry. `onMaterialError`
-identifies the material and phase, including failures during cleanup.
+and reports `error`. The next update retries. `onMaterialError` identifies the material and
+phase, including failures during cleanup.
 
 `webgl/device.ts` uses `OffscreenCanvas` to share one WebGL 2 device per document. The
 player reports `unavailable` if the canvas already has another drawing context. Releasing
 the last canvas frees the device and its GPU resources. Each connection owns one material
-instance. Parameter changes reuse it. Replay and factory changes start a new instance.
+instance. Parameter changes reuse it. Factory changes start a new instance.
 `webgl/renderer.ts` shares programs by factory until the last instance is released. It then
 runs the cleanups registered by the factory in reverse order, as it does if creation fails.
 Factories never dispose resources themselves. Context loss discards GPU resources and

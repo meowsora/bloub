@@ -70,11 +70,6 @@ const svelte = {
 
   let bot: AvatarHandle;
   let paused = $state(false);
-
-  function replay() {
-    paused = false;
-    bot.replay();
-  }
 </script>
 
 <BloubBot
@@ -97,9 +92,7 @@ const svelte = {
   }}
 >
   {paused ? "Resume" : "Pause"}
-</button>
-
-<button onclick={replay}>Replay</button>`,
+</button>`,
   render: `<script lang="ts">
   import { BloubBot, flat, type RenderStatus } from "@meowsora/bloub-svelte";
 
