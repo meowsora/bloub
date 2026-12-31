@@ -1,10 +1,10 @@
 import type { AvatarColors, Rgb } from "../frame.js";
+import { parseHex } from "../hex.js";
+import type { Hex } from "../hex.js";
 import { createLookup } from "./lookup.js";
 
 /** Palette selected by the host application. */
 type Theme = "light" | "dark";
-
-type Hex = `#${string}`;
 
 type ColorId = (typeof PALETTE)[number]["id"];
 
@@ -45,14 +45,6 @@ const findColor = createLookup(
     dark: createPresetColors(dark),
   })),
 );
-
-function parseHex(hex: Hex): Rgb {
-  if (!/^#[\da-f]{6}$/i.test(hex)) {
-    throw new TypeError("Expected a six-digit hex color");
-  }
-  const value = Number.parseInt(hex.slice(1), 16);
-  return [(value >> 16) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255];
-}
 
 function createPresetColors(hex: Hex): AvatarColors {
   return { body: parseHex(hex), eyes: hex === WHITE ? [0, 0, 0] : [1, 1, 1] };

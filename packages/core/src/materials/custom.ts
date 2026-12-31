@@ -1,5 +1,4 @@
 import { VIEW_EXTENT } from "../constants.js";
-import type { Rgb } from "../frame.js";
 import { createBoundary } from "../webgl/boundary.js";
 import { createPainter } from "../webgl/paint.js";
 import type { Paint } from "../webgl/paint.js";
@@ -61,8 +60,8 @@ function createCustomFactory<P extends object>(create: CreateRenderer<P>): Surfa
     const prepare = createPainter(context);
 
     /** Draw with the shared state, then leave the material its own vertex array. */
-    function withSharedState(draw: (color: Rgb) => void) {
-      return (color: Rgb) => {
+    function withSharedState(draw: Paint["body"]): Paint["body"] {
+      return (color) => {
         boundary.bindCanvas();
         draw(color);
         gl.bindVertexArray(null);
@@ -76,7 +75,7 @@ function createCustomFactory<P extends object>(create: CreateRenderer<P>): Surfa
 
     return {
       draw(input) {
-        const paint = prepare(input.frame, input.pixel);
+        const paint = prepare(input);
         boundary.run(() =>
           renderer.draw({
             ...input,

@@ -5,10 +5,10 @@ import { createMaterial } from "../material.js";
 const flat = createMaterial("flat", (context) => {
   const prepare = createPainter(context);
   return {
-    draw({ frame, colors, pixel }) {
-      const paint = prepare(frame, pixel);
-      paint.body(colors.body);
-      paint.eyes(colors.eyes);
+    draw(input) {
+      const paint = prepare(input);
+      paint.body();
+      paint.eyes();
     },
   };
 });

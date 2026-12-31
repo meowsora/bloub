@@ -20,7 +20,7 @@ const tint = defineMaterial({
   draw({ paint, colors, options }) {
     const [r, g, b] = colors.body;
     paint.body([r, g, b + (1 - b) * options.strength]);
-    paint.eyes(colors.eyes);
+    paint.eyes();
   },
 });
 
@@ -37,7 +37,7 @@ const strongerTint = tint.with({ strength: 0.8 });
 
 | 输入              | 说明                                                                            |
 | ----------------- | ------------------------------------------------------------------------------- |
-| paint             | `Paint` 提供 `body(rgb)` 和 `eyes(rgb)`                                         |
+| paint             | `Paint` 提供 `body(color?)` 和 `eyes(color?)`                                   |
 | colors            | `AvatarColors` 包含 `body` 和 `eyes`，每个都是三个分量在 0 到 1 之间的 `Rgb` 值 |
 | frame             | 只读的[投影帧](/zh/docs/frame/)，眼睛列表可能为空                               |
 | options, instance | 当前参数，以及用于区分每个头像的实例对象                                        |
@@ -47,7 +47,14 @@ const strongerTint = tint.with({ strength: 0.8 });
 | pixel, viewExtent | 每个缓冲像素、画布短边分别对应的参考半径数                                      |
 | contact           | 以画布中心为原点的 `{ x, y, pressed }`，无交互时为 `null`                       |
 
-在 `draw({ paint, colors, state })` 中直接读取 `state`。例如，用 `paint.body(state === "work" ? [0.12, 0.45, 0.96] : colors.body)` 在工作时改变身体颜色。材质自己定义的 `options.state` 与播放器状态相互独立。
+省略参数时，`paint.body()` 和 `paint.eyes()` 使用当前配色，并跟随主题变化。传入 `Rgb` 三元组或六位 hex 颜色，可以只改变这一次绘制。两者的默认值互相独立，如果自定义的身体颜色与眼睛太接近，请同时指定眼睛颜色。
+
+```ts
+paint.body("#FFFFFF");
+paint.eyes("#302D34");
+```
+
+在 `draw({ paint, colors, state })` 中直接读取 `state`。例如，用 `paint.body(state === "work" ? "#1F73F5" : colors.body)` 在工作时改变身体颜色。材质自己定义的 `options.state` 与播放器状态相互独立。
 
 内置状态返回字符串 ID。[自定义状态](/zh/docs/define-state/)返回原始对象，可用 `state === waiting` 比较引用。过渡的第一帧就能读到目标状态。播放 `play("wink")` 等一次性动作时，选定的状态保持不变。
 

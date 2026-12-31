@@ -59,7 +59,7 @@ const aurora = defineMaterial({
     const mix = amount * (contact?.pressed ? 1 : wave);
     const [r, g, b] = colors.body;
     paint.body([r * (1 - mix), g + (1 - g) * mix, b + (1 - b) * mix]);
-    paint.eyes(colors.eyes);
+    paint.eyes();
   },
 });
 

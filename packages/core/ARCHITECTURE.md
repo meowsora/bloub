@@ -19,10 +19,11 @@ Each module in `src/` may import directly from the dependencies listed below.
 | `constants`, `math`, `validation`, `warn` | No internal dependencies                                                                                                          |
 | `geometry/`                               | `constants`, `math`, `validation`                                                                                                 |
 | `frame`                                   | Types from `geometry`                                                                                                             |
-| `catalog/`                                | `constants`, `geometry`, `frame`, `validation`                                                                                    |
+| `hex`                                     | Types from `frame`                                                                                                                |
+| `catalog/`                                | `constants`, `geometry`, `frame`, `hex`, `validation`                                                                             |
 | `motion/`                                 | `catalog`, `constants`, `geometry`, `math`, `validation`                                                                          |
 | `animation/`                              | `motion`, `catalog`, `constants`, `geometry`, `frame`, `math`, `validation`                                                       |
-| `webgl/`                                  | `frame`, `constants`, types from `geometry` and `motion`                                                                          |
+| `webgl/`                                  | `frame`, `hex`, `constants`, types from `geometry` and `motion`                                                                   |
 | `materials/`                              | `frame`, `constants`, `geometry`, `math`, `webgl`                                                                                 |
 | `player/`                                 | `animation`, `catalog`, `constants`, `frame`, `materials`, `math`, `motion`, `validation`, `warn`, `webgl`, types from `geometry` |
 | `index.ts`                                | `animation`, `motion`, `catalog`, `geometry`, `frame`                                                                             |
@@ -181,8 +182,9 @@ Factories never dispose resources themselves. Context loss discards GPU resource
 instances. Restoration redraws the current scene.
 
 A custom factory is synchronous. `webgl/boundary.ts` restores the renderer's GL state around
-trusted callbacks. `paint.body` and `paint.eyes` draw the current frame. The flat material
-uses the same helpers. See the [`defineMaterial` reference](https://bloub.meowsora.com/docs/define-material/).
+trusted callbacks. `paint.body` and `paint.eyes` draw the current frame. Each defaults to its own
+color in the current palette. The flat material uses the same helpers. See the
+[`defineMaterial` reference](https://bloub.meowsora.com/docs/define-material/).
 
 ### Plush
 

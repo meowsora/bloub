@@ -1,11 +1,13 @@
 import { expect, expectTypeOf, test } from "vitest";
 
+import type { Rgb } from "../../packages/core/src/index.js";
 import { defineMaterial } from "../../packages/core/src/player/index.js";
 import type {
   CustomMaterial,
   DrawInput,
   MaterialDefinition,
   MaterialValue,
+  Paint,
 } from "../../packages/core/src/player/index.js";
 
 test("direct materials infer options from defaults and support parameter overrides", () => {
@@ -52,6 +54,13 @@ test("both forms reject callbacks that require options missing from defaults", (
   type Tint = MaterialDefinition<typeof defaults>;
   expectTypeOf({ defaults, draw }).not.toMatchTypeOf<Tint>();
   expectTypeOf({ defaults, create }).not.toMatchTypeOf<Tint>();
+});
+
+test("paint helpers accept an optional RGB triple or hex color", () => {
+  type Color = Parameters<Paint["body"] | Paint["eyes"]>[0];
+  expectTypeOf<undefined | Rgb | "#336699">().toMatchTypeOf<Color>();
+  expectTypeOf<"red">().not.toMatchTypeOf<Color>();
+  expectTypeOf<[number, number]>().not.toMatchTypeOf<Color>();
 });
 
 test("definitions require exactly one rendering entry point", () => {

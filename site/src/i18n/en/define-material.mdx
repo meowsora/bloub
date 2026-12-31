@@ -20,7 +20,7 @@ const tint = defineMaterial({
   draw({ paint, colors, options }) {
     const [r, g, b] = colors.body;
     paint.body([r, g, b + (1 - b) * options.strength]);
-    paint.eyes(colors.eyes);
+    paint.eyes();
   },
 });
 
@@ -37,7 +37,7 @@ Draw the body and eyes in this callback. Each `DrawInput` belongs to one frame.
 
 | Input             | Meaning                                                                                |
 | ----------------- | -------------------------------------------------------------------------------------- |
-| paint             | `Paint` provides `body(rgb)` and `eyes(rgb)`                                           |
+| paint             | `Paint` provides `body(color?)` and `eyes(color?)`                                     |
 | colors            | `AvatarColors` has `body` and `eyes`, each an `Rgb` triple with components from 0 to 1 |
 | frame             | Read-only [projected frame](/docs/frame/). The eye list may be empty                   |
 | options, instance | Current parameter values and an identity for per-avatar resources                      |
@@ -47,7 +47,14 @@ Draw the body and eyes in this callback. Each `DrawInput` belongs to one frame.
 | pixel, viewExtent | Reference radii per buffer pixel and across the short canvas side                      |
 | contact           | `{ x, y, pressed }` relative to the center, or `null` when inactive                    |
 
-Read `state` directly in `draw({ paint, colors, state })`. For example, `paint.body(state === "work" ? [0.12, 0.45, 0.96] : colors.body)` changes the body color while working. A material's own `options.state` stays independent.
+Without an argument, `paint.body()` and `paint.eyes()` use the current palette and follow theme changes. Pass an `Rgb` triple or a six-digit hex color to override one call. The two defaults are independent, so set an eye color too when a custom body color is close to the default eyes.
+
+```ts
+paint.body("#FFFFFF");
+paint.eyes("#302D34");
+```
+
+Read `state` directly in `draw({ paint, colors, state })`. For example, `paint.body(state === "work" ? "#1F73F5" : colors.body)` changes the body color while working. A material's own `options.state` stays independent.
 
 Built-in states use their string IDs. For a [custom state](/docs/define-state/), compare the original object by reference, such as `state === waiting`. The first frame of a transition exposes the destination state. A one-time action such as `play("wink")` keeps the selected state.
 

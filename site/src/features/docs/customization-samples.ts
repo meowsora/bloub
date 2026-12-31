@@ -109,7 +109,7 @@ const customizationSamples = {
     const amount = contact?.pressed ? options.strength : 0;
     const [r, g, b] = colors.body;
     paint.body([r, g + (1 - g) * amount, b]);
-    paint.eyes(colors.eyes);
+    paint.eyes();
   },
 });
 
